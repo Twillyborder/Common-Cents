@@ -692,7 +692,7 @@ function showPage(p){
   window.scrollTo(0,0);
 }
 function go(p){if(location.hash!=='#'+p)location.hash=p;else showPage(p)}
-$('t-budget').onclick=()=>{flowSec.budget=null;go('budget')};
+$('t-budget').onclick=()=>{flowSec.budget='overview';go('budget')};
 $('t-cal').onclick=()=>{flowSec.calendar=null;go('calendar')};
 addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 
@@ -1830,7 +1830,7 @@ const FLOW={
     {k:'ranking',ic:'\ud83c\udfc6',n:'Ranking',els:()=>[$('rk-rank')]},
     {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]}]}
 };
-const flowSec={budget:null,calendar:null,rank:null};
+const flowSec={budget:'overview',calendar:null,rank:null};
 const flowEls=f=>[].concat(f()||[]).filter(Boolean);
 function flowApply(pg){
   const F=FLOW[pg];if(!F)return;

@@ -1,6 +1,6 @@
 /* Common Cents service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v17';
+const CACHE='common-cents-v18';
 const SHELL=[
   './','index.html','styles.css','app.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
