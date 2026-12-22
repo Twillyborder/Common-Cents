@@ -1,0 +1,46 @@
+# Common Cents
+
+A shared budget app you can install on a phone. Accounts and live sync run on Neon.
+
+## Put it online free with GitHub Pages
+
+1. On a computer, go to github.com and sign in. Click **+ > New repository**. Name it `common-cents`, keep it **Public**, click **Create repository**.
+2. On the new repo page click **uploading an existing file**. Open the unzipped `common-cents-web` folder, select everything INSIDE it (not the folder itself, and include the `icons` folder and the hidden `.nojekyll` file if you can see it), and drag it onto the page. Click **Commit changes**.
+3. Go to **Settings > Pages**. Under Branch choose **main** and **/ (root)**, then **Save**.
+4. After about a minute the page shows your address: `https://YOURNAME.github.io/common-cents/`.
+5. **Send that address to Claude** so sign-in can be allowed for it. (Only the part up to `.github.io` matters.)
+
+## Using it
+
+- Everyone makes an account (name, email, password) and starts with their own private budget.
+- To budget with someone: Settings > **Budget with someone** > start a shared budget, then tap **Share invite** and send the link. They sign up, tap the link, and join.
+- Switch between your own budget and the shared one in Settings > Your budgets. The Together view only appears inside a shared budget.
+- Changes show up on other phones within a few seconds.
+- Treat the invite code like a password.
+
+## Also included
+
+- Recurring bills post themselves each month (Settings > Recurring bills).
+- One-tap quick add buttons appear for expenses you repeat.
+- Optional tags and a spending-by-tag summary.
+- Settings > Your data: download CSV or a full JSON backup.
+- Plan tab holds Forecast, Goals and Payoffs.
+- First-run setup guides new users through income, split and a first expense.
+- Password reset by email, and a Privacy Policy page (`privacy.html`).
+
+## Rank tab
+
+Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.
+
+## What's inside
+
+- `config.js`: the two Neon web addresses (not secrets).
+- `backend-neon.js`: sign-in and data code (plain fetch, no libraries).
+- Neon tables: `households`, `members`, `docs`, protected by row-level security so you only see budgets you belong to.
+- `tests/e2e.py`: browser test against a mock Neon. Run `python3 -m http.server 8097` then `python3 tests/e2e.py`.
+
+## Known limits
+
+- Live sync checks every ~4 seconds (not instant push).
+- Google sign-in is not turned on.
+- Anyone can create an account on your sign-in page; they only see budgets whose code they know.

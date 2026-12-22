@@ -1,0 +1,181 @@
+/* Common Cents cloud backend: Neon Auth (accounts) + Neon Data API (data), plain fetch, no libraries.
+   Loaded by backend-loader.js only when config.js has the Neon URLs.
+
+   Tables (all protected by row-level security so only members of a budget can see it):
+     households(id = invite code, name)      members(household_id, user_id)
+     docs(household_id, kind, id, data jsonb)   kind = cfg | expense | goal | payoff
+   Live sync = the app re-checks the budget every few seconds (and instantly when you return to it). */
+
+const KIND={budgetcfg:'cfg',expenses:'expense',goals:'goal',payoffs:'payoff'};
+const DEFAULT_POLL_MS=4000;
+
+export async function createBackend(cfg){
+  const POLL_MS=cfg.pollMs||DEFAULT_POLL_MS;
+  const AUTH=cfg.authUrl.replace(/\/+$/,''), API=cfg.apiUrl.replace(/\/+$/,'');
+  const KEY='cc_neon_session';
+  let bearer=null; try{bearer=localStorage.getItem(KEY)}catch(e){}
+  let user=null, jwt=null, jwtExp=0;
+  const authCbs=new Set();
+  const emit=()=>authCbs.forEach(cb=>{try{cb(user)}catch(e){console.error(e)}});
+
+  const toUser=u=>u?{uid:u.id,email:u.email||'',name:u.name||(u.email||'').split('@')[0]||'You'}:null;
+  function parseExp(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return Date.now()+10*60*1000}}
+
+  async function authFetch(path,opts={}){
+    const headers={'Content-Type':'application/json',...(opts.headers||{})};
+    if(bearer)headers.Authorization='Bearer '+bearer;
+    const r=await fetch(AUTH+path,{credentials:'include',...opts,headers});
+    const tok=r.headers.get('set-auth-token');
+    if(tok){bearer=tok;try{localStorage.setItem(KEY,tok)}catch(e){}}
+    const j=await r.json().catch(()=>null);
+    if(!r.ok){const e=new Error((j&&(j.message||j.error))||('Sign-in failed ('+r.status+')'));e.code=j&&j.code;e.status=r.status;throw e}
+    return {j,headers:r.headers};
+  }
+  async function loadSession(){
+    try{
+      const {j,headers}=await authFetch('/get-session');
+      const t=headers.get('set-auth-jwt');
+      if(t){jwt=t;jwtExp=parseExp(t)}
+      user=j&&j.user?toUser(j.user):null;
+    }catch(e){user=null}
+    if(!user){jwt=null;bearer=null;try{localStorage.removeItem(KEY)}catch(e){}}
+    return user;
+  }
+  async function getJwt(){
+    if(jwt&&Date.now()<jwtExp-60000)return jwt;
+    let t=null;
+    try{const {j,headers}=await authFetch('/get-session');t=headers.get('set-auth-jwt');if(!t&&j&&j.session&&j.session.access_token)t=j.session.access_token}catch(e){}
+    if(!t){try{const {j}=await authFetch('/token');t=j&&j.token}catch(e){}}
+    if(!t)throw new Error('Please sign in again.');
+    jwt=t;jwtExp=parseExp(t);return t;
+  }
+  async function api(path,opts={}){
+    const t=await getJwt();
+    const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,...(opts.headers||{})}});
+    if(r.status===401){jwt=null}
+    const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+    if(!r.ok){const e=new Error((j&&(j.message||j.hint))||('Request failed ('+r.status+')'));e.status=r.status;throw e}
+    return j;
+  }
+  const q=encodeURIComponent;
+  const loaders=new Set();const reloadHouses=()=>loaders.forEach(f=>f());
+
+  /* ----- one shared poller per budget ----- */
+  const pollers={};
+  function poller(hid){
+    if(pollers[hid])return pollers[hid];
+    const p={rows:null,subs:new Set(),timer:null,busy:false,sig:''};
+    const byKind=k=>Object.entries(p.rows||{}).filter(([key])=>key.startsWith(k+'/')).map(([key,d])=>({id:key.slice(k.length+1),d}));
+    p.notify=()=>p.subs.forEach(s=>{try{s(byKind)}catch(e){console.error(e)}});
+    p.refresh=async()=>{
+      if(p.busy)return;p.busy=true;
+      try{
+        const rows=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&limit=5000');
+        const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
+        const sig=JSON.stringify(rows.map(r=>[r.kind,r.id,r.data]).sort());
+        if(p.rows===null||sig!==p.sig){p.rows=map;p.sig=sig;p.notify()}
+      }catch(e){p.errs.forEach(f=>f(e))}
+      finally{p.busy=false}
+    };
+    p.errs=new Set();
+    p.start=()=>{if(!p.timer)p.timer=setInterval(()=>{if(!document.hidden)p.refresh()},POLL_MS)};
+    p.local=(kind,id,data)=>{ // instant local echo of our own writes
+      if(!p.rows)p.rows={};
+      const key=kind+'/'+id;
+      if(data===null)delete p.rows[key];else p.rows[key]=data;
+      p.sig='';p.notify();
+    };
+    pollers[hid]=p;return p;
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)Object.values(pollers).forEach(p=>p.subs.size&&p.refresh())});
+  window.addEventListener('online',()=>Object.values(pollers).forEach(p=>p.subs.size&&p.refresh()));
+  function subscribe(hid,fn,err){
+    const p=poller(hid);p.subs.add(fn);if(err)p.errs.add(err);p.start();
+    if(p.rows)setTimeout(()=>p.subs.has(fn)&&fn(k=>Object.entries(p.rows).filter(([key])=>key.startsWith(k+'/')).map(([key,d])=>({id:key.slice(k.length+1),d}))),0);
+    else p.refresh();
+    return()=>{p.subs.delete(fn);if(err)p.errs.delete(err);if(!p.subs.size){clearInterval(p.timer);p.timer=null}};
+  }
+  const parsePath=path=>{const [c,id]=path.split('/');return{kind:KIND[c],id}};
+
+  await loadSession();
+
+  return{
+    name:'neon',
+    google:false,
+
+    onAuth(cb){authCbs.add(cb);setTimeout(()=>cb(user),0);return()=>authCbs.delete(cb)},
+    async signIn(email,pw){await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession();emit()},
+    async signUp(name,email,pw){
+      await authFetch('/sign-up/email',{method:'POST',body:JSON.stringify({name,email,password:pw})});
+      await loadSession();
+      if(!user){await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession()}
+      emit();
+    },
+    async signInGoogle(){throw new Error('Google sign-in is not turned on.')},
+    async resetPassword(email){
+      const redirectTo=location.origin+location.pathname+'?reset=1';
+      const body=JSON.stringify({email,redirectTo});
+      try{await authFetch('/request-password-reset',{method:'POST',body})}
+      catch(e){if(e.status===404)await authFetch('/forget-password',{method:'POST',body});else throw e}
+    },
+    async completeReset(token,newPassword){await authFetch('/reset-password',{method:'POST',body:JSON.stringify({token,newPassword})})},
+    async signOut(){try{await authFetch('/sign-out',{method:'POST',body:'{}'})}catch(e){}user=null;jwt=null;bearer=null;try{localStorage.removeItem(KEY)}catch(e){}Object.values(pollers).forEach(p=>clearInterval(p.timer));Object.keys(pollers).forEach(k=>delete pollers[k]);emit()},
+
+    myHouseholds(uid,cb,onError){
+      let stop=false;
+      const load=async()=>{
+        try{
+          const [hh,mm]=await Promise.all([api('/households?select=id,name'),api('/members?select=household_id')]);
+          const n={};mm.forEach(m=>n[m.household_id]=(n[m.household_id]||0)+1);
+          if(!stop)cb(hh.map(h=>({id:h.id,name:h.name||'Our budget',count:n[h.id]||1})));
+        }catch(e){if(!stop)(onError||console.error)(e)}
+      };
+      load();loaders.add(load);const t=setInterval(()=>{if(!document.hidden)load()},15000);
+      return()=>{stop=true;loaders.delete(load);clearInterval(t)};
+    },
+    async createHousehold(uid,name){const c=await api('/rpc/create_household',{method:'POST',body:JSON.stringify({hname:name})});reloadHouses();return c},
+    async ensurePersonal(name){
+      const r=await api('/rpc/ensure_personal_household',{method:'POST',body:JSON.stringify({hname:name})});
+      const row=Array.isArray(r)?r[0]:r;reloadHouses();return{id:row.pid,isNew:!!row.is_new};
+    },
+    async joinHousehold(uid,code){
+      try{const c=await api('/rpc/join_household',{method:'POST',body:JSON.stringify({code})});reloadHouses();return c}
+      catch(e){throw new Error(/no such budget/i.test(e.message)?'No budget found with that invite code.':e.message)}
+    },
+    async leaveHousehold(uid,code){await api('/rpc/leave_household',{method:'POST',body:JSON.stringify({code})});reloadHouses()},
+
+    db(hid){
+      const upsert=async(kind,id,data)=>{
+        const p=poller(hid);const prev=p.rows&&p.rows[kind+'/'+id];
+        p.local(kind,id,data);
+        try{
+          await api('/docs?on_conflict=household_id,kind,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+            body:JSON.stringify({household_id:hid,kind,id,data,updated_at:new Date().toISOString()})});
+        }catch(e){if(prev===undefined)p.local(kind,id,null);else p.local(kind,id,prev);throw e}
+      };
+      return{
+        doc(path){
+          const {kind,id}=parsePath(path);
+          return{
+            set:d=>upsert(kind,id,JSON.parse(JSON.stringify(d))),
+            update:async d=>{const p=poller(hid);const cur=(p.rows&&p.rows[kind+'/'+id])||{};await upsert(kind,id,JSON.parse(JSON.stringify({...cur,...d})))},
+            async delete(){
+              const p=poller(hid);p.local(kind,id,null);
+              await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id),{method:'DELETE'});
+            },
+            async get(){const r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id)+'&select=data');return{exists:!!r.length,data:()=>r[0]&&r[0].data}},
+            onSnapshot(cb,err){
+              return subscribe(hid,by=>{const r=by(kind).find(x=>x.id===id);cb({exists:!!r,data:()=>r&&r.d,fromCache:false})},err);
+            }
+          };
+        },
+        collection(path){
+          const kind=KIND[path];
+          return{onSnapshot(cb,err){
+            return subscribe(hid,by=>cb({docs:by(kind).map(x=>({id:x.id,data:()=>x.d})),fromCache:false}),err);
+          }};
+        }
+      };
+    }
+  };
+}

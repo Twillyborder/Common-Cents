@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common Cents</title>
+<meta name="description" content="Common Cents: a shared 50/30/20 budget tracker with goals, payoffs and growth forecasts.">
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Common Cents">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="gate" id="gate"><div class="gatebox" id="gatebox"></div></div>
+<div class="brand"><img src="icons/icon.svg" width="38" height="38" alt="" style="flex:none"><b>Common Cents</b><button class="ib" id="lookbtn" aria-label="Choose a look" title="Choose a look" style="margin-left:auto">🎨</button></div>
+<div class="top">
+  <div class="mnav">
+    <button class="ib" id="prev" aria-label="Previous month">‹</button>
+    <div class="mname"><span id="mlabel"></span><span id="mbadge"></span></div>
+    <button class="ib" id="next" aria-label="Next month">›</button>
+  </div>
+  <div class="tools">
+    <button class="txtb" id="today">Today</button>
+    <button class="ib" id="gear" aria-label="Settings" title="Settings">⚙</button>
+  </div>
+</div>
+<div class="xpstrip" id="xpstrip" hidden></div>
+<div class="seg" id="seg"></div>
+<div id="alert" hidden></div>
+
+<!-- ============ PAGE 1: BUDGET ============ -->
+<main id="p-budget">
+  <div class="tot"><span class="lbl">Actual / Budget</span><span id="totline"></span></div>
+  <div class="groups" id="groups"></div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:8px">Log an expense</div>
+    <div class="chips" id="quickchips" hidden></div>
+    <form class="form" id="form" autocomplete="off">
+      <input class="full" id="f-name" placeholder="Expense name (e.g. Rent, Coffee)" maxlength="80">
+      <input id="f-amt" inputmode="decimal" placeholder="Amount $0.00">
+      <input id="f-date" type="date">
+      <select class="full" id="f-group">
+        <option value="fixed">Fixed costs</option>
+        <option value="spend" selected>Spending</option>
+        <option value="save">Savings</option>
+        <option value="invest">Investing</option>
+      </select>
+      <select class="full" id="f-who" aria-label="Spent by"></select>
+      <input class="full" id="f-tag" list="tag-list" placeholder="Tag (optional, e.g. Groceries)" maxlength="30"><datalist id="tag-list"></datalist>
+      <div class="err" id="err"></div>
+      <button class="addbtn" type="submit">Add expense</button>
+    </form>
+    <div class="hint">Budgets reset automatically each month. Past months stay on the calendar.</div>
+    <div class="card" id="tagsum" hidden></div>
+  </div>
+</main>
+
+<!-- ============ PAGE 2: CALENDAR ============ -->
+<main id="p-cal" hidden>
+  <div class="card cal">
+    <div class="head"><span class="lbl">Calendar</span><span class="lbl">Tap a day to filter</span></div>
+    <div class="seg" id="kindseg" style="margin-bottom:10px">
+      <button type="button" data-k="all">All</button>
+      <button type="button" data-k="personal">Personal</button>
+      <button type="button" data-k="shared">Together</button>
+    </div>
+    <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+    <div class="days" id="days"></div>
+    <div class="year" id="year"></div>
+  </div>
+  <div class="lh"><span class="lbl" id="listlbl">Expenses</span><button class="link" id="clearday" hidden>Show whole month</button></div>
+  <div id="list"></div>
+</main>
+
+<!-- ============ PAGE 3: FORECAST ============ -->
+<main id="p-plan" hidden>
+<div class="lbl" style="margin:4px 2px 10px">Plan</div>
+<div class="seg plantabs big hub"><button type="button" data-p="forecast"><span class="pi">📈</span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi">💳</span><span>Payoffs</span></button></div>
+<div class="hint" style="text-align:center;margin-top:6px">Pick one to open it.</div>
+</main>
+
+<main id="p-fc" hidden>
+<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi">📈</span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi">💳</span><span>Payoffs</span></button></div>
+
+  <div class="card">
+    <div class="lbl">Growth forecast</div>
+    <div class="fcg" style="margin-top:10px">
+      <div class="full"><label for="fc-years">Years to forecast</label>
+        <div class="fr"><input type="number" id="fc-years" min="1" max="100" step="1" inputmode="numeric"><input type="range" id="fc-years-r" min="1" max="50" step="1" aria-label="Years slider"></div></div>
+    </div>
+    <div class="seg seg5" id="fc-tabs" style="margin:14px 0 8px">
+      <button type="button" data-k="invest">Investing</button>
+      <button type="button" data-k="save">Savings</button>
+      <button type="button" data-k="fixed">Fixed</button>
+      <button type="button" data-k="spend">Spending</button>
+      <button type="button" data-k="combined">Combined</button>
+    </div>
+    <div class="hint" id="fc-basis"></div>
+    <div class="fcg" id="fc-grp" style="margin-top:12px">
+      <div class="full"><label for="fc-rate">Annual interest / return %</label>
+        <div class="fr"><input type="number" id="fc-rate" min="0" max="30" step="0.1" inputmode="decimal"><input type="range" id="fc-rate-r" min="0" max="20" step="0.1" aria-label="Rate slider"></div></div>
+      <div class="full"><label for="fc-comp">Compounding</label>
+        <select id="fc-comp"><option value="365">Daily</option><option value="12">Monthly</option><option value="4">Quarterly</option><option value="1">Annually</option></select></div>
+      <div><label for="fc-start">Starting balance $</label><input type="text" id="fc-start" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+      <div><label for="fc-contrib">Monthly amount $</label><input type="text" id="fc-contrib" inputmode="decimal" placeholder="Budget" autocomplete="off"></div>
+      <div class="full"><label for="fc-grow">Raise the amount each year %</label><input type="number" id="fc-grow" min="0" max="50" step="0.5" inputmode="decimal" placeholder="0"></div>
+      <div class="full hint" style="margin:0">Leave the monthly amount blank to use this group's budget. Each group keeps its own settings.</div>
+    </div>
+    <div id="fc-inc" hidden>
+      <div class="hint" style="margin-bottom:4px">Choose which groups to add together. Each uses its own rate and settings.</div>
+      <label class="chk"><input type="checkbox" id="fc-inc-invest" data-k="invest"> Investing</label>
+      <label class="chk"><input type="checkbox" id="fc-inc-save" data-k="save"> Savings</label>
+      <label class="chk"><input type="checkbox" id="fc-inc-fixed" data-k="fixed"> Fixed costs</label>
+      <label class="chk"><input type="checkbox" id="fc-inc-spend" data-k="spend"> Spending</label>
+    </div>
+  </div>
+  <div class="card chart">
+    <div class="stats">
+      <div class="stat big"><span class="lbl">Final balance</span><b id="s-final"></b></div>
+      <div class="stat"><span class="lbl">You put in</span><b id="s-con"></b></div>
+      <div class="stat"><span class="lbl">Growth earned</span><b id="s-gain"></b></div>
+    </div>
+    <div id="fc-chart"></div>
+    <div class="legend"><span><i id="lg-bal"></i>Balance with growth</span><span><i style="background:var(--mute)"></i>Total contributed</span></div>
+  </div>
+  <div class="card" id="fc-break-card" hidden><div class="lbl" style="margin-bottom:6px">Final balance by group</div><div id="fc-break"></div></div>
+  <div class="card"><div class="lbl" style="margin-bottom:6px">Year by year</div><div id="fc-table"></div></div>
+  <div class="hint" style="margin:0 4px 12px">Estimate only. Assumes a steady return, with contributions made at the end of each month. Real returns vary and are not guaranteed.</div>
+</main>
+
+<!-- ============ PAGE 4: GOALS ============ -->
+<main id="p-goals" hidden>
+<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi">📈</span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi">💳</span><span>Payoffs</span></button></div>
+
+  <div class="tot"><span class="lbl">Saved / Goal total</span><span id="g-total"></span></div>
+  <div id="goals"></div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:8px">New money goal</div>
+    <form class="form" id="gform" autocomplete="off">
+      <input class="full" id="g-name" placeholder="Goal name (e.g. Emergency fund, Vacation)" maxlength="80">
+      <input id="g-target" inputmode="decimal" placeholder="Target $">
+      <input id="g-saved" inputmode="decimal" placeholder="Saved so far $">
+      <div class="hint full" style="margin:0">Target date (optional)</div>
+      <input class="full" id="g-date" type="date">
+      <select class="full" id="g-who" aria-label="Goal owner"></select>
+      <div class="err" id="gerr"></div>
+      <button class="addbtn" type="submit">Add goal</button>
+    </form>
+  </div>
+</main>
+
+<!-- ============ PAGE 5: PAYOFFS ============ -->
+<main id="p-payoffs" hidden>
+<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi">📈</span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi">💳</span><span>Payoffs</span></button></div>
+
+  <div class="tot"><span class="lbl">Paid / Total to pay off</span><span id="po-total"></span></div>
+  <div class="card" id="po-chart-card" hidden><div class="lbl">All payoffs</div><div class="vb" id="po-chart"></div></div>
+  <div id="payoffs"></div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:8px">New payoff</div>
+    <form class="form" id="poform" autocomplete="off">
+      <input class="full" id="po-name" placeholder="Payoff name (e.g. House, Car, Visa card)" maxlength="80">
+      <input id="po-totalamt" inputmode="decimal" placeholder="Total to pay off $">
+      <input id="po-paid" inputmode="decimal" placeholder="Paid so far $">
+      <div class="hint full" style="margin:0">Icon (picked automatically from the name, or choose your own)</div>
+      <div class="full" id="po-icons"></div>
+      <select class="full" id="po-who" aria-label="Payoff owner"></select>
+      <div class="err" id="poerr"></div>
+      <button class="addbtn" type="submit">Add payoff</button>
+    </form>
+  </div>
+</main>
+
+<!-- ============ PAGE 6: RANK ============ -->
+<main id="p-rank" hidden>
+  <div class="card" id="rk-level"></div>
+  <div class="card">
+    <div class="rkhead"><div class="lbl">Your numbers</div><button type="button" class="txtb" id="rk-guide">Net worth guide</button></div>
+    <div class="rkgrid">
+      <label>Age<input id="rk-age" inputmode="numeric" placeholder="e.g. 32" autocomplete="off"></label>
+      <label>Assets $<input id="rk-assets" inputmode="decimal" placeholder="What you own" autocomplete="off"></label>
+      <label>Debts $<input id="rk-debts" inputmode="decimal" placeholder="What you owe" autocomplete="off"></label>
+    </div>
+    <div class="hint" style="margin-top:8px">Assets: cash, savings, investments, retirement, home value, car value. Debts: loans, cards, mortgage. Only you can see these numbers.</div>
+    <div style="margin-top:8px"><button type="button" class="txtb" id="rk-fill">Fill from my goals &amp; payoffs</button></div>
+    <div class="rknw" id="rk-nw"></div>
+  </div>
+  <div class="card" id="rk-rank"></div>
+  <div class="card" id="rk-trend"></div>
+  <div class="card" id="rk-badges"></div>
+</main>
+
+<div class="status" id="status">Loading…</div>
+<nav class="nav">
+  <button type="button" id="t-budget" class="on" data-ico="💰">Budget</button>
+  <button type="button" id="t-cal" data-ico="📅">Calendar</button>
+  <button type="button" id="t-plan" data-ico="🗺️">Plan</button>
+  <button type="button" id="t-rank" data-ico="🏆">Rank</button>
+</nav>
+
+<!-- ============ SETTINGS ============ -->
+<div class="ov" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-label="Budget settings">
+    <div class="sh"><h2>Budget settings</h2><button class="ib" id="close" aria-label="Close">✕</button></div>
+    <div class="card" id="acct"></div>
+    <div class="card" id="layoutcard"></div>
+    <div class="card" id="billcard"></div>
+    <div class="card" id="datacard"></div>
+    <div class="card">
+      <div class="lbl" style="margin-bottom:10px">People &amp; monthly income</div>
+      <div id="people-list"></div>
+      <button type="button" class="txtb" id="add-person">+ Add person</button>
+    </div>
+    <div class="card">
+      <div class="lbl" style="margin-bottom:10px">Edit budget percentages (must total 100%)</div>
+      <div class="prow"><span><span class="dot" style="background:var(--fixed)"></span> Fixed costs</span><input id="p-fixed" inputmode="decimal" autocomplete="off"></div>
+      <div class="prow"><span><span class="dot" style="background:var(--spend)"></span> Spending</span><input id="p-spend" inputmode="decimal" autocomplete="off"></div>
+      <div class="prow"><span><span class="dot" style="background:var(--save)"></span> Savings</span><input id="p-save" inputmode="decimal" autocomplete="off"></div>
+      <div class="prow"><span><span class="dot" style="background:var(--inv)"></span> Investing</span><input id="p-invest" inputmode="decimal" autocomplete="off"></div>
+      <div class="ptot" id="ptot"></div>
+    </div>
+    <div class="card">
+      <div class="lbl" style="margin-bottom:6px">Monthly budget amounts</div>
+      <div id="preview"></div>
+      <div class="hint">Budgets reset on the 1st of every month. The calendar keeps every past month.</div>
+    </div>
+    <button type="button" class="txtb" id="install" hidden style="width:100%;height:44px;margin-bottom:10px">Install app on this device</button>
+    <button class="done" id="done">Done</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="backend-loader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
