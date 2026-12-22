@@ -1513,9 +1513,9 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){try{runBills();maybeOnboard();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
-  renderBills();renderQuick();renderTags();renderData();
+  renderBills();renderQuick();renderTags();renderData();renderRepBtn();
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1554,6 +1554,195 @@ function dragTip(){
   if(solo()||people().length<2)return;
   try{if(localStorage.getItem('cc-dragtip'))return;localStorage.setItem('cc-dragtip','1')}catch(e){return}
   toast('Tip: hold a tab and drag to reorder');
+}
+
+/* ---------- monthly report ---------- */
+let repOv=null,rainStop=null;
+const repName=k=>MONTHS[+k.slice(5,7)-1]+' '+k.slice(0,4);
+const prevKey=k=>{const y=+k.slice(0,4),m=+k.slice(5,7);return ym(new Date(y,m-2,1))};
+function repSnap(){
+  const inc={all:income('all')};people().forEach(p=>inc[p.id]=p.income||0);
+  return{made:Date.now(),pcts:Object.fromEntries(GROUPS.map(g=>[g.k,pct(g)])),inc};
+}
+function repBudget(snap,g,sc){
+  if(!snap||snap.inc[sc]==null)return budgetOf(g,sc);
+  return Math.round(snap.inc[sc]*(snap.pcts[g.k]!=null?snap.pcts[g.k]:pct(g))/100);
+}
+function buildReport(key,sc){
+  const snap=(state.cfg.reports||{})[key]||null;
+  const {list,tot}=monthData(key,sc);
+  const rows=GROUPS.map(g=>({g,a:tot[g.k],b:repBudget(snap,g,sc)}));
+  const totA=rows.reduce((s,r)=>s+r.a,0),totB=rows.reduce((s,r)=>s+r.b,0);
+  const overs=rows.filter(r=>r.a>r.b);
+  const status=(totB<=0||!list.length)?'none':overs.length?'over':'met';
+  const flag=crossings(key,sc).flag||{};
+  const items=g=>list.filter(e=>e.group===g.k).map(e=>({e,c:amt(e,sc)})).sort((x,y)=>y.c-x.c);
+  const why=overs.map(r=>{
+    const it=items(r.g),over=r.a-r.b;
+    const byName={};it.forEach(x=>{const n=(x.e.name||'').trim().toLowerCase();(byName[n]=byName[n]||{name:x.e.name,n:0,c:0}).n++;byName[n].c+=x.c});
+    const repeat=Object.values(byName).filter(v=>v.n>=3).sort((a,b)=>b.c-a.c)[0]||null;
+    const bills=it.filter(x=>x.e.bill).reduce((s,x)=>s+x.c,0);
+    const tags={};it.forEach(x=>{if(x.e.tag)tags[x.e.tag]=(tags[x.e.tag]||0)+x.c});
+    const tag=Object.entries(tags).sort((a,b)=>b[1]-a[1])[0]||null;
+    return{r,over,top:it.slice(0,4),repeat,bills,tag,day:flag[r.g.k]||null,count:it.length};
+  });
+  const tips=[];
+  why.forEach(w=>{
+    const g=w.r.g,top=w.top[0];
+    if(top){
+      if(top.c>=w.over)tips.push('Skipping or halving \u201c'+top.e.name+'\u201d ('+fmt(top.c)+') would have kept '+g.n+' on budget.');
+      else tips.push('The biggest '+g.n+' item was \u201c'+top.e.name+'\u201d ('+fmt(top.c)+'). Look for a cheaper option next time.');
+    }
+    if(w.repeat)tips.push('You bought \u201c'+w.repeat.name+'\u201d '+w.repeat.n+' times ('+fmt(w.repeat.c)+'). Try a weekly limit for it.');
+    if(w.bills&&w.bills>=w.r.a*0.5)tips.push('Recurring bills make up '+Math.round(w.bills/w.r.a*100)+'% of '+g.n+'. Review them first for something to trim or cancel.');
+    else if(w.r.b>0)tips.push('Aim for about '+fmt(Math.round(w.r.b/4.3))+' a week in '+g.n+' ('+fmt(w.r.b)+' for the month).');
+    if(w.day){const d=+w.day.slice(8,10);tips.push(g.n+' went over on the '+d+ordSuf(d)+'. Check your numbers on the 15th so you can slow down in time.')}
+  });
+  const spare=rows.filter(r=>r.a<r.b).sort((a,b)=>(b.b-b.a)-(a.b-a.a))[0];
+  if(why.length&&spare&&spare.b-spare.a>=why[0].over)tips.push(spare.g.n+' had '+fmt(spare.b-spare.a)+' left over. If '+why[0].r.g.n+' is often too tight, you can shift a few percent between them in Settings.');
+  const pk=prevKey(key),pd=monthData(pk,sc),pA=Object.values(pd.tot).reduce((s,v)=>s+v,0);
+  const prev=pd.list.length?{key:pk,a:pA}:null;
+  return{key,sc,snap,rows,totA,totB,status,why,tips:tips.slice(0,6),prev};
+}
+function ordSuf(n){const t=n%100;if(t>=11&&t<=13)return'th';return['th','st','nd','rd'][n%10<4?n%10:0]}
+
+function reportBody(R,rerender){
+  const {rows,totA,totB,status,why,tips,prev}=R;
+  const left=totB-totA;
+  const out=[];
+  if(people().length>1){
+    const ids=['all',...people().map(p=>p.id)];
+    out.push(h('div',{class:'rp-chips'},ids.map(id=>h('button',{type:'button',class:id===R.sc?'on':'',onclick:()=>rerender(id)},id==='all'?'Together':nm(id)))));
+  }
+  if(status==='none'){out.push(h('div',{class:'empty'},'No spending or income was recorded for this month.'));return out}
+  out.push(h('div',{class:'rp-sum '+(status==='met'?'ok':'bad')},
+    h('div',{class:'rp-big'},status==='met'?'\ud83c\udf89 Budget met':'Over budget'),
+    h('div',{},'Spent ',h('b',{},fmt(totA)),' of ',h('b',{},fmt(totB))),
+    h('div',{class:'rp-sub'},left>=0?fmt(left)+' left unspent':fmt(-left)+' over in total')));
+  out.push(h('div',{class:'lbl',style:'margin:14px 0 6px'},'Budget breakdown'));
+  rows.forEach(r=>{
+    const ok=r.a<=r.b,used=r.b>0?Math.min(100,r.a/r.b*100):(r.a>0?100:0);
+    out.push(h('div',{class:'rp-row'},
+      h('div',{class:'rp-h'},h('span',{},h('span',{class:'dot',style:'background:'+r.g.c}),' '+r.g.n),h('b',{class:ok?'ok':'over'},fmt(r.a)+' / '+fmt(r.b))),
+      h('div',{class:'bar'},h('i',{style:'width:'+used+'%;background:'+(ok?'var(--ok)':'var(--bad)')})),
+      h('div',{class:'rp-sub'},ok?fmt(r.b-r.a)+' left':fmt(r.a-r.b)+' over')));
+  });
+  if(prev){const d=totA-prev.a;out.push(h('div',{class:'rp-sub',style:'margin-top:10px'},'Compared with '+repName(prev.key)+': you spent '+fmt(Math.abs(d))+(d>0?' more':d<0?' less':' (the same)')+'.'))}
+  if(why.length){
+    out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'What caused it'));
+    why.forEach(w=>{
+      out.push(h('div',{class:'rp-card'},
+        h('div',{class:'rp-h'},h('b',{},w.r.g.n),h('b',{class:'over'},fmt(w.over)+' over')),
+        h('div',{class:'rp-sub'},'Biggest items:'),
+        ...w.top.map(x=>h('div',{class:'rp-item'},h('span',{},x.e.name+' \u00b7 '+dayLabel(x.e.date)+(x.e.tag?' \u00b7 #'+x.e.tag:'')),h('b',{},fmt(x.c)))),
+        w.tag?h('div',{class:'rp-sub'},'Most spent on #'+w.tag[0]+' ('+fmt(w.tag[1])+').'):null));
+    });
+    out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'How to prevent it next month'));
+    out.push(h('ul',{class:'rp-tips'},tips.map(t=>h('li',{},t))));
+  }else{
+    const spare=rows.reduce((s,r)=>s+Math.max(0,r.b-r.a),0);
+    out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'Keep it going'));
+    out.push(h('ul',{class:'rp-tips'},
+      spare>0?h('li',{},'You came in under by '+fmt(spare)+'. Moving it into Savings or Investing makes the win count.'):null,
+      h('li',{},'Check your numbers on the 15th each month to stay on track.'),
+      h('li',{},'Raise a Savings or Investing goal a little, since this budget has room.')));
+  }
+  return out;
+}
+function closeReport(){
+  if(rainStop){rainStop();rainStop=null}
+  if(repOv){repOv.remove();repOv=null}
+  removeEventListener('keydown',repKey);
+}
+function repKey(e){if(e.key==='Escape')closeReport()}
+function openReport(key,sc0){
+  closeReport();blurNow();
+  let sc=sc0&&(sc0==='all'||person(sc0))?sc0:'all';
+  if(solo())sc=people()[0].id;
+  const body=h('div',{});
+  const draw=s=>{sc=s;body.replaceChildren(...reportBody(buildReport(key,sc),draw))};
+  draw(sc);
+  repOv=h('div',{class:'ov',style:'z-index:45',role:'dialog','aria-label':repName(key)+' report',onclick:e=>{if(e.target===repOv)closeReport()}},
+    h('div',{class:'sheet rp'},
+      h('div',{class:'sh'},h('h2',{},repName(key)+' report'),h('button',{class:'ib',type:'button','aria-label':'Close',onclick:closeReport},'\u2715')),
+      body,
+      h('button',{type:'button',class:'done',style:'margin-top:16px',onclick:closeReport},'Close')));
+  document.body.append(repOv);addEventListener('keydown',repKey);
+}
+
+/* full screen celebration: confetti + falling money */
+function celebrate(key,sc){
+  closeReport();blurNow();
+  const R=buildReport(key,sc),left=R.totB-R.totA;
+  const cv=h('canvas',{class:'rp-cv','aria-hidden':'true'});
+  const ov=h('div',{class:'rp-cele',role:'dialog','aria-label':'Budget met'},cv,
+    h('div',{class:'rp-cardc'},
+      h('div',{style:'font-size:54px;line-height:1'},'\ud83c\udf89'),
+      h('h2',{},'You met your budget!'),
+      h('div',{class:'rp-sub',style:'font-size:15px'},repName(key)),
+      h('div',{style:'margin:12px 0 4px;font-size:15px'},'Spent ',h('b',{},fmt(R.totA)),' of ',h('b',{},fmt(R.totB))),
+      h('div',{class:'ok',style:'font-weight:800;font-size:22px'},left>0?fmt(left)+' left over':'Right on budget'),
+      h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Every group stayed within its limit. Great work!'),
+      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{stop();ov.remove();openReport(key,sc)}},'See my report'),
+      h('button',{type:'button',class:'txtb',style:'width:100%;margin-top:8px;height:44px',onclick:()=>{stop();ov.remove()}},'Close')));
+  document.body.append(ov);
+  const ctx=cv.getContext('2d');let raf=0,W=0,H=0,dead=false;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const size=()=>{W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)};
+  size();addEventListener('resize',size);
+  const cols=['#f43f5e','#f59e0b','#22c55e','#06b6d4','#6366f1','#ec4899','#eab308'];
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const reduce=matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mk=(top)=>Math.random()<0.55
+    ?{t:'c',x:rnd(0,W),y:top?rnd(-H,0):rnd(-40,-8),w:rnd(6,11),h:rnd(10,16),c:cols[(Math.random()*cols.length)|0],vy:rnd(1.6,3.6),vx:rnd(-.8,.8),r:rnd(0,6.3),vr:rnd(-.2,.2)}
+    :{t:'$',x:rnd(0,W),y:top?rnd(-H,0):rnd(-60,-20),s:rnd(24,40),e:['\ud83d\udcb5','\ud83d\udcb0','\ud83e\ude99','\ud83d\udcb8'][(Math.random()*4)|0],vy:rnd(2,4.2),vx:rnd(-.5,.5),r:rnd(-.5,.5),vr:rnd(-.04,.04)};
+  const P=Array.from({length:reduce?24:Math.round(Math.min(120,W/4))},()=>mk(true));
+  const frame=()=>{
+    if(dead)return;
+    ctx.clearRect(0,0,W,H);
+    P.forEach((p,i)=>{
+      p.y+=p.vy;p.x+=p.vx+Math.sin(p.y/40)*.6;p.r+=p.vr;
+      if(p.y>H+60)P[i]=mk(false);
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);
+      if(p.t==='c'){ctx.fillStyle=p.c;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h)}
+      else{ctx.font=p.s+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.e,0,0)}
+      ctx.restore();
+    });
+    raf=requestAnimationFrame(frame);
+  };
+  const stop=()=>{dead=true;cancelAnimationFrame(raf);removeEventListener('resize',size);rainStop=null};
+  rainStop=()=>{stop();ov.remove()};
+  frame();
+}
+
+/* each new month: save last month's report to the calendar and show it */
+function repSeenKey(){return 'cc-repseen:'+(typeof activeHid!=='undefined'&&activeHid?activeHid:'local')}
+function maybeMonthlyReport(){
+  if(repOv||wizOv||document.querySelector('.rp-cele'))return;
+  const gate=$('gate');if(gate&&!gate.hidden)return;
+  if(!state||!state.cfg||!Object.keys(state.cfg).length)return;
+  if(typeof activeHid!=='undefined'&&typeof backend!=='undefined'&&backend&&!localOnly()&&!activeHid)return;
+  const now=new Date(),pk=ym(new Date(now.getFullYear(),now.getMonth()-1,1));
+  let seen=null;try{seen=localStorage.getItem(repSeenKey())}catch(e){}
+  if(seen===pk)return;
+  const all=solo()?people()[0].id:'all';
+  const R=buildReport(pk,all);
+  if(R.status==='none')return;
+  try{localStorage.setItem(repSeenKey(),pk)}catch(e){}
+  if(!(state.cfg.reports||{})[pk])setCfg({reports:{...(state.cfg.reports||{}),[pk]:repSnap()}});
+  const sc=solo()?people()[0].id:(scope||'all');
+  const mine=buildReport(pk,sc);
+  if(mine.status==='met')celebrate(pk,sc);else openReport(pk,sc);
+}
+function renderRepBtn(){
+  let box=$('repbtn');
+  if(!box){box=h('div',{id:'repbtn'});const lh=document.querySelector('#p-cal .lh');if(!lh)return;lh.before(box)}
+  const key=ym(view),cur=ym(new Date());
+  const has=key<cur&&buildReport(key,solo()?people()[0].id:'all').status!=='none';
+  if(!has){box.replaceChildren();return}
+  const saved=!!(state.cfg.reports||{})[key];
+  box.replaceChildren(h('button',{type:'button',class:'rp-btn',onclick:()=>openReport(key,scope)},
+    h('span',{class:'pi'},'\ud83d\udcc4'),h('span',{},h('b',{},repName(key)+' report'),h('span',{class:'rp-sub'},saved?'Saved to this month':'Tap to view'))));
 }
 
 /* plan tabs */
