@@ -707,6 +707,7 @@ const SECS=[
   {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
   {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
+  {k:'remind',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
   {k:'split',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]}
 ];
@@ -1514,7 +1515,7 @@ function maybeOnboard(){
 let addTimer=null;
 function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
-  renderBills();renderQuick();renderTags();renderData();renderIncome();renderRepList();flowApply(page);
+  renderBills();renderQuick();renderTags();renderData();renderIncome();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1815,7 +1816,7 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('incline'),q1('#p-budget .tot'),$('groups')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('nudge'),$('incline'),q1('#p-budget .tot'),$('groups')]},
     {k:'add',ic:'\u2795',n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
@@ -1883,6 +1884,55 @@ function renderIncome(){
   const inc=income(scope);
   box.replaceChildren(h('span',{},'Monthly income ',h('b',{},fmt(inc))),h('button',{type:'button',class:'link',onclick:openIncome},'\u270f\ufe0f Edit income'));
 }
+
+
+/* ---------- daily reminders ---------- */
+const REMK='cc-rem',REMD='cc-rem-dismissed';
+function remGet(){try{return {nudge:false,time:'20:00',...JSON.parse(localStorage.getItem(REMK)||'{}')}}catch(e){return{nudge:false,time:'20:00'}}}
+function remSet(o){try{localStorage.setItem(REMK,JSON.stringify({...remGet(),...o}))}catch(e){}}
+function loggedToday(){const t=ymd(new Date());return Object.values(state.expenses).some(e=>e.date===t&&!e.bill)}
+function remICS(time){
+  const [hh,mm]=time.split(':').map(Number),d=new Date();
+  if(d.getHours()*60+d.getMinutes()>=hh*60+mm)d.setDate(d.getDate()+1);
+  const p2=n=>String(n).padStart(2,'0'),day=d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
+  const now=new Date(),stamp=now.getUTCFullYear()+p2(now.getUTCMonth()+1)+p2(now.getUTCDate())+'T'+p2(now.getUTCHours())+p2(now.getUTCMinutes())+'00Z';
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Common Cents//Reminders//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+    'UID:common-cents-daily-reminder@commoncents','DTSTAMP:'+stamp,'DTSTART:'+day+'T'+p2(hh)+p2(mm)+'00','DURATION:PT15M','RRULE:FREQ=DAILY',
+    'SUMMARY:Log today\u2019s expenses (Common Cents)','DESCRIPTION:Open Common Cents and add what you spent today.',
+    'BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Log today\u2019s expenses','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n';
+}
+function remDownload(){
+  const blob=new Blob([remICS(remGet().time)],{type:'text/calendar'});
+  const a=h('a',{href:URL.createObjectURL(blob),download:'common-cents-daily-reminder.ics'});
+  document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+}
+function renderReminders(){
+  let box=$('remcard');
+  if(!box){const d=$('datacard');if(!d)return;box=h('div',{class:'card',id:'remcard'});d.after(box)}
+  if(typingIn(box))return;
+  const r=remGet();
+  const tI=h('input',{type:'time',value:r.time,'aria-label':'Reminder time',onchange:e=>{remSet({time:e.target.value||'20:00'});renderNudge()}});
+  const cb=h('input',{type:'checkbox','aria-label':'Show a reminder in the app',onchange:e=>{remSet({nudge:e.target.checked});renderNudge()}});cb.checked=!!r.nudge;
+  box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Daily reminder'),
+    h('div',{class:'hint',style:'margin:0 0 10px'},'Pick a time that works for you, like after dinner. Reminders are saved on this device.'),
+    h('label',{style:'display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px'},'Remind me at',tI),
+    h('button',{type:'button',class:'txtb',style:'width:100%;height:44px',onclick:remDownload},'\u23f0 Add a daily alert to my calendar'),
+    h('div',{class:'hint',style:'margin:6px 0 12px'},'Opens your phone\u2019s calendar with a repeating event and alert. It works even when this app is closed. Open the downloaded file and tap Add.'),
+    h('label',{class:'chk',style:'display:flex;align-items:center;gap:10px;font-size:14px'},cb,'Also remind me inside the app when I haven\u2019t logged anything today'));
+}
+function renderNudge(){
+  let box=$('nudge');
+  if(!box){const a=$('incline')||q1('#p-budget .tot');if(!a)return;box=h('div',{id:'nudge',class:'nudge',hidden:''});a.before(box);box.hidden=true}
+  const r=remGet(),now=new Date(),[hh,mm]=r.time.split(':').map(Number);
+  let dismissed=null;try{dismissed=localStorage.getItem(REMD)}catch(e){}
+  const show=r.nudge&&now.getHours()*60+now.getMinutes()>=hh*60+mm&&!loggedToday()&&dismissed!==ymd(now);
+  box.hidden=!show;
+  if(!show){box.replaceChildren();return}
+  box.replaceChildren(h('span',{},'\u23f0 You haven\u2019t logged an expense today.'),
+    h('button',{type:'button',class:'link',onclick:()=>{flowOpen('budget','add')}},'Add one'),
+    h('button',{type:'button',class:'ib','aria-label':'Dismiss for today',onclick:()=>{try{localStorage.setItem(REMD,ymd(new Date()))}catch(e){}renderNudge()}},'\u2715'));
+}
+setInterval(()=>{try{renderNudge()}catch(e){}},60000);
 
 /* plan tabs */
 document.querySelectorAll('.plantabs button').forEach(b=>b.onclick=()=>go(b.dataset.p));
