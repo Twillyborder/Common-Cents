@@ -1226,14 +1226,13 @@ function renderRank(st){
     h('div',{class:'xpbar'},h('i',{style:'width:'+pc+'%'})),
     h('div',{class:'hint',style:'margin:0'},'Earn XP by logging expenses, staying within budget, reaching goals and paying off debts. '+(st.streak>0?'\ud83d\udd25 '+st.streak+'-month streak.':'Finish a month within budget to start a streak.')));
   const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
-  set('rk-age',P.age||'');set('rk-debts',P.debts?String(P.debts):'');
-  {const A=assetsOf(P),Dm=P.debts||0,Po=payoffsOwed(P);
+  set('rk-age',P.age||'');
+  {const A=assetsOf(P),Po=payoffsOwed(P);
   $('rk-nw').replaceChildren(...(st.hasNW?[
     h('div',{class:'nwline'},h('span',{},'Assets'),h('b',{},money0(A))),
-    h('div',{class:'nwline'},h('span',{},'Other debts'),h('b',{},'\u2212'+money0(Dm))),
     h('div',{class:'nwline'},h('span',{},'Payoffs (automatic)'),h('b',{},'\u2212'+money0(Po))),
     h('div',{class:'nwline tot'},h('span',{},'Your net worth'),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw)))]
-   :[h('span',{style:'color:var(--mute)'},'Enter your age, then add assets in the Assets section to see your ranking.')]));}
+   :[h('span',{style:'color:var(--mute)'},'Enter your age, then add assets in the Assets section to see your net worth and ranking.')]));}
   renderAssets();
   const rk=$('rk-rank');
   if(!st.hasNW||!(P.age>=18)){rk.replaceChildren(h('div',{class:'lbl'},'Your ranking'),h('div',{class:'hint'},'Add your age (18 or older), assets and debts above. Your rank compares you with US families in your age group and with all US families.'));}
@@ -1284,8 +1283,8 @@ function openGuide(){
   document.body.append(ov);addEventListener('keydown',key);
 }
 $('rk-guide').onclick=openGuide;
-['rk-age','rk-debts'].forEach(id=>$(id).addEventListener('change',()=>{
-  const f=id==='rk-age'?'age':'debts';
+['rk-age'].forEach(id=>$(id).addEventListener('change',()=>{
+  const f='age';
   const raw=$(id).value.trim();let v=0;
   if(raw!==''){v=f==='age'?parseInt(raw,10):parseFloat(raw.replace(/[$,\s]/g,''));if(isNaN(v)||v<0)v=0;if(f==='age'&&v>120)v=120}
   setNW(f,v);
@@ -1746,7 +1745,7 @@ function payoffsOwed(P){
     return t+(p.who===P.id?left:p.who==='shared'?left/n:0);
   },0);
 }
-function debtsOf(P){return (P.debts||0)+payoffsOwed(P)}
+function debtsOf(P){return payoffsOwed(P)}
 function saveAssets(list){
   const P=myPerson(),n={...P,assetList:list,assets:list.reduce((s,a)=>s+(+a.amt||0),0)};
   n.nwHist=snapPerson(n);setCfg({people:people().map(p=>p.id===P.id?n:p)});
