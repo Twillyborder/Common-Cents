@@ -695,9 +695,40 @@ $('t-budget').onclick=()=>go('budget');
 $('t-cal').onclick=()=>go('calendar');
 addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 
-function openSettings(){syncFields();renderAccount();$('settings').hidden=false}
+function openSettings(){syncFields();renderAccount();setSec(null);$('settings').hidden=false}
 function closeSettings(){syncFields();$('settings').hidden=true}
 $('gear').onclick=openSettings;$('close').onclick=closeSettings;$('done').onclick=closeSettings;
+
+/* ---------- settings sections ---------- */
+const SECS=[
+  {k:'account',ic:'👤',n:'Account',el:()=>$('acct')},
+  {k:'budgets',ic:'📁',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
+  {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
+  {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
+  {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
+  {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
+  {k:'split',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]}
+];
+const secEls=s=>[].concat(s.el()||[]).filter(Boolean);
+const secOn=s=>secEls(s).length>0&&(!s.ok||s.ok());
+(function(){
+  const sh=document.querySelector('#settings .sh');
+  const hub=h('div',{id:'sethub',class:'seg plantabs big hub'});
+  const back=h('button',{type:'button',class:'txtb',id:'setback',onclick:()=>setSec(null)},'\u2039 All settings');
+  sh.after(hub);hub.after(back);
+})();
+function renderSetHub(){
+  $('sethub').replaceChildren(...SECS.filter(secOn).map(s=>h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))));
+}
+function setSec(k){
+  const st=$('settings'),sec=SECS.find(s=>s.k===k&&secOn(s));
+  SECS.forEach(s=>secEls(s).forEach(e=>e.classList.toggle('on',!!sec&&s.k===sec.k)));
+  st.classList.toggle('sec-open',!!sec);
+  st.querySelector('.sh h2').textContent=sec?sec.n:'Settings';
+  if(!sec)renderSetHub();
+  const sheet=st.querySelector('.sheet');if(sheet)sheet.scrollTop=0;
+}
+
 $('settings').addEventListener('click',e=>{if(e.target===$('settings'))closeSettings()});
 
 /* ---------- wiring ---------- */
@@ -917,6 +948,55 @@ function gateWho(){
       })));
 }
 
+
+/* ---------- edit budgets (rename / delete) ---------- */
+let editingBudget=null;
+function budgetsAvailable(){return !!backend&&!localOnly()&&!!authUser&&!!activeHid}
+function canDelete(x){return !x.owner||x.owner===authUser.uid||x.count<=1}
+function renameBudget(x,name){
+  const n=(name||'').trim().slice(0,30);editingBudget=null;
+  if(!n||n===x.name){renderBudgets();return}
+  backend.renameHousehold(x.id,n).catch(fail);
+  x.name=n;if(x.id===activeHid){houseName=n}renderBudgets();renderAccount();
+}
+function deleteBudget(x){
+  if(canDelete(x)){
+    const shared=x.count>1;
+    askConfirm('Delete \u201c'+x.name+'\u201d?',(shared?'This permanently deletes the budget, with all its expenses, goals and payoffs, for all '+x.count+' people in it. ':'This permanently deletes the budget with all its expenses, goals and payoffs. ')+(houseList.length<=1?'A new empty budget will be created for you. ':'')+'This cannot be undone.',async()=>{
+      try{
+        const wasActive=x.id===activeHid;
+        try{if(localStorage.getItem('cc-hid')===x.id)localStorage.removeItem('cc-hid')}catch(e){}
+        await backend.deleteHousehold(x.id);
+        if(wasActive)$('settings').hidden=true;
+      }catch(e){fail()}
+    });
+  }else{
+    askConfirm('Leave \u201c'+x.name+'\u201d?','Only the person who created this budget can delete it. You can leave it, and rejoin later with the invite code.',async()=>{
+      try{await backend.leaveHousehold(authUser.uid,x.id)}catch(e){fail()}
+    });
+  }
+}
+function renderBudgets(){
+  let box=$('budgetscard');
+  if(!box){box=h('div',{class:'card',id:'budgetscard'});$('acct').after(box)}
+  if(!budgetsAvailable()){box.replaceChildren();return}
+  if(editingBudget&&typingIn(box))return;
+  box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:8px'},'Your budgets'),
+    ...houseList.map(x=>{
+      if(editingBudget===x.id){
+        const inp=h('input',{value:x.name,maxlength:'30','aria-label':'Budget name',onkeydown:e=>{if(e.key==='Enter')renameBudget(x,inp.value);if(e.key==='Escape'){editingBudget=null;renderBudgets()}}});
+        setTimeout(()=>{inp.focus();inp.select()},0);
+        return h('div',{class:'brow'},h('div',{class:'bedit'},inp,h('button',{type:'button',class:'addbtn',style:'padding:0 14px;height:40px',onclick:()=>renameBudget(x,inp.value)},'Save'),h('button',{type:'button',class:'txtb',style:'height:40px',onclick:()=>{editingBudget=null;renderBudgets()}},'Cancel')));
+      }
+      return h('div',{class:'brow'},
+        h('button',{type:'button',class:'bpick'+(x.id===activeHid?' on':''),onclick:()=>{$('settings').hidden=true;switchTo(x.id)}},
+          h('b',{},x.name+(x.id===activeHid?' \u2713':'')),h('span',{class:'gmute'},x.count+(x.count===1?' person':' people')+(x.personal?' \u00b7 just you':''))),
+        h('button',{type:'button',class:'ib','aria-label':'Rename '+x.name,onclick:()=>{editingBudget=x.id;renderBudgets()}},'\u270f\ufe0f'),
+        h('button',{type:'button',class:'ib','aria-label':(canDelete(x)?'Delete ':'Leave ')+x.name,onclick:()=>deleteBudget(x)},canDelete(x)?'\ud83d\uddd1\ufe0f':'\ud83d\udeaa'));
+    }),
+    h('div',{class:'gact',style:'margin-top:10px'},gBtn('Start or join another budget',()=>{$('settings').hidden=true;gateWelcome()},'txtb')));
+}
+
 /* ----- budgets (households) ----- */
 function teardownHouse(){
   unsubs.forEach(f=>{try{f&&f()}catch(e){}});unsubs=[];
@@ -1006,6 +1086,7 @@ function startHouseholds(){
 
 /* ----- settings: account & sharing card ----- */
 function renderAccount(){
+  renderBudgets();
   const box=$('acct'),L=t=>h('div',{class:'lbl',style:'margin-bottom:8px'},t);
   if(!backend){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},
@@ -1028,9 +1109,7 @@ function renderAccount(){
     setTimeout(()=>{cbtn.textContent='Share invite'},2000);
   };
   const cbtn=gBtn('Share invite',copy,'txtb');
-  const budgets=houseList.length>1?h('div',{style:'margin-top:10px'},h('div',{class:'lbl',style:'margin-bottom:6px'},'Your budgets'),
-    ...houseList.map(x=>h('button',{type:'button',class:'gpick',style:x.id===activeHid?'border-color:var(--ok,#2dd4bf)':'',onclick:()=>{$('settings').hidden=true;switchTo(x.id)}},
-      h('b',{},x.name+(x.id===activeHid?' \u2713':'')),h('span',{class:'gmute'},x.count+(x.count===1?' person':' people'))))):null;
+  const budgets=null;
   box.replaceChildren(
     L('Account & sharing'),
     h('div',{style:'font-size:14px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),

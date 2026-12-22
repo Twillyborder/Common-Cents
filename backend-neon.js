@@ -125,9 +125,9 @@ export async function createBackend(cfg){
       let stop=false;
       const load=async()=>{
         try{
-          const [hh,mm]=await Promise.all([api('/households?select=id,name'),api('/members?select=household_id')]);
+          const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal'),api('/members?select=household_id')]);
           const n={};mm.forEach(m=>n[m.household_id]=(n[m.household_id]||0)+1);
-          if(!stop)cb(hh.map(h=>({id:h.id,name:h.name||'Our budget',count:n[h.id]||1})));
+          if(!stop)cb(hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,count:n[h.id]||1})));
         }catch(e){if(!stop)(onError||console.error)(e)}
       };
       load();loaders.add(load);const t=setInterval(()=>{if(!document.hidden)load()},15000);
@@ -142,6 +142,8 @@ export async function createBackend(cfg){
       try{const c=await api('/rpc/join_household',{method:'POST',body:JSON.stringify({code})});reloadHouses();return c}
       catch(e){throw new Error(/no such budget/i.test(e.message)?'No budget found with that invite code.':e.message)}
     },
+    async renameHousehold(code,name){await api('/households?id=eq.'+q(code),{method:'PATCH',body:JSON.stringify({name})});reloadHouses()},
+    async deleteHousehold(code){await api('/rpc/delete_household',{method:'POST',body:JSON.stringify({code})});reloadHouses()},
     async leaveHousehold(uid,code){await api('/rpc/leave_household',{method:'POST',body:JSON.stringify({code})});reloadHouses()},
 
     db(hid){
