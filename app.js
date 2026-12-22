@@ -173,7 +173,7 @@ function renderAlert(key){
   const box=$('alert');
   if(income(scope)<=0){
     box.className='notice';box.hidden=false;
-    box.replaceChildren('Set your monthly income in Settings (⚙) to see budgets.');return;
+    box.replaceChildren('Set your monthly income to see budgets. ',h('button',{type:'button',class:'link',onclick:openIncome},'Set income'));return;
   }
   const {tot}=monthData(key,scope),{flag}=crossings(key,scope);
   const overs=GROUPS.filter(g=>tot[g.k]>budgetOf(g,scope));
@@ -1515,7 +1515,7 @@ function maybeOnboard(){
 let addTimer=null;
 function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
-  renderBills();renderQuick();renderTags();renderData();renderRepList();flowApply(page);
+  renderBills();renderQuick();renderTags();renderData();renderIncome();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1816,7 +1816,7 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[q1('#p-budget .tot'),$('groups')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('incline'),q1('#p-budget .tot'),$('groups')]},
     {k:'add',ic:'\u2795',n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
@@ -1848,6 +1848,41 @@ function flowOpen(pg,k){
   flowSec[pg]=k;
   if(pg==='calendar'&&k==='expenses')selDay=null;
   render();flowApply(pg);window.scrollTo(0,0);
+}
+
+
+/* ---------- edit income any time ---------- */
+function openIncome(){
+  blurNow();
+  const P=people();
+  const close=()=>{ov.remove();removeEventListener('keydown',key)};
+  const key=e=>{if(e.key==='Escape')close()};
+  const inputs=P.map(p=>h('input',{inputmode:'decimal',autocomplete:'off',placeholder:'0.00','aria-label':'Monthly income for '+p.name,value:p.income?(p.income/100).toFixed(2):''}));
+  const err=h('div',{class:'err'});
+  const save=()=>{
+    const vals=inputs.map(i=>{const t=i.value.trim();return t===''?0:parseMoney(t)});
+    if(vals.some(v=>isNaN(v)||v<0)){err.textContent='Enter amounts like 4200 or 4200.50.';return}
+    close();
+    setCfg({people:people().map(p=>{const i=P.findIndex(x=>x.id===p.id);return i<0?p:{...p,income:vals[i]}})});
+    toast('Income updated');
+  };
+  const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'dialog','aria-label':'Edit income',onclick:e=>{if(e.target===ov)close()}},
+    h('div',{style:'background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:380px;width:100%'},
+      h('div',{style:'font-size:18px;font-weight:700;margin-bottom:4px'},'Monthly income'),
+      h('div',{style:'color:var(--mute);font-size:13px;margin-bottom:12px'},'Take-home pay per month. Your budgets update right away. Past months keep the report they were saved with.'),
+      ...P.map((p,i)=>h('label',{style:'display:block;margin-bottom:10px;font-size:13px;color:var(--mute)'},p.name,inputs[i])),
+      err,
+      h('div',{class:'btns'},
+        h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:close},'Cancel'),
+        h('button',{type:'button',class:'addbtn',style:'flex:1;padding:0;height:44px;grid-column:auto',onclick:save},'Save'))));
+  document.body.append(ov);addEventListener('keydown',key);
+  setTimeout(()=>{const i=inputs[Math.max(0,P.findIndex(p=>p.id===scope))]||inputs[0];if(i){i.focus();i.select()}},50);
+}
+function renderIncome(){
+  let box=$('incline');
+  if(!box){const t=document.querySelector('#p-budget .tot');if(!t)return;box=h('div',{id:'incline',class:'incline'});t.before(box)}
+  const inc=income(scope);
+  box.replaceChildren(h('span',{},'Monthly income ',h('b',{},fmt(inc))),h('button',{type:'button',class:'link',onclick:openIncome},'\u270f\ufe0f Edit income'));
 }
 
 /* plan tabs */
