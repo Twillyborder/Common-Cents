@@ -102,7 +102,7 @@ function amt(e,sc){
   return base+(i<rem?1:0);
 }
 function inScope(e,sc){return amt(e,sc)>0}
-const inKind=e=>kind==='all'||(kind==='shared')===(e.who==='shared');
+const inKind=e=>true;
 function splitTot(key,sc){
   const pers={fixed:0,spend:0,save:0,invest:0},sh={fixed:0,spend:0,save:0,invest:0};
   Object.values(state.expenses).forEach(e=>{
@@ -156,7 +156,7 @@ function renderMain(){
   $('mlabel').textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
   $('mbadge').replaceChildren(badge(st)||'');
   renderWhoSelects();renderSeg();buildPeopleUI();
-  document.querySelectorAll('#kindseg button').forEach(b=>b.className=b.dataset.k===kind?'on':'');
+  renderCalPeople();
 
   renderAlert(key);
   renderGroups(key,tot);
@@ -688,11 +688,12 @@ function showPage(p){
   $('t-budget').className=page==='budget'?'on':'';$('t-cal').className=page==='calendar'?'on':'';$('t-plan').className=plan?'on':'';$('t-rank').className=page==='rank'?'on':'';
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
   document.body.classList.toggle('fc',plan||page==='rank');
+  if(typeof flowApply==='function')flowApply(page);
   window.scrollTo(0,0);
 }
 function go(p){if(location.hash!=='#'+p)location.hash=p;else showPage(p)}
-$('t-budget').onclick=()=>go('budget');
-$('t-cal').onclick=()=>go('calendar');
+$('t-budget').onclick=()=>{flowSec.budget=null;go('budget')};
+$('t-cal').onclick=()=>{flowSec.calendar=null;go('calendar')};
 addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 
 function openSettings(){syncFields();renderAccount();setSec(null);$('settings').hidden=false}
@@ -736,7 +737,6 @@ $('prev').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);sel
 $('next').onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);selDay=null;render()};
 $('today').onclick=()=>{const t=new Date();view=new Date(t.getFullYear(),t.getMonth(),1);selDay=null;render()};
 $('clearday').onclick=()=>{selDay=null;render()};
-document.querySelectorAll('#kindseg button').forEach(b=>b.onclick=()=>{kind=b.dataset.k;render()});
 
 const PIDS=[['p-fixed','pFixed'],['p-spend','pSpend'],['p-save','pSave'],['p-invest','pInvest']];
 function readPcts(){return PIDS.map(([id])=>parseFloat($(id).value))}
@@ -768,7 +768,7 @@ $('form').addEventListener('submit',ev=>{
   if(e.who==='shared')e.split=people().map(p=>p.id);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
-  addExpense(e);
+  addExpense(e);toast('Expense added');
   $('f-name').value='';$('f-amt').value='';$('f-tag').value='';
 });
 
@@ -1173,8 +1173,8 @@ function gameStats(){
   }
   const goalsDone=Object.values(state.goals).filter(g=>g.target>0&&g.saved>=g.target).length;
   const payDone=Object.values(state.payoffs).filter(p=>p.total>0&&p.paid>=p.total).length;
-  const hasNW=!!(P.age&&(P.assets||P.debts));
-  const nw=(P.assets||0)-(P.debts||0);
+  const hasNW=!!(P.age&&(assetsOf(P)||debtsOf(P)));
+  const nw=assetsOf(P)-debtsOf(P);
   let pAge=null;if(hasNW&&P.age>=18)pAge=pctOf(nw,NW[ageKey(P.age)]);
   const xp=5*Math.min(exps,200)+100*metMonths+40*goalsDone+60*payDone+(hasNW?25:0)+10*streak;
   const lvl=Math.floor(Math.sqrt(xp/25))+1,lo=25*(lvl-1)**2,hi=25*lvl*lvl;
@@ -1226,8 +1226,15 @@ function renderRank(st){
     h('div',{class:'xpbar'},h('i',{style:'width:'+pc+'%'})),
     h('div',{class:'hint',style:'margin:0'},'Earn XP by logging expenses, staying within budget, reaching goals and paying off debts. '+(st.streak>0?'\ud83d\udd25 '+st.streak+'-month streak.':'Finish a month within budget to start a streak.')));
   const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
-  set('rk-age',P.age||'');set('rk-assets',P.assets?String(P.assets):'');set('rk-debts',P.debts?String(P.debts):'');
-  $('rk-nw').replaceChildren(...(st.hasNW?[h('span',{},'Your net worth: '),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw))]:[h('span',{style:'color:var(--mute)'},'Enter your age, assets and debts to see your ranking.')]));
+  set('rk-age',P.age||'');set('rk-debts',P.debts?String(P.debts):'');
+  {const A=assetsOf(P),Dm=P.debts||0,Po=payoffsOwed(P);
+  $('rk-nw').replaceChildren(...(st.hasNW?[
+    h('div',{class:'nwline'},h('span',{},'Assets'),h('b',{},money0(A))),
+    h('div',{class:'nwline'},h('span',{},'Other debts'),h('b',{},'\u2212'+money0(Dm))),
+    h('div',{class:'nwline'},h('span',{},'Payoffs (automatic)'),h('b',{},'\u2212'+money0(Po))),
+    h('div',{class:'nwline tot'},h('span',{},'Your net worth'),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw)))]
+   :[h('span',{style:'color:var(--mute)'},'Enter your age, then add assets in the Assets section to see your ranking.')]));}
+  renderAssets();
   const rk=$('rk-rank');
   if(!st.hasNW||!(P.age>=18)){rk.replaceChildren(h('div',{class:'lbl'},'Your ranking'),h('div',{class:'hint'},'Add your age (18 or older), assets and debts above. Your rank compares you with US families in your age group and with all US families.'));}
   else{
@@ -1277,20 +1284,13 @@ function openGuide(){
   document.body.append(ov);addEventListener('keydown',key);
 }
 $('rk-guide').onclick=openGuide;
-['rk-age','rk-assets','rk-debts'].forEach(id=>$(id).addEventListener('change',()=>{
-  const f=id==='rk-age'?'age':id==='rk-assets'?'assets':'debts';
+['rk-age','rk-debts'].forEach(id=>$(id).addEventListener('change',()=>{
+  const f=id==='rk-age'?'age':'debts';
   const raw=$(id).value.trim();let v=0;
   if(raw!==''){v=f==='age'?parseInt(raw,10):parseFloat(raw.replace(/[$,\s]/g,''));if(isNaN(v)||v<0)v=0;if(f==='age'&&v>120)v=120}
   setNW(f,v);
 }));
-$('rk-fill').onclick=()=>{
-  const P=myPerson();
-  const saved=Object.values(state.goals).filter(g=>g.who===P.id).reduce((t,g)=>t+g.saved,0)/100;
-  const owed=Object.values(state.payoffs).filter(p=>p.who===P.id).reduce((t,p)=>t+Math.max(0,p.total-p.paid),0)/100;
-  const n={...P,assets:(P.assets||0)+(P.assets?0:saved),debts:owed};n.nwHist=snapPerson(n);
-  setCfg({people:people().map(p=>p.id===P.id?n:p)});
-};
-$('t-rank').onclick=()=>go('rank');
+$('t-rank').onclick=()=>{flowSec.rank=null;go('rank')};
 if($('lookbtn'))$('lookbtn').onclick=openLooks;
 
 /* ---------- looks: pick a visual style ---------- */
@@ -1424,7 +1424,7 @@ function renderTags(){
   const box=$('tagsum');if(!box)return;
   const key=ym(view),map={};
   Object.values(state.expenses).forEach(e=>{if(e.tag&&e.date&&e.date.startsWith(key)){const a=amt(e,scope);if(a>0)map[e.tag]=(map[e.tag]||0)+a}});
-  const rows=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);box.hidden=!rows.length;if(!rows.length)return;
+  const rows=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);if(!rows.length){box.replaceChildren(h('div',{class:'lbl'},'Spending by tag this month'),h('div',{class:'hint'},'Add a tag when you log an expense (like Groceries or Gas) to see where your money goes.'));return}
   const mx=rows[0][1];
   box.replaceChildren(h('div',{class:'lbl'},'Spending by tag this month'),
     h('div',{},...rows.flatMap(([t,c])=>[h('div',{class:'tgrow'},h('span',{},'#'+t),h('b',{},fmt(c)),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(c/mx*100)+'%;background:var(--inv)'})))])));
@@ -1452,7 +1452,7 @@ function renderData(){
 }
 
 /* net worth history */
-const snapPerson=P=>{const k=ym(new Date());return[...(P.nwHist||[]).filter(x=>x.m!==k),{m:k,a:P.assets||0,d:P.debts||0}].sort((a,b)=>a.m<b.m?-1:1).slice(-120)};
+const snapPerson=P=>{const k=ym(new Date());return[...(P.nwHist||[]).filter(x=>x.m!==k),{m:k,a:assetsOf(P),d:debtsOf(P)}].sort((a,b)=>a.m<b.m?-1:1).slice(-120)};
 function setNW(field,v){
   const P=myPerson(),n={...P,[field]:v};n.nwHist=snapPerson(n);
   setCfg({people:people().map(p=>p.id===P.id?n:p)});
@@ -1513,9 +1513,9 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
-  renderBills();renderQuick();renderTags();renderData();renderRepBtn();
+  renderBills();renderQuick();renderTags();renderData();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1734,15 +1734,120 @@ function maybeMonthlyReport(){
   const mine=buildReport(pk,sc);
   if(mine.status==='met')celebrate(pk,sc);else openReport(pk,sc);
 }
-function renderRepBtn(){
-  let box=$('repbtn');
-  if(!box){box=h('div',{id:'repbtn'});const lh=document.querySelector('#p-cal .lh');if(!lh)return;lh.before(box)}
-  const key=ym(view),cur=ym(new Date());
-  const has=key<cur&&buildReport(key,solo()?people()[0].id:'all').status!=='none';
-  if(!has){box.replaceChildren();return}
-  const saved=!!(state.cfg.reports||{})[key];
-  box.replaceChildren(h('button',{type:'button',class:'rp-btn',onclick:()=>openReport(key,scope)},
-    h('span',{class:'pi'},'\ud83d\udcc4'),h('span',{},h('b',{},repName(key)+' report'),h('span',{class:'rp-sub'},saved?'Saved to this month':'Tap to view'))));
+
+
+/* ---------- assets & net worth ---------- */
+function assetList(P){return Array.isArray(P.assetList)?P.assetList:(P.assets>0?[{id:'legacy',name:'Assets I entered earlier',amt:P.assets}]:[])}
+function assetsOf(P){return assetList(P).reduce((s,a)=>s+(+a.amt||0),0)}
+function payoffsOwed(P){
+  const n=Math.max(1,people().length);
+  return Object.values(state.payoffs).reduce((t,p)=>{
+    const left=Math.max(0,(p.total||0)-(p.paid||0))/100;
+    return t+(p.who===P.id?left:p.who==='shared'?left/n:0);
+  },0);
+}
+function debtsOf(P){return (P.debts||0)+payoffsOwed(P)}
+function saveAssets(list){
+  const P=myPerson(),n={...P,assetList:list,assets:list.reduce((s,a)=>s+(+a.amt||0),0)};
+  n.nwHist=snapPerson(n);setCfg({people:people().map(p=>p.id===P.id?n:p)});
+}
+const ASSET_IDEAS=['Checking','Savings','Retirement','Investments','Home value','Car value','Other'];
+function renderAssets(){
+  const box=$('rk-assetcard');if(!box)return;
+  if(typingIn(box))return;
+  const P=myPerson(),list=assetList(P).map(a=>({...a}));
+  const total=assetsOf(P);
+  const upd=(i,f,v)=>{const l=assetList(myPerson()).map(a=>({...a}));if(!l[i])return;l[i][f]=f==='amt'?Math.max(0,parseFloat(String(v).replace(/[$,\s]/g,''))||0):String(v).trim().slice(0,40)||'Asset';saveAssets(l)};
+  const nameI=h('input',{placeholder:'Asset name (e.g. Savings)',maxlength:'40',list:'asset-ideas','aria-label':'Asset name'});
+  const amtI=h('input',{placeholder:'Value $',inputmode:'decimal','aria-label':'Asset value'});
+  const add=()=>{
+    const v=parseFloat(amtI.value.replace(/[$,\s]/g,''));
+    if(isNaN(v)||v<0){amtI.focus();return}
+    saveAssets([...assetList(myPerson()).map(a=>({...a})),{id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:nameI.value.trim().slice(0,40)||'Asset',amt:v}]);
+  };
+  const goalsSaved=Object.values(state.goals).filter(g=>g.who===P.id||g.who==='shared').reduce((t,g)=>t+(g.who==='shared'?g.saved/Math.max(1,people().length):g.saved),0)/100;
+  const hasGoalItem=list.some(a=>a.id==='goals');
+  box.replaceChildren(
+    h('div',{class:'rkhead'},h('div',{class:'lbl'},'My assets'),h('b',{style:'color:var(--ok)'},money0(total))),
+    h('div',{class:'hint',style:'margin:2px 0 10px'},'Add everything you own that has value: accounts, investments, retirement, your home, your car. It counts toward your net worth.'),
+    list.length?h('div',{},...list.map((a,i)=>h('div',{class:'asrow'},
+      h('input',{value:a.name,maxlength:'40','aria-label':'Asset name',onchange:e=>upd(i,'name',e.target.value)}),
+      h('input',{value:String(a.amt),inputmode:'decimal','aria-label':'Asset value',onchange:e=>upd(i,'amt',e.target.value)}),
+      h('button',{type:'button',class:'ib','aria-label':'Delete '+a.name,onclick:()=>askConfirm('Delete this asset?',a.name+' \u00b7 '+money0(a.amt),()=>saveAssets(assetList(myPerson()).filter((_,j)=>j!==i)))},'\u2715')))):h('div',{class:'empty'},'No assets yet. Add your first one below.'),
+    h('datalist',{id:'asset-ideas'},ASSET_IDEAS.map(x=>h('option',{value:x}))),
+    h('div',{class:'chips',style:'margin:10px 0 6px'},...ASSET_IDEAS.map(x=>h('button',{type:'button',class:'chipbtn',onclick:()=>{nameI.value=x;amtI.focus()}},x))),
+    h('div',{class:'asrow add'},nameI,amtI,h('button',{type:'button',class:'addbtn',style:'padding:0 16px;height:42px;width:auto',onclick:add},'Add')),
+    ...((goalsSaved>0&&!hasGoalItem)?[h('button',{type:'button',class:'txtb',style:'margin-top:10px',onclick:()=>saveAssets([...assetList(myPerson()).map(a=>({...a})),{id:'goals',name:'Saved toward goals',amt:Math.round(goalsSaved*100)/100}])},'Add my goal savings ('+money0(goalsSaved)+')')]:[]),
+    h('div',{class:'hint',style:'margin-top:10px'},'Your payoffs (loans, cards, mortgage) are subtracted from your net worth automatically. Only you can see these numbers.'));
+}
+function nwResnap(){
+  const P=myPerson();if(!P)return;
+  const a=assetsOf(P),d=debtsOf(P),last=(P.nwHist||[]).slice(-1)[0];
+  if(!last&&!a&&!d)return;
+  if(last&&last.m===ym(new Date())&&Math.abs(last.a-a)<.005&&Math.abs(last.d-d)<.005)return;
+  const n={...P,nwHist:snapPerson(P)};setCfg({people:people().map(p=>p.id===P.id?n:p)});
+}
+
+/* ---------- calendar: people ---------- */
+function renderCalPeople(){
+  const box=$('calpeople');if(!box)return;
+  const P=people();
+  if(P.length<2){box.replaceChildren(h('span',{class:'cp one'},P[0]?P[0].name:''));return}
+  box.replaceChildren(...P.map(p=>h('button',{type:'button',class:'cp'+(scope===p.id?' on':''),onclick:()=>{scope=scope===p.id?'all':p.id;scopeTouched=true;render()}},p.name)),
+    ...(scope==='all'?[h('div',{class:'rp-sub',style:'width:100%'},'Showing everyone combined. Tap a name to see just their calendar.')]:[]));
+}
+function renderRepList(){
+  let box=$('replist');
+  if(!box){const m=$('p-cal');if(!m)return;box=h('div',{class:'card',id:'replist'});m.append(box)}
+  const sc=solo()?people()[0].id:(scope||'all'),cur=ym(new Date()),now=new Date();
+  const rows=[];
+  for(let i=1;i<=24;i++){
+    const key=ym(new Date(now.getFullYear(),now.getMonth()-i,1)),R=buildReport(key,sc);
+    if(R.status==='none')continue;
+    rows.push(h('button',{type:'button',class:'rp-btn',onclick:()=>openReport(key,sc)},
+      h('span',{class:'pi'},R.status==='met'?'\ud83c\udf89':'\ud83d\udcc4'),
+      h('span',{},h('b',{},repName(key)),h('span',{class:'rp-sub'},(R.status==='met'?'Budget met':'Over budget')+' \u00b7 '+fmt(R.totA)+' of '+fmt(R.totB)+((state.cfg.reports||{})[key]?' \u00b7 saved':'')))));
+  }
+  box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:8px'},'Monthly reports'),
+    ...(rows.length?rows:[h('div',{class:'empty'},'Reports appear here at the start of each month, once last month has income and expenses.')]));
+}
+
+/* ---------- flow: icon hubs for Budget, Calendar and Rank ---------- */
+const q1=s=>document.querySelector(s);
+const FLOW={
+  budget:{main:'p-budget',secs:[
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[q1('#p-budget .tot'),$('groups')]},
+    {k:'add',ic:'\u2795',n:'Add expense',els:()=>[$('form').closest('.card')]},
+    {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
+  calendar:{main:'p-cal',secs:[
+    {k:'calendar',ic:'\ud83d\udcc5',n:'Calendar',els:()=>[q1('#p-cal .card.cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
+    {k:'expenses',ic:'\ud83d\udccb',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
+    {k:'reports',ic:'\ud83d\udcc4',n:'Reports',els:()=>[$('replist')]}]},
+  rank:{main:'p-rank',secs:[
+    {k:'progress',ic:'\ud83c\udfae',n:'Progress',els:()=>[$('rk-level'),$('rk-badges')]},
+    {k:'networth',ic:'\ud83d\udcb0',n:'Net worth',els:()=>[$('rk-nums')]},
+    {k:'assets',ic:'\ud83d\udcbc',n:'Assets',els:()=>[$('rk-assetcard')]},
+    {k:'ranking',ic:'\ud83c\udfc6',n:'Ranking',els:()=>[$('rk-rank')]},
+    {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]}]}
+};
+const flowSec={budget:null,calendar:null,rank:null};
+const flowEls=f=>[].concat(f()||[]).filter(Boolean);
+function flowApply(pg){
+  const F=FLOW[pg];if(!F)return;
+  const main=$(F.main);if(!main)return;
+  const cur=F.secs.find(s=>s.k===flowSec[pg])||null;
+  let bar=main.querySelector(':scope>.flowbar');
+  if(!bar){bar=h('div',{class:'seg plantabs big flowbar'});main.prepend(bar)}
+  bar.classList.toggle('hub',!cur);
+  bar.replaceChildren(...F.secs.map(s=>h('button',{type:'button',class:cur&&cur.k===s.k?'on':'','data-s':s.k,onclick:()=>flowOpen(pg,s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))));
+  const vis=new Set();
+  if(cur){flowEls(cur.els).forEach(e=>vis.add(e));if(cur.extra)flowEls(cur.extra).forEach(e=>vis.add(e))}
+  F.secs.forEach(s=>flowEls(s.els).forEach(e=>e.classList.toggle('flow-off',!vis.has(e))));
+}
+function flowOpen(pg,k){
+  flowSec[pg]=k;
+  if(pg==='calendar'&&k==='expenses')selDay=null;
+  render();flowApply(pg);window.scrollTo(0,0);
 }
 
 /* plan tabs */

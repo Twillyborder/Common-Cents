@@ -344,3 +344,19 @@ body.look-bold .brand b{font-weight:900}
 .rp-cv{position:absolute;inset:0;pointer-events:none}
 .rp-cardc{position:relative;z-index:1;background:var(--card,#fff);color:var(--ink,#111);border-radius:24px;padding:24px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .rp-cardc h2{margin:8px 0 2px;font-size:26px}
+
+.flow-off{display:none!important}
+.seg.flowbar{margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
+.seg.flowbar.hub{grid-template-columns:repeat(3,1fr)}
+.calpeople{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cp{border:1px solid var(--line);background:var(--card,#fff);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:inherit;cursor:pointer}
+.cp.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cp.one{cursor:default;background:transparent;font-size:16px;font-weight:800;padding-left:0}
+.asrow{display:grid;grid-template-columns:1fr 96px 36px;gap:6px;margin-bottom:6px;align-items:center}
+.asrow.add{grid-template-columns:1fr 96px auto}
+.asrow input{width:100%;min-width:0}
+.asrow input{height:42px}
+.asrow .addbtn{grid-column:auto}
+
+.nwline{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+.nwline.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-size:17px}

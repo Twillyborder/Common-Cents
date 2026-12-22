@@ -56,19 +56,15 @@
       <button class="addbtn" type="submit">Add expense</button>
     </form>
     <div class="hint">Budgets reset automatically each month. Past months stay on the calendar.</div>
-    <div class="card" id="tagsum" hidden></div>
   </div>
+  <div class="card" id="tagsum"></div>
 </main>
 
 <!-- ============ PAGE 2: CALENDAR ============ -->
 <main id="p-cal" hidden>
   <div class="card cal">
     <div class="head"><span class="lbl">Calendar</span><span class="lbl">Tap a day to filter</span></div>
-    <div class="seg" id="kindseg" style="margin-bottom:10px">
-      <button type="button" data-k="all">All</button>
-      <button type="button" data-k="personal">Personal</button>
-      <button type="button" data-k="shared">Together</button>
-    </div>
+    <div class="calpeople" id="calpeople"></div>
     <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
     <div class="days" id="days"></div>
     <div class="year" id="year"></div>
@@ -179,17 +175,16 @@
 <!-- ============ PAGE 6: RANK ============ -->
 <main id="p-rank" hidden>
   <div class="card" id="rk-level"></div>
-  <div class="card">
+  <div class="card" id="rk-nums">
     <div class="rkhead"><div class="lbl">Your numbers</div><button type="button" class="txtb" id="rk-guide">Net worth guide</button></div>
-    <div class="rkgrid">
+    <div class="rkgrid" style="grid-template-columns:1fr 1fr">
       <label>Age<input id="rk-age" inputmode="numeric" placeholder="e.g. 32" autocomplete="off"></label>
-      <label>Assets $<input id="rk-assets" inputmode="decimal" placeholder="What you own" autocomplete="off"></label>
-      <label>Debts $<input id="rk-debts" inputmode="decimal" placeholder="What you owe" autocomplete="off"></label>
+      <label>Other debts $<input id="rk-debts" inputmode="decimal" placeholder="Cards, loans" autocomplete="off"></label>
     </div>
-    <div class="hint" style="margin-top:8px">Assets: cash, savings, investments, retirement, home value, car value. Debts: loans, cards, mortgage. Only you can see these numbers.</div>
-    <div style="margin-top:8px"><button type="button" class="txtb" id="rk-fill">Fill from my goals &amp; payoffs</button></div>
+    <div class="hint" style="margin-top:8px">Add what you own in the Assets section. Your payoffs are counted as debts automatically, so only enter debts that aren&rsquo;t in Payoffs. Only you can see these numbers.</div>
     <div class="rknw" id="rk-nw"></div>
   </div>
+  <div class="card" id="rk-assetcard"></div>
   <div class="card" id="rk-rank"></div>
   <div class="card" id="rk-trend"></div>
   <div class="card" id="rk-badges"></div>
