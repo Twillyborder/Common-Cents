@@ -37,14 +37,14 @@ async function instantAuth(u){
     if(!u&&pushWanted()&&navigator.onLine&&pushCan())try{const s=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}
     return;
   }
-  try{IA.set=(await backend.rest('/spend_keys?select=created_at,last_used_at'))[0]||null}catch(e){console.error('instant',e.message)}
+  try{IA.set=(await backend.rest('/spend_keys?select=created_at,last_used_at,last_note,last_note_at'))[0]||null}catch(e){console.error('instant',e.message)}
   if(pushCan()&&Notification.permission==='granted'&&pushWanted())try{await pushSave()}catch(e){console.error('push',e.message)}
   renderInstant();
 }
 async function makeKey(){
   const key='cc_'+b64u(crypto.getRandomValues(new Uint8Array(32)));
   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-  const row={user_id:authUser.uid,key_hash:hash,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',last_used_at:null};
+  const row={user_id:authUser.uid,key_hash:hash,tz:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC',last_used_at:null,last_note:null,last_note_at:null};
   await backend.rest('/spend_keys?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(row)});
   IA.key=key;IA.set={last_used_at:null};
 }
@@ -68,21 +68,43 @@ function renderInstant(){
   const pushStep=!pushCan()&&isIOS&&!onHome()?h('p',{class:'gmute'},'On iPhone, first add Common Cents to your Home Screen: open it in Safari, tap Share, then Add to Home Screen. Open it from there and come back to this page.')
     :!pushCan()?h('p',{class:'gmute'},'This browser can\u2019t show notifications. Purchases will still be waiting when you open the app.')
     :IA.push==='on'?h('div',{class:'prow3'},h('span',{},h('b',{},'On for this phone')),btn('Turn off',()=>iaDo(pushOff),'txtb')):btn('Turn on notifications',()=>iaDo(pushOn));
-  const last=IA.set&&IA.set.last_used_at;
-  put(top,err,h('h3',{},'1. Notifications'),pushStep,
-    h('h3',{},'2. Your private key'),
-    IA.key?[h('p',{class:'gmute'},'Copy both of these now. The key is only shown once. Anyone who has it can add purchases for you to review, so keep it to yourself.'),copyRow('Address',iUrl()+'/spend'),copyRow('Key',IA.key),
-      btn('Send a test',()=>iaDo(async()=>{const r=await fetch(iUrl()+'/spend',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:IA.key,test:true})}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'The test did not go through. Try again.');toast(j.sent?'Test sent. Watch for the notification.':'The key works. Turn on notifications in step 1 to be alerted.')}),'txtb gwide')]
-    :[h('p',{class:'gmute'},IA.set?(last?'Last used '+new Date(last).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'You have a key, but no purchase has come in yet.')+' If you lost it, make a new one. The old key stops working.':'Your phone uses this to send purchases to your account only.'),
-      btn(IA.set?'Make a new key':'Create my key',()=>IA.set?askConfirm('Replace your key?','Automations that use the old key will stop working until you paste in the new one.',()=>iaDo(makeKey)):iaDo(makeKey),IA.set?'txtb gwide':'addbtn')],
+  const link=IA.key?iUrl()+'/spend?k='+IA.key+'&p=':'';
+  const testBuy=()=>iaDo(async()=>{
+    const r=await fetch(link+encodeURIComponent('$1.00 Test purchase')),j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||'The test did not go through. Try again.');
+    await instantCheck();toast(j.status==='duplicate'?'That test was already received a moment ago.':j.sent?'Sent. Watch for the notification.':'It arrived. Turn on notifications in step 1 to be alerted.');premStart();
+  });
+  const auto=h('input',{type:'checkbox',id:'ia-auto',onchange:e=>{const v=e.target.checked;iaDo(async()=>{
+    const rules={...PM.set.rules};if(v)rules['*']={all:true};else delete rules['*'];
+    const n={auto_log:v,household_id:budgetId(),rules};await PM.api.save(n);Object.assign(PM.set,n);autoLog();
+  })}});auto.checked=!!(PM.set.auto_log&&addsAll()&&PM.set.household_id===budgetId());auto.disabled=IA.busy||!PM.ready;
+  put(top,err,IA.set?iaStatus(btn):null,
+    h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add purchases automatically'),h('small',{},'Each one goes straight into this budget when you open the app, using your last label for that store. New stores go under Spending. You can change any of them later.'))),
+    h('h3',{},'1. Notifications'),pushStep,
+    h('h3',{},'2. Your private link'),
+    IA.key?[h('p',{class:'gmute'},'Copy this now. It is only shown once. Anyone who has it can add purchases for you to review, so keep it to yourself.'),copyRow('Link',link),btn('Send a $1.00 test purchase',testBuy,'txtb gwide')]
+    :[h('p',{class:'gmute'},IA.set?'You already have a link. If you lost it or set up an older version, make a new one. The old one stops working.':'Your phone uses this to send purchases to your account only.'),
+      btn(IA.set?'Make a new link':'Create my link',()=>IA.set?askConfirm('Replace your link?','Automations that use the old one will stop working until you paste in the new one.',()=>iaDo(makeKey)):iaDo(makeKey),IA.set?'txtb gwide':'addbtn')],
     h('h3',{},'3. Set up your phone'),
-    open('wallet','iPhone: Apple Pay taps in stores',steps('Open the Shortcuts app and tap Automation, then +.','Choose Wallet. On older iPhones it is called Transaction.','Pick your cards, choose Run Immediately, and tap Next.','Choose New Blank Automation and add the action Get Contents of URL. Paste your address as the URL.','Tap the arrow on that action. Set Method to POST and Request Body to JSON.','Add three Text fields. Name them exactly: key, merchant, amount.','For key, paste your key. For merchant, choose Shortcut Input, then tap it and pick Merchant. For amount, do the same and pick Amount.','Tap Done. Your next tap to pay should reach Common Cents.')),
-    open('bank','iPhone with iOS 27: online and physical card purchases',steps('In your bank or card app, turn on push alerts for every purchase, with no minimum amount.','In Shortcuts, add an automation that starts when your bank app sends a notification, and choose Run Immediately.','Add Get Contents of URL with the same address, POST and JSON.','Add two Text fields named exactly: key and text. For text, choose the notification\u2019s content.'),h('p',{class:'gmute'},'This is new, and menu names may differ. Refunds, deposits and declined purchases are ignored. If you use both automations, the same purchase is only counted once.')),
-    open('android','Android',h('p',{class:'gmute'},'Use an automation app that can react to notifications, such as MacroDroid or Tasker. When your bank or wallet app shows a purchase, have it send a POST request to your address with JSON containing key and text, where text is the notification.')),
-    h('div',{class:'hint'},'Some places, like gas stations and restaurants, first send a temporary amount. Check the amount before you add it.'));
+    open('wallet','iPhone: Apple Pay taps in stores',steps('Open the Shortcuts app, tap Automation, then +, and choose Wallet. Older iPhones call it Transaction.','Pick every card you pay with. Choose Run Immediately, then tap Next.','Tap Create New Shortcut or New Blank Automation. Search for Get Contents of URL and add it.','Tap the URL box and paste your link.','With the cursor at the very end, tap Shortcut Input above the keyboard. Tap the bubble it adds and pick Amount.','Type one space after it. Add Shortcut Input again, tap the bubble and pick Merchant.','Tap Done. That is the whole automation.'),
+      h('p',{class:'gmute'},'It only works when you tap to pay in a store. Pressing play in Shortcuts sends no purchase, so test it with a real one.')),
+    open('bank','iPhone with iOS 27: online and physical card purchases',steps('In your bank or card app, turn on alerts for every purchase, with no minimum amount.','In Shortcuts, add an automation that starts when your bank app sends a notification, and choose Run Immediately.','Add Get Contents of URL and paste your address: '+iUrl()+'/spend','Tap the arrow on it. Set Method to POST and Request Body to JSON.','Add two Text fields named exactly key and text. For key, paste the part of your link between k= and &p=. For text, choose the notification\u2019s content.'),h('p',{class:'gmute'},'This is new, and menu names may differ. Refunds, deposits and declined purchases are ignored. If you use both automations, the same purchase is only counted once.')),
+    open('android','Android',h('p',{class:'gmute'},'Use an automation app that can react to notifications, such as MacroDroid or Tasker. When your bank or wallet app shows a purchase, have it send a POST request to '+iUrl()+'/spend with JSON containing key and text. The key is the part of your link between k= and &p=.')),
+    h('div',{class:'hint'},'Some places, like gas stations and restaurants, first send a temporary amount. Check the amount after you add it.'));
 }
+/* what the phone last sent, or what to check when nothing has arrived */
+function iaStatus(btn){
+  const [s,t]=String(IA.set.last_note||'').split('|'),at=IA.set.last_note_at&&new Date(IA.set.last_note_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const say={added:'Received '+t+'.',duplicate:'Received '+t+' twice and counted it once.',ignored:'Your phone sent an alert that wasn\u2019t a purchase, so it was skipped.',noamount:'Your phone sent a purchase'+(t?' at '+t:'')+' without an amount. In the shortcut, check that the first bubble is set to Amount.',empty:'Your phone sent an empty message. This is normal if you pressed play in Shortcuts. If you paid for something, check the Amount and Merchant bubbles.'}[s];
+  return h('div',{class:'iastat'},h('b',{},say?'Last signal from your phone, '+at:'Nothing has arrived from your phone yet'),h('p',{},say||'That means the automation isn\u2019t running. Check these:'),
+    say?null:h('ul',{},['It is set to Run Immediately, not Run After Confirmation.','It includes the card you paid with.','You tapped to pay in a store. Online and swiped purchases don\u2019t start it.','The link is pasted in full, with no missing end.'].map(x=>h('li',{},x))),
+    btn('Check again',()=>iaDo(async()=>{await instantCheck();premStart()}),'txtb gwide'));
+}
+async function instantCheck(){IA.set=(await backend.rest('/spend_keys?select=created_at,last_used_at,last_note,last_note_at'))[0]||null}
 if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   if(!e.data||e.data.cc!=='spend'||!PM.api||DEMO)return;
   if(e.data.tap){$('settings').hidden=true;later.clear();flowSec.budget='overview';go('budget')}
   premStart();
 });
+/* signed in before this file finished loading */
+if(authUser)setTimeout(()=>{if(authUser)premiumAuth(authUser)},600);

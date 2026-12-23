@@ -18,6 +18,14 @@ export async function createBackend(cfg){
   const authCbs=new Set();
   const emit=()=>authCbs.forEach(cb=>{try{cb(user)}catch(e){console.error(e)}});
 
+  /* last loaded budget, kept on this device so the app opens straight away; cleared on sign-out */
+  const CKEY='cc-cache';
+  let cache=null;try{cache=bearer?JSON.parse(localStorage.getItem(CKEY)):null}catch(e){}
+  if(!cache||!cache.user||!cache.user.uid)cache=null;
+  let cacheT=null;
+  const saveCache=()=>{clearTimeout(cacheT);cacheT=setTimeout(()=>{if(cache)try{localStorage.setItem(CKEY,JSON.stringify(cache))}catch(e){try{localStorage.removeItem(CKEY)}catch(x){}}},300)};
+  const dropCache=()=>{clearTimeout(cacheT);cache=null;try{localStorage.removeItem(CKEY)}catch(e){}};
+  const cacheFor=u=>{if(!cache||cache.user.uid!==u.uid)cache={user:u,houses:null,rows:{}};else cache.user=u;saveCache()};
   const toUser=u=>u?{uid:u.id,email:u.email||'',name:u.name||(u.email||'').split('@')[0]||'You'}:null;
   function parseExp(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return Date.now()+10*60*1000}}
 
@@ -37,12 +45,22 @@ export async function createBackend(cfg){
       const t=headers.get('set-auth-jwt');
       if(t){jwt=t;jwtExp=parseExp(t)}
       user=j&&j.user?toUser(j.user):null;
-    }catch(e){user=null}
-    if(!user){jwt=null;bearer=null;try{localStorage.removeItem(KEY)}catch(e){}}
+    }catch(e){
+      // no connection or a server hiccup is not a sign-out: keep showing the saved budget
+      if(cache&&bearer&&!(e.status===401||e.status===403)){user=cache.user;return user}
+      user=null;
+    }
+    if(user)cacheFor(user);
+    else{jwt=null;bearer=null;dropCache();try{localStorage.removeItem(KEY)}catch(e){}}
     return user;
   }
-  async function getJwt(){
-    if(jwt&&Date.now()<jwtExp-60000)return jwt;
+  let jwtWait=null;   // several requests at once share one token check
+  function getJwt(){
+    if(jwt&&Date.now()<jwtExp-60000)return Promise.resolve(jwt);
+    return jwtWait||(jwtWait=(checking?checking.then(()=>jwt&&Date.now()<jwtExp-60000?jwt:newJwt()):newJwt()).finally(()=>{jwtWait=null}));
+  }
+  let checking=null;
+  async function newJwt(){
     let t=null;
     try{const {j,headers}=await authFetch('/get-session');t=headers.get('set-auth-jwt');if(!t&&j&&j.session&&j.session.access_token)t=j.session.access_token}catch(e){}
     if(!t){try{const {j}=await authFetch('/token');t=j&&j.token}catch(e){}}
@@ -64,7 +82,9 @@ export async function createBackend(cfg){
   const pollers={};
   function poller(hid){
     if(pollers[hid])return pollers[hid];
-    const p={rows:null,loaded:false,subs:new Set(),timer:null,busy:false,sig:''};
+    const saved=cache&&cache.rows&&cache.rows[hid];
+    const p={rows:saved?{...saved}:null,subs:new Set(),timer:null,busy:false,sig:'',fresh:false,loaded:false};
+    p.ready=new Promise(r=>p.gotFresh=r);
     const byKind=k=>Object.entries(p.rows||{}).filter(([key])=>key.startsWith(k+'/')).map(([key,d])=>({id:key.slice(k.length+1),d}));
     p.notify=()=>p.subs.forEach(s=>{try{s(byKind)}catch(e){console.error(e)}});
     p.refresh=async()=>{
@@ -73,7 +93,8 @@ export async function createBackend(cfg){
         const rows=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&limit=5000');
         p.loaded=true;const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
         const sig=JSON.stringify(rows.map(r=>[r.kind,r.id,r.data]).sort());
-        if(p.rows===null||sig!==p.sig){p.rows=map;p.sig=sig;p.notify()}
+        const first=!p.fresh;p.fresh=true;
+        if(first||sig!==p.sig){p.rows=map;p.sig=sig;if(cache){cache.rows={[hid]:map};saveCache()}p.gotFresh();p.notify()}
       }catch(e){p.errs.forEach(f=>f(e))}
       finally{p.busy=false}
     };
@@ -95,13 +116,17 @@ export async function createBackend(cfg){
   window.addEventListener('online',()=>Object.values(pollers).forEach(p=>p.subs.size&&p.refresh()));
   function subscribe(hid,fn,err){
     const p=poller(hid);p.subs.add(fn);if(err)p.errs.add(err);p.start();
+    if(!p.fresh)p.refresh();
     if(p.rows)setTimeout(()=>p.subs.has(fn)&&fn(k=>Object.entries(p.rows).filter(([key])=>key.startsWith(k+'/')).map(([key,d])=>({id:key.slice(k.length+1),d}))),0);
-    else p.refresh();
     return()=>{p.subs.delete(fn);if(err)p.errs.delete(err);if(!p.subs.size){clearInterval(p.timer);p.timer=null}};
   }
   const parsePath=path=>{const [c,id]=path.split('/');return{kind:KIND[c],id}};
 
-  await loadSession();
+  if(cache){
+    user=cache.user;     // open with the saved budget and confirm the sign-in behind it
+    checking=loadSession().then(()=>{checking=null;if(!user||user.uid!==(shown&&shown.uid)){shown=user;emit()}});
+  }else await loadSession();
+  let shown=user;
 
   return{
     name:'neon',
@@ -123,15 +148,18 @@ export async function createBackend(cfg){
       catch(e){if(e.status===404)await authFetch('/forget-password',{method:'POST',body});else throw e}
     },
     async completeReset(token,newPassword){await authFetch('/reset-password',{method:'POST',body:JSON.stringify({token,newPassword})})},
-    async signOut(){try{await authFetch('/sign-out',{method:'POST',body:'{}'})}catch(e){}user=null;jwt=null;bearer=null;try{localStorage.removeItem(KEY)}catch(e){}Object.values(pollers).forEach(p=>clearInterval(p.timer));Object.keys(pollers).forEach(k=>delete pollers[k]);emit()},
+    async signOut(){try{await authFetch('/sign-out',{method:'POST',body:'{}'})}catch(e){}user=null;jwt=null;bearer=null;dropCache();try{localStorage.removeItem(KEY)}catch(e){}Object.values(pollers).forEach(p=>clearInterval(p.timer));Object.keys(pollers).forEach(k=>delete pollers[k]);emit()},
 
     myHouseholds(uid,cb,onError){
       let stop=false;
+      if(cache&&cache.houses&&cache.houses.length)setTimeout(()=>{if(!stop&&!got)cb(cache?cache.houses:[],true)},0);
+      let got=false;
       const load=async()=>{
         try{
           const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal'),api('/members?select=household_id')]);
           const n={};mm.forEach(m=>n[m.household_id]=(n[m.household_id]||0)+1);
-          if(!stop)cb(hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,count:n[h.id]||1})));
+          const list=hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,count:n[h.id]||1}));
+          if(!stop){got=true;if(cache){cache.houses=list;saveCache()}cb(list)}
         }catch(e){if(!stop)(onError||console.error)(e)}
       };
       load();loaders.add(load);const t=setInterval(()=>{if(!document.hidden)load()},15000);
@@ -165,18 +193,25 @@ export async function createBackend(cfg){
         }catch(e){if(prev===undefined)p.local(kind,id,null);else p.local(kind,id,prev);throw e}
       };
       return{
+        stale:()=>!poller(hid).fresh,
         doc(path){
           const {kind,id}=parsePath(path);
           return{
             set:d=>upsert(kind,id,JSON.parse(JSON.stringify(d))),
-            update:async d=>{const p=poller(hid);if(!p.loaded)await p.load();const cur=(p.rows&&p.rows[kind+'/'+id])||{};await upsert(kind,id,JSON.parse(JSON.stringify({...cur,...d})))},
+            update:async d=>{const p=poller(hid);
+              if(!p.fresh){
+                // never build on a saved copy: wait for the real one, and don't overwrite a newer change from another phone
+                const was=(p.rows&&p.rows[kind+'/'+id])||{};await Promise.race([p.ready,new Promise((_,no)=>setTimeout(()=>no(new Error('offline')),15000))]);const is=p.rows[kind+'/'+id]||{};
+                if(Object.keys(d).some(k=>JSON.stringify(was[k])!==JSON.stringify(is[k])&&JSON.stringify(is[k])!==JSON.stringify(d[k]))){p.notify();throw new Error('changed elsewhere')}
+              }
+              const cur=(p.rows&&p.rows[kind+'/'+id])||{};await upsert(kind,id,JSON.parse(JSON.stringify({...cur,...d})))},
             async delete(){
               const p=poller(hid);p.local(kind,id,null);
               await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id),{method:'DELETE'});
             },
             async get(){const r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id)+'&select=data');return{exists:!!r.length,data:()=>r[0]&&r[0].data}},
             onSnapshot(cb,err){
-              return subscribe(hid,by=>{const r=by(kind).find(x=>x.id===id);cb({exists:!!r,data:()=>r&&r.d,fromCache:false})},err);
+              return subscribe(hid,by=>{const r=by(kind).find(x=>x.id===id);cb({exists:!!r,data:()=>r&&r.d,fromCache:!poller(hid).fresh})},err);
             }
           };
         },

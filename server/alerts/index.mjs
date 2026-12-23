@@ -1,6 +1,7 @@
 /* Common Cents instant alerts. One small Neon Function with no libraries.
    GET  /       the public key browsers need to turn on notifications
-   POST /spend  a phone automation reports a purchase: {key, merchant, amount, card} or {key, text}
+   GET  /spend?k=KEY&p=AMOUNT MERCHANT   the simplest way for a phone automation to report a purchase
+   POST /spend  the same as JSON: {key, merchant, amount, card} or {key, text}
    A key can only add a purchase for its owner to review. It can't read anything. */
 import crypto from 'node:crypto';
 
@@ -14,6 +15,14 @@ export function parseAmount(v){
   const p=/^(.*?)(?:[.,](\d{1,2}))?$/.exec(m[0].replace(/[.,]+$/,''));
   const c=Number(p[1].replace(/\D/g,'')||0)*100+Number((p[2]||'').padEnd(2,'0'));
   return c>0&&c<=1e7?c:0;
+}
+/* "$41.60 Fuel Stop" in one piece */
+export function parseLine(p){
+  const none=/^\s/.test(p);p=clean(p,300);     // starts with the space: the amount was empty, so digits belong to the store name
+  const m=none?null:/^\D{0,5}\d[\d,]*\.\d\d/.exec(p)||/^\D{0,5}\d[\d.]*,\d\d(?!\d)/.exec(p)||/^\D{0,5}\d[\d,]*(?=\s|$)/.exec(p);
+  if(!m)return{cents:0,name:clean(p,80)||'a store'};
+  const rest=p.slice(m[0].length).replace(/^[\s|,:;-]*([$\u20ac\u00a3\u00a5]|USD\b)?[\s|,:;-]*/i,'');
+  return{cents:parseAmount(m[0]),name:clean(rest,80)||'Card purchase'};
 }
 /* a bank app's alert text: only purchases count, not refunds, deposits, declines or codes */
 export function parseText(t){
@@ -76,13 +85,26 @@ export function createAlerts({sql,appUrl,send=fetch,now=()=>Date.now()}){
     return done.reduce((a,b)=>a+b,0);
   }
   async function spend(req){
-    const raw=await req.text();if(raw.length>4000)return[413,{error:'Too long'}];
-    let b;try{b=JSON.parse(raw)}catch(e){return[400,{error:'Send JSON'}]}
+    const u=new URL(req.url);let b;
+    if(u.searchParams.has('k'))b={key:u.searchParams.get('k'),line:(/[?&]p=(.*)$/s.exec(u.search)||[])[1]||''};   // everything after p=, even if the store name has an & in it
+    else{
+      const raw=await req.text();if(raw.length>4000)return[413,{error:'Too long'}];
+      try{b=JSON.parse(raw)}catch(e){return[400,{error:'Send JSON'}]}
+    }
+    if(b&&b.line!==undefined)try{b.line=decodeURIComponent(b.line.replace(/\+/g,' '))}catch(e){}
     const key=clean(b&&b.key,100),who=key&&(await sql('UPDATE spend_keys SET last_used_at=now() WHERE key_hash=$1 RETURNING user_id,tz',[crypto.createHash('sha256').update(key).digest('hex')]))[0];
     if(!who)return[401,{error:'That key does not work. Make a new one in Common Cents.'}];
     if(b.test)return[200,{ok:true,status:'test',sent:await notify(who.user_id,{title:'Common Cents alerts are on',body:'Purchases will show up here.'})}];
-    const app=!!clean(b.text,500),x=app?parseText(b.text):{cents:parseAmount(b.amount),name:clean(b.merchant,80)||'Card purchase'};
-    if(!x||!x.cents)return[200,{ok:true,status:'ignored'}];
+    /* kept so the app can show what last arrived from the phone, and why it was or wasn't added */
+    const note=(s,t='')=>sql('UPDATE spend_keys SET last_note=$2,last_note_at=now() WHERE user_id=$1',[who.user_id,(s+'|'+t).slice(0,160)]);
+    const app=!!clean(b.text,500),x=app?parseText(b.text):b.line!==undefined?parseLine(b.line):{cents:parseAmount(b.amount),name:clean(b.merchant,80)||'Card purchase'};
+    if(b.line!==undefined&&!clean(b.line,9)){await note('empty');return[200,{ok:true,status:'empty'}]}
+    if(!x){await note('ignored');return[200,{ok:true,status:'ignored'}]}
+    if(!x.cents){
+      await note('noamount',x.name);
+      if(/-\s*[$\d]/.test(String(b.amount||b.line||'')))return[200,{ok:true,status:'ignored'}];
+      return[200,{ok:true,status:'noamount',sent:await notify(who.user_id,{title:'Purchase at '+x.name,body:'The amount did not come through. Tap to add it yourself.'})}];
+    }
     const [{n}]=await sql("SELECT count(*)::int AS n FROM bank_inbox WHERE user_id=$1 AND source<>'bank' AND created_at>now()-interval '1 day'",[who.user_id]);
     if(Number(n)>=200)return[429,{error:'Too many today'}];
     let day;try{day=new Intl.DateTimeFormat('en-CA',{timeZone:who.tz}).format(now())}catch(e){day=new Date(now()).toISOString().slice(0,10)}
@@ -92,8 +114,10 @@ export function createAlerts({sql,appUrl,send=fetch,now=()=>Date.now()}){
       SELECT $1::text,$2::text,$3::text,$4::date,$5::text,$6::bigint,'spend',$7::text WHERE NOT EXISTS(SELECT 1 FROM bank_inbox WHERE user_id=$2 AND cents=$6::bigint AND source<>'bank'
       AND ((source<>$7 AND created_at>now()-interval '15 minutes') OR (source=$7 AND name=$5 AND created_at>now()-interval '1 minute'))) RETURNING id`,
       ['in-'+crypto.randomUUID(),who.user_id,clean(b.card,40)||'Instant alert',day,x.name,String(x.cents),src]);
+    const label='$'+(x.cents/100).toLocaleString('en-US',{minimumFractionDigits:2})+' at '+x.name;
+    await note(r.length?'added':'duplicate',label);
     if(!r.length)return[200,{ok:true,status:'duplicate'}];
-    const sent=await notify(who.user_id,{title:'$'+(x.cents/100).toLocaleString('en-US',{minimumFractionDigits:2})+' at '+x.name,body:'Tap to label it.',tag:r[0].id});
+    const sent=await notify(who.user_id,{title:label,body:'Tap to label it.',tag:r[0].id});
     return[200,{ok:true,status:'added',sent}];
   }
   return{async fetch(req){
@@ -103,7 +127,7 @@ export function createAlerts({sql,appUrl,send=fetch,now=()=>Date.now()}){
       const p=new URL(req.url).pathname;
       if(req.method==='OPTIONS')return new Response(null,{status:204,headers:h});
       if(req.method==='GET'&&p==='/'){s=200;j={ok:true,key:pubKey(await getKeys())}}
-      else if(req.method==='POST'&&p==='/spend')[s,j]=await spend(req);
+      else if((req.method==='POST'||req.method==='GET')&&p==='/spend')[s,j]=await spend(req);
     }catch(e){console.error('error',e.message);s=500;j={error:'Something went wrong. Try again.'}}
     return new Response(JSON.stringify(j),{status:s,headers:h});
   }};

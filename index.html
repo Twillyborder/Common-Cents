@@ -14,6 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="Common Cents">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="backend-neon.js">
+<link rel="preconnect" href="https://ep-square-mud-bmbv5xok.neonauth.c-18.us-east-1.aws.neon.tech" crossorigin>
+<link rel="preconnect" href="https://ep-square-mud-bmbv5xok.apirest.c-18.us-east-1.aws.neon.tech" crossorigin>
 <link rel="stylesheet" href="premium.css">
 <link rel="stylesheet" href="assets.css">
 <link rel="stylesheet" href="credit.css">
@@ -55,6 +58,7 @@
       </select>
       <select class="full" id="f-who" aria-label="Spent by"></select>
       <input class="full" id="f-tag" list="tag-list" placeholder="Tag (optional, e.g. Groceries)" maxlength="30"><datalist id="tag-list"></datalist>
+      <select class="full" id="f-pay" aria-label="Counts toward a payoff" hidden></select>
       <div class="err" id="err"></div>
       <button class="addbtn" type="submit">Add expense</button>
     </form>
@@ -157,20 +161,23 @@
 <main id="p-payoffs" hidden>
 <div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi">📈</span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi">💳</span><span>Payoffs</span></button></div>
 
-  <div class="tot"><span class="lbl">Paid / Total to pay off</span><span id="po-total"></span></div>
+  <div class="tot"><span class="lbl">Remaining balance</span><span id="po-total"></span></div>
   <div class="card" id="po-chart-card" hidden><div class="lbl">All payoffs</div><div class="vb" id="po-chart"></div></div>
   <div id="payoffs"></div>
   <div class="card">
     <div class="lbl" style="margin-bottom:8px">New payoff</div>
     <form class="form" id="poform" autocomplete="off">
       <input class="full" id="po-name" placeholder="Payoff name (e.g. House, Car, Visa card)" maxlength="80">
-      <input id="po-totalamt" inputmode="decimal" placeholder="Total to pay off $">
-      <input id="po-paid" inputmode="decimal" placeholder="Paid so far $">
+      <label class="polab">Remaining balance $<input id="po-left" inputmode="decimal" placeholder="0.00"></label>
+      <label class="polab">Interest rate %<input id="po-rate" inputmode="decimal" placeholder="0"></label>
+      <label class="polab">Balance as of<input id="po-asof" type="date"></label>
+      <label class="polab">Original $ (optional)<input id="po-totalamt" inputmode="decimal" placeholder="0.00"></label>
       <div class="hint full" style="margin:0">Icon (picked automatically from the name, or choose your own)</div>
       <div class="full" id="po-icons"></div>
       <select class="full" id="po-who" aria-label="Payoff owner"></select>
       <div class="err" id="poerr"></div>
       <button class="addbtn" type="submit">Add payoff</button>
+      <div class="hint full" style="margin:0">Use the balance and date from your latest statement. When you log a payment, interest comes out first and the rest lowers the balance. Interest is a daily estimate, so your lender may differ slightly.</div>
     </form>
   </div>
 </main>

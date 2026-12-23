@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS public.push_subs(
   p256dh text NOT NULL CHECK (length(p256dh)<200), auth text NOT NULL CHECK (length(auth)<100),
   created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id,endpoint));
 CREATE TABLE IF NOT EXISTS public.app_secrets(name text PRIMARY KEY, value text NOT NULL);
+ALTER TABLE public.spend_keys ADD COLUMN IF NOT EXISTS last_note text, ADD COLUMN IF NOT EXISTS last_note_at timestamptz;
 ALTER TABLE public.spend_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.push_subs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_secrets ENABLE ROW LEVEL SECURITY;

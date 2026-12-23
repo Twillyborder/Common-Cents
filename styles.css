@@ -375,3 +375,5 @@ body.look-bold .brand b{font-weight:900}
 body.game .nav .calico{display:block;width:24px;height:24px;margin:-2px auto 1px}
 body.game .nav #t-cal::before{content:none}
 .pi .dicon{display:block;width:1em;height:1em}
+.polab{font-size:13px;color:var(--mute)}.polab input{width:100%;margin-top:4px}
+.polab input[type=date]{min-width:0;-webkit-appearance:none;appearance:none}

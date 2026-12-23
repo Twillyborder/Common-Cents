@@ -9,7 +9,7 @@ if(window.CC_DEMO){
     return{cfg:norm({people:[{id:'a',name:'Alex',income:480000,age:34,assetList:[
       {id:'s1',type:'cash',name:'Savings',amt:8200,at:day(0)},
       {id:'s2',type:'retire',name:'Work 401(k)',hold:[{s:'INDEX',q:120.5,p:210,at:old(41)},{s:'BONDS',q:300,p:24.5,at:old(41)}],cash:150,amt:32805,at:old(41)},
-      {id:'s3',type:'car',name:'Civic',amt:14500,at:old(120)}],assets:55505,nwHist:[{m:old(62).slice(0,7),a:51900,d:0},{m:old(31).slice(0,7),a:53700,d:0}]}],onboarded:true}),expenses:ex,goals:{},payoffs:{}};
+      {id:'s3',type:'car',name:'Civic',amt:14500,at:old(120)}],assets:55505,nwHist:[{m:old(62).slice(0,7),a:51900,d:0},{m:old(31).slice(0,7),a:53700,d:0}]}],onboarded:true}),expenses:ex,goals:{},payoffs:{p1:{id:'p1',name:'Car loan',total:1800000,paid:650000,bal:1150000,asOf:old(30),rate:6.9,icon:'\ud83d\ude97',who:'a',created:1}}};
   };
   window.CC_DEMO_CREDIT=()=>({remind:true,list:[[190,668],[158,674],[127,671],[95,689],[64,702],[33,711]].map(([n,s],i)=>({id:'c'+i,d:old(n),s,b:'Experian',t:i}))});
   /* stands in for the server: same calls, invented transactions */

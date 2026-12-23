@@ -39,7 +39,11 @@ Enter age, assets and debts to see where your net worth ranks among US families 
 
 ## Instant alerts
 
-Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private key in the app.
+Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private link in the app. The screen also shows what last arrived from their phone.
+
+## Payoffs
+
+Enter the remaining balance, its date and the interest rate. An expense marked as a payoff payment covers the interest first, and the rest lowers the balance.
 
 ## Premium (not turned on)
 

@@ -72,7 +72,7 @@ function persistCfg(fields){
   if(!dbm){localSave();return}
   const d=dbm.doc('budgetcfg/main'),patch={};
   fields.forEach(f=>patch[f]=state.cfg[f]);
-  Promise.resolve().then(()=>d.update(patch)).catch(()=>d.set(state.cfg)).catch(fail);
+  Promise.resolve().then(()=>d.update(patch)).catch(fail);
 }
 function persistExp(e){if(dbm)Promise.resolve(dbm.doc('expenses/'+e.id).set(e)).catch(fail);else localSave()}
 function removeExp(id){if(dbm)Promise.resolve(dbm.doc('expenses/'+id).delete()).catch(fail);else localSave()}
@@ -169,7 +169,7 @@ function renderMain(){
   renderYear();
   if(!(editingExp&&typingIn($('list'))))renderList(list);
   renderGoals();
-  renderPayoffs();
+  renderPayoffs();fillPay();
   renderPreview();
   renderForecast();
 }
@@ -477,6 +477,7 @@ function editRow(e){
   const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together (split evenly)'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',list:'tag-list'});
+  const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
   const er=h('div',{class:'err'});
   const save=()=>{
     const c=parseMoney(amI.value);
@@ -484,11 +485,12 @@ function editRow(e){
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
     const tgv=tgI.value.trim().slice(0,30);if(tgv)n.tag=tgv;else delete n.tag;
+    if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(n.who==='shared'){if(e.who!=='shared'||!Array.isArray(n.split))n.split=people().map(p=>p.id)}else delete n.split;
     const [yy,mm]=n.date.split('-').map(Number);view=new Date(yy,mm-1,1);
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();
   };
-  return h('div',{class:'form card'},nmI,amI,dI,gS,wS,tgI,er,
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,wS,tgI,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -580,7 +582,7 @@ const ICONS=['🏠','🚗','💳','🎓','🏦','🏥','🧾','📱','💻','�
 const ICON_WORDS=[
   [/house|home|mortgage|condo|apartment|rent|heloc/i,'🏠'],
   [/motorcycle|bike|scooter/i,'🏍️'],[/boat|yacht|jet ?ski/i,'🚤'],
-  [/car|auto|truck|vehicle|suv|van|tesla|honda|toyota|ford/i,'🚗'],
+  [/\bcar\b|auto|truck|vehicle|suv|van|tesla|honda|toyota|ford/i,'🚗'],
   [/credit|card|visa|amex|mastercard|discover|store card/i,'💳'],
   [/student|tuition|college|university|school|education/i,'🎓'],
   [/medical|hospital|doctor|dental|health/i,'🏥'],
@@ -596,6 +598,7 @@ function iconPicker(cur,onPick){
   draw(cur);
   return{el:wrap,set:draw};
 }
+$('po-asof').value=$('po-asof').max=ymd(new Date());
 let poIcon='💰',poUser=false;
 const poPick=iconPicker(poIcon,i=>{poIcon=i;poUser=true});
 $('po-icons').append(poPick.el);
@@ -603,16 +606,63 @@ $('po-name').addEventListener('input',()=>{
   if(poUser)return;
   poIcon=guessIcon($('po-name').value);poPick.set(poIcon);
 });
+/* Payoffs. bal = principal owed on the day asOf, rate = yearly interest in percent, acc = interest already owed that day (cents).
+   Payments are expenses with e.pay = this payoff ('' = "no"), plus p.pays added by hand. Interest builds daily on the principal;
+   each payment covers the interest first and only the rest lowers the principal. It is worked out fresh each time, so editing or
+   deleting an expense puts the balance right on every phone. Payments before asOf are already part of bal; p.seen lists that day's. */
+const dayNum=d=>{const [y,m,x]=d.split('-').map(Number);return Math.round(Date.UTC(y,m-1,x)/864e5)};
+const payStart=p=>p.asOf||ymd(new Date(p.created||0));
+const payBal=p=>p.bal!==undefined?p.bal:Math.max(0,(p.total||0)-(p.paid||0));
+const monthInt=p=>leftOf(p)*(p.rate||0)/1200;
+function countsFor(p,e){const a=payStart(p);return e.pay===p.id&&(!e.date||e.date>a||(e.date===a&&!(p.seen||[]).includes(e.id)))}
+function payLedger(p){
+  const start=payStart(p),today=ymd(new Date()),r=(p.rate||0)/36500;
+  const ev=[...Object.values(state.expenses).filter(e=>countsFor(p,e)).map(e=>({id:e.id,d:e.date||today,c:e.cents,t:e.created||0})),...(p.pays||[])]
+    .filter(x=>x.d<=today).sort((a,b)=>a.d.localeCompare(b.d)||(a.t||0)-(b.t||0));
+  let prin=payBal(p),acc=p.acc||0,at=dayNum(start),paidInt=0;const list=[];
+  const grow=n=>{if(n>at){acc+=prin*r*(n-at);at=n}};
+  ev.forEach(x=>{grow(dayNum(x.d));const i=Math.min(x.c,Math.round(acc)),pr=Math.min(prin,x.c-i);acc=Math.max(0,acc-i);prin-=pr;paidInt+=i;if(prin<=0)acc=0;list.push({...x,i,pr})});
+  grow(dayNum(today));
+  return{left:prin,acc:prin>0?Math.round(acc):0,paidInt,list};
+}
+const leftOf=p=>payLedger(p).left;
+const paidOf=p=>Math.max(0,(p.total||0)-leftOf(p));
+const nameKey=n=>String(n||'').toLowerCase().replace(/[^a-z&]+/g,' ').trim();
+const payKey=n=>{const k=nameKey(n);return k.split(' ').filter(w=>!/^(payment|pymt|pmt|pay|payoff|loan|card|bill|monthly|autopay|my|the)$/.test(w)).join(' ')||k};
+/* which payoff an expense belongs to: what you chose last time for this name, else a payoff with the same name */
+function guessPay(name){
+  const all=Object.values(state.payoffs);if(!all.length)return'';
+  const k=nameKey(name),pk=payKey(name);if(!k)return'';
+  const last=Object.values(state.expenses).filter(e=>e.pay!==undefined&&nameKey(e.name)===k).sort((a,b)=>(b.created||0)-(a.created||0))[0];
+  if(last&&(last.pay===''||state.payoffs[last.pay]))return last.pay;
+  const hit=all.filter(p=>payKey(p.name)===pk&&leftOf(p)>0);
+  return hit.length===1?hit[0].id:'';
+}
+const setPay=(e,v)=>{if(v||Object.keys(state.payoffs).length)e.pay=v||'';return e};
+function paySelect(v,attrs){
+  const s=h('select',{'aria-label':'Counts toward a payoff',...attrs},h('option',{value:''},'Not a payoff payment'),Object.values(state.payoffs).sort((a,b)=>(a.created||0)-(b.created||0)).map(p=>h('option',{value:p.id},'Pays down '+p.name+' ('+fmt(leftOf(p))+' left)')));
+  s.value=v&&state.payoffs[v]?v:'';return s;
+}
+const payNote=e=>{
+  const p=e.pay&&state.payoffs[e.pay];if(!p)return'';
+  const L=payLedger(p),x=L.list.find(y=>y.id===e.id);
+  if(!x)return e.date>ymd(new Date())?'. It will count toward '+p.name+' on '+fullDate(e.date):'. Not counted toward '+p.name+', because its balance is from '+fullDate(payStart(p));
+  return'. '+p.name+': '+(x.i>0?fmt(x.pr)+' to principal, '+fmt(x.i)+' interest, ':'')+(L.left>0?fmt(L.left)+' left':'paid off');
+};
+const parseRate=v=>{const s=String(v).replace(/[%\s]/g,'').replace(',','.');if(!s)return 0;const n=Number(s);return n>=0&&n<=100?n:NaN};
+/* start again from a balance the person typed in */
+const rebase=(p,bal,asOf,rate,acc)=>({...p,bal,asOf,rate,acc:acc||0,paid:Math.max(0,p.total-bal),
+  seen:Object.values(state.expenses).filter(e=>e.pay===p.id&&e.date===asOf).map(e=>e.id),pays:(p.pays||[]).filter(x=>x.d>asOf)});
 const payVisible=p=>scope==='all'||p.who===scope;
 function renderPayoffs(){
   const list=Object.values(state.payoffs).filter(payVisible).sort((a,b)=>(a.created||0)-(b.created||0));
-  const tp=list.reduce((t,p)=>t+Math.min(p.paid,p.total),0),tt=list.reduce((t,p)=>t+p.total,0);
-  $('po-total').replaceChildren(h('b',{class:tt>0&&tp>=tt?'ok':''},fmt(tp)),h('span',{style:'color:var(--mute)'},' / '),h('b',{},fmt(tt)));
+  const tl=list.reduce((t,p)=>t+leftOf(p),0),tt=list.reduce((t,p)=>t+p.total,0);
+  $('po-total').replaceChildren(h('b',{class:tt>0&&tl<=0?'ok':''},fmt(tl)),h('span',{style:'color:var(--mute)'},' of '),h('b',{},fmt(tt)));
   $('po-chart-card').hidden=!list.length;
   const mx=Math.max(1,...list.map(p=>p.total));
   $('po-chart').replaceChildren(...list.map(p=>{
-    const pc=p.total>0?Math.min(100,p.paid/p.total*100):0,ht=Math.max(8,Math.round(p.total/mx*110));
-    return h('div',{class:'vcol',title:p.name+': '+fmt(p.paid)+' of '+fmt(p.total)},
+    const pc=p.total>0?Math.min(100,paidOf(p)/p.total*100):0,ht=Math.max(8,Math.round(p.total/mx*110));
+    return h('div',{class:'vcol',title:p.name+': '+fmt(leftOf(p))+' left of '+fmt(p.total)},
       h('span',{class:'vpct'},Math.floor(pc)+'%'),
       h('div',{class:'vtrack',style:'height:'+ht+'px'},h('div',{class:'vpaid',style:'height:'+pc+'%'})),
       h('span',{class:'vico'},p.icon||'💰'));
@@ -626,61 +676,77 @@ function renderPayoffs(){
 }
 function payCard(p){
   if(editingPay===p.id)return payEditRow(p);
-  const paid=Math.min(p.paid,p.total),left=Math.max(0,p.total-p.paid),done=p.total>0&&p.paid>=p.total;
+  const L=payLedger(p),left=L.left,paid=Math.max(0,p.total-left),done=p.total>0&&left<=0,last=L.list[L.list.length-1],hand=p.pays||[];
   const pc=p.total>0?Math.min(100,paid/p.total*100):0;
   const owner=p.who==='shared'?h('span',{class:'gown'},'Shared'):h('span',{class:'gown'},chip(p.who),nm(p.who));
   const amt=h('input',{inputmode:'decimal',placeholder:'$0.00','aria-label':'Payment amount'});
-  const move=sign=>()=>{
-    const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;
-    blurNow();const n={...p,paid:Math.max(0,Math.min(p.total,p.paid+sign*c))};state.payoffs[p.id]=n;persistPay(n);render();
-  };
-  return h('div',{class:'g'},
+  const keep=pays=>{blurNow();const n={...p,pays};state.payoffs[p.id]=n;persistPay(n);render()};
+  const addPay=()=>{const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;keep([...hand,{id:'m'+Date.now().toString(36),d:ymd(new Date()),c,t:Date.now()}])};
+  return h('div',{class:'g'},...[
     h('div',{class:'phead'},
       h('div',{class:'pico'},p.icon||'💰'),
       h('div',{style:'flex:1;min-width:0'},
         h('div',{style:'font-weight:650;overflow-wrap:anywhere'},p.name),owner),
       h('div',{style:'text-align:right'},
         h('div',{class:done?'ok':'',style:'font-weight:750;font-size:18px;font-variant-numeric:tabular-nums'},done?'Paid off':fmt(left)),
-        h('div',{class:'ginfo',style:'margin:0'},done?'':'left to pay'))),
+        h('div',{class:'ginfo',style:'margin:0'},done?'':'remaining balance'))),
     h('div',{class:'pbar'},h('i',{style:'width:'+pc+'%'})),
     h('div',{class:'sub'},h('b',{class:'ok'},fmt(paid)),' paid of '+fmt(p.total)+' \u00b7 '+Math.floor(pc)+'%'),
-    h('div',{class:'gact'},amt,
-      h('button',{type:'button',class:'txtb',onclick:move(1)},'Add payment'),
-      h('button',{type:'button',class:'txtb',onclick:move(-1)},'Undo'),
+    p.rate>0&&!done?h('div',{class:'ginfo'},p.rate+'% interest, about '+fmt(Math.round(monthInt(p)))+' a month'+(L.acc>0?'. '+fmt(L.acc)+' built up since the last payment':'')):null,
+    last?h('div',{class:'ginfo'},'Last payment '+fullDate(last.d)+': '+fmt(last.c)+(p.rate>0?' ('+fmt(last.pr)+' principal, '+fmt(last.i)+' interest)':'')):null,
+    last&&p.rate>0&&!done&&last.pr<=0?h('div',{class:'ginfo',style:'color:var(--bad)'},'That payment only covered interest, so the balance did not go down.'):null,
+    h('div',{class:'gact'},...[amt,
+      h('button',{type:'button',class:'txtb',onclick:addPay},'Add payment'),
+      hand.length?h('button',{type:'button',class:'txtb',onclick:()=>keep(hand.slice(0,-1))},'Undo'):null,
       h('button',{type:'button',class:'link',onclick:()=>{blurNow();editingPay=p.id;render()}},'Edit'),
-      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this payoff?',p.name+' \u00b7 '+fmt(p.paid)+' paid of '+fmt(p.total),()=>{delete state.payoffs[p.id];removePay(p.id);render()})},'Delete')));
+      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this payoff?',p.name+' \u00b7 '+fmt(left)+' left of '+fmt(p.total),()=>{delete state.payoffs[p.id];removePay(p.id);render()})},'Delete')].filter(Boolean))].filter(Boolean));
 }
 function payEditRow(p){
   let icon=p.icon||'💰';
   const n=h('input',{class:'full',value:p.name,maxlength:'80','aria-label':'Payoff name'});
-  const t=h('input',{value:(p.total/100).toFixed(2),inputmode:'decimal','aria-label':'Total'});
-  const pd=h('input',{value:(p.paid/100).toFixed(2),inputmode:'decimal','aria-label':'Paid so far'});
+  const t=h('input',{value:(p.total/100).toFixed(2),inputmode:'decimal','aria-label':'Original amount'});
+  const pd=h('input',{value:(leftOf(p)/100).toFixed(2),inputmode:'decimal','aria-label':'Remaining balance'});
+  const rt=h('input',{value:p.rate||'',inputmode:'decimal',placeholder:'0','aria-label':'Interest rate percent'});
+  const today=ymd(new Date()),dt=h('input',{type:'date',value:today,max:today,'aria-label':'Balance as of'});
+  const was=pd.value;let dated=false;dt.addEventListener('change',()=>{dated=true});
   const pk=iconPicker(icon,i=>{icon=i});
   const w=h('select',{class:'full','aria-label':'Owner'},
     [...(solo()?[]:[h('option',{value:'shared'},'Shared (together)')]),...people().map(x=>h('option',{value:x.id},x.name))].map(o=>{if(o.value===p.who)o.selected=true;return o}));
   const er=h('div',{class:'err'});
   pk.el.className+=' full';
-  return h('div',{class:'form card'},n,t,pd,pk.el,w,er,
+  const lab=(x,i)=>h('label',{class:'polab'},x,i);
+  return h('div',{class:'form card'},n,lab('Remaining balance $',pd),lab('Interest rate %',rt),lab('Balance as of',dt),lab('Original amount $',t),pk.el,w,er,
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingPay=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:()=>{
         const tc=parseMoney(t.value),pc=parseMoney(pd.value);
-        if(isNaN(tc)||tc<=0){er.textContent='Enter a total greater than 0.';return}
+        if(isNaN(pc)||pc<0){er.textContent='Enter the remaining balance. Use 0 if it is paid off.';return}
+        const rate=parseRate(rt.value);if(isNaN(rate)){er.textContent='Enter the interest rate as a percent, like 6.9.';return}
+        if(!dt.value||dt.value>today){er.textContent='Choose today or an earlier date for the balance.';return}
+        const tot=Math.max(isNaN(tc)?0:tc,pc);
+        if(tot<=0){er.textContent='Enter an original amount greater than 0.';return}
         blurNow();
-        const np={...p,name:(n.value.trim()||'Payoff').slice(0,80),total:tc,paid:Math.min(tc,isNaN(pc)||pc<0?0:pc),icon,who:w.value};
+        let np={...p,name:(n.value.trim()||'Payoff').slice(0,80),total:tot,icon,who:w.value};
+        // a new balance or date starts over from what was typed; a new rate applies from today on
+        if(pd.value!==was||dated)np=rebase(np,pc,dt.value,rate,0);
+        else if(rate!==(p.rate||0)){const L=payLedger(p);np=rebase(np,L.left,today,rate,L.acc)}
         state.payoffs[p.id]=np;editingPay=null;persistPay(np);render();
       }},'Save changes')));
 }
 $('poform').addEventListener('submit',ev=>{
   ev.preventDefault();
-  const tc=parseMoney($('po-totalamt').value),pc=parseMoney($('po-paid').value);
-  if(isNaN(tc)||tc<=0){$('poerr').textContent='Enter the total amount to pay off.';return}
+  const oc=parseMoney($('po-totalamt').value),rc=parseMoney($('po-left').value);
+  if(isNaN(rc)||rc<=0){$('poerr').textContent='Enter the remaining balance.';return}
+  const rate=parseRate($('po-rate').value),asOf=$('po-asof').value||ymd(new Date());
+  if(isNaN(rate)){$('poerr').textContent='Enter the interest rate as a percent, like 6.9.';return}
+  if(asOf>ymd(new Date())){$('poerr').textContent='Choose today or an earlier date for the balance.';return}
+  const tc=Math.max(isNaN(oc)?0:oc,rc);   // a card can owe more than it started with
   $('poerr').textContent='';
   const name=($('po-name').value.trim()||'Payoff').slice(0,80);
   const p={id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,total:tc,
-    paid:Math.min(tc,isNaN(pc)||pc<0?0:pc),icon:poUser?poIcon:guessIcon(name),who:$('po-who').value||'shared',created:Date.now()};
+    paid:tc-rc,bal:rc,asOf,rate,icon:poUser?poIcon:guessIcon(name),who:$('po-who').value||'shared',created:Date.now()};
   state.payoffs[p.id]=p;persistPay(p);
-  $('po-name').value='';$('po-totalamt').value='';$('po-paid').value='';
+  $('po-name').value='';$('po-totalamt').value='';$('po-left').value='';$('po-rate').value='';$('po-asof').value=ymd(new Date());
   poUser=false;poIcon='💰';poPick.set(poIcon);
   render();
 });
@@ -764,6 +830,16 @@ PIDS.forEach(([id])=>{
 $('f-who').addEventListener('change',()=>{if($('f-who').value==='shared')return;me=$('f-who').value;try{localStorage.setItem('b5030-me',me)}catch(e){}});
 
 $('f-date').value=ymd(new Date());
+let fPayTouched=false;
+/* the payoff choice only shows when there is a payoff, and follows the name until it is changed by hand */
+function fillPay(){
+  const s=$('f-pay'),has=Object.keys(state.payoffs).length>0;s.hidden=!has;
+  if(document.activeElement===s)return;
+  const keep=s.value,n=paySelect(fPayTouched?keep:guessPay($('f-name').value));
+  s.replaceChildren(...n.childNodes);s.value=fPayTouched&&state.payoffs[keep]?keep:fPayTouched?'':guessPay($('f-name').value);
+}
+$('f-pay').addEventListener('change',()=>{fPayTouched=true});
+$('f-name').addEventListener('input',fillPay);
 $('form').addEventListener('submit',ev=>{
   ev.preventDefault();
   const c=parseMoney($('f-amt').value),date=$('f-date').value||ymd(new Date());
@@ -774,10 +850,11 @@ $('form').addEventListener('submit',ev=>{
     who:$('f-who').value,date,created:Date.now()};
   const tg=($('f-tag').value||'').trim().slice(0,30);if(tg)e.tag=tg;
   if(e.who==='shared')e.split=people().map(p=>p.id);
+  setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
-  addExpense(e);toast('Expense added');
-  $('f-name').value='';$('f-amt').value='';$('f-tag').value='';
+  addExpense(e);toast('Expense added'+payNote(e));
+  fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';
 });
 
 function syncFields(){
@@ -1068,7 +1145,7 @@ function enterHousehold(hid){
   dbm=backend.db(hid);
   hideGate();render();syncFields();setStatus();renderAccount();
   unsubs.push(dbm.doc('budgetcfg/main').onSnapshot(s=>{
-    if(!cfgReady){cfgReady=true;setStatus()}
+    if(!cfgReady&&!s.fromCache){cfgReady=true;setStatus()}   // a saved copy is for looking, not for changing
     state.cfg=normCfg(s.exists?s.data():{});
     if(!s.exists&&!s.fromCache&&pendingInit&&authUser){
       const init=pendingInit;pendingInit=null;
@@ -1083,7 +1160,7 @@ function enterHousehold(hid){
     }
     syncFields();render();renderAccount();
     const unknown=!(pid&&person(pid));
-    if(unknown&&!(s.fromCache&&!s.exists)&&!whoShown&&$('gate').hidden){whoShown=true;autoAddMe()}
+    if(unknown&&!s.fromCache&&!whoShown&&$('gate').hidden){whoShown=true;autoAddMe()}
   }));
   for(const col of ['expenses','goals','payoffs']){
     unsubs.push(dbm.collection(col).onSnapshot(s=>{
@@ -1197,7 +1274,7 @@ function gameStats(){
     for(let i=1;i<36;i++){if(monthStatus(keyAt(i),sc)==='met')streak++;else break}
   }
   const goalsDone=Object.values(state.goals).filter(g=>g.target>0&&g.saved>=g.target).length;
-  const payDone=Object.values(state.payoffs).filter(p=>p.total>0&&p.paid>=p.total).length;
+  const payDone=Object.values(state.payoffs).filter(p=>p.total>0&&leftOf(p)<=0).length;
   const hasNW=!!(P.age&&(assetsOf(P)||debtsOf(P)));
   const nw=assetsOf(P)-debtsOf(P);
   let pAge=null;if(hasNW&&P.age>=18)pAge=pctOf(nw,NW[ageKey(P.age)]);
@@ -1379,6 +1456,7 @@ function runBills(){
       if(date<=today&&!state.expenses[id]&&!skip.includes(id)){
         const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
         if(b.tag)e.tag=b.tag;if(e.who==='shared')e.split=people().map(p=>p.id);
+        setPay(e,guessPay(e.name));
         state.expenses[id]=e;persistExp(e);changed=true;
       }
       m++;if(m>12){m=1;y++}
@@ -1538,7 +1616,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(backend&&!localOnly()&&!activeHid))return;try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
@@ -1769,7 +1847,7 @@ function assetsOf(P){return assetList(P).reduce((s,a)=>s+(+a.amt||0),0)}
 function payoffsOwed(P){
   const n=Math.max(1,people().length);
   return Object.values(state.payoffs).reduce((t,p)=>{
-    const left=Math.max(0,(p.total||0)-(p.paid||0))/100;
+    const left=leftOf(p)/100;
     return t+(p.who===P.id?left:p.who==='shared'?left/n:0);
   },0);
 }
@@ -1951,7 +2029,7 @@ async function init(){
   backend=await (window.CC_BACKEND||Promise.resolve(null));
   if(!backend||localOnly()){hideGate();startLocal();return}
   backend.onAuth(u=>{
-    const was=authUser;authUser=u;if(typeof premiumAuth==='function')premiumAuth(u);
+    const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
     if(!u){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();

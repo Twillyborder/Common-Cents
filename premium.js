@@ -41,6 +41,7 @@ function liveApi(){
   };
 }
 function premiumAuth(u){
+  if(u&&PM.api&&PM.uid===u.uid)return;
   PM.uid=u?u.uid:null;
   Object.assign(PM,{api:null,sub:null,conns:[],inbox:[],set:{household_id:null,auto_log:false,rules:{}},ready:false,err:''});
   if(u&&(premOn()||instantOn())){PM.api=liveApi();premStart()}
@@ -82,7 +83,7 @@ function twin(x,list){
 }
 function toExpense(x,c){
   const e={id:'bk-'+x.id,name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
-  if(c.t)e.tag=c.t;if(e.who==='shared')e.split=people().map(p=>p.id);return e;
+  if(c.t)e.tag=c.t;setPay(e,c.p!==undefined?c.p:guessPay(c.n));if(e.who==='shared')e.split=people().map(p=>p.id);return e;
 }
 /* save the expense first, then mark it done: if saving fails it stays in the review list.
    The id comes from the bank, so a repeat can never add it twice. */
@@ -101,9 +102,9 @@ async function review(fn){
   revBusy=false;render();drawReview();
 }
 const addOne=(x,c)=>review(async()=>{
-  learn(x,c);
+  learn(x,{n:c.n,g:c.g,t:c.t,w:c.w});
   const e=await logItem(x,c);
-  toast('Added '+c.n,()=>review(async()=>{await PM.api.mark([x.id],'new');deleteExpense(e.id);PM.inbox=[x,...PM.inbox];later.add(x.id)}));
+  toast('Added '+c.n+payNote(e),()=>review(async()=>{await PM.api.mark([x.id],'new');deleteExpense(e.id);PM.inbox=[x,...PM.inbox];later.add(x.id)}));
 });
 const ignore=x=>review(async()=>{await PM.api.mark([x.id],'dismissed');PM.inbox=PM.inbox.filter(i=>i.id!==x.id);
   toast('Ignored '+x.name,()=>review(async()=>{await PM.api.mark([x.id],'new');PM.inbox=[x,...PM.inbox];later.add(x.id)}))});
@@ -114,21 +115,23 @@ const addAll=()=>review(async()=>{
 });
 /* automatic logging: only stores you have labelled before, only into the budget you chose,
    and never something that looks already logged */
+const addsAll=()=>!!(PM.set.rules['*']&&PM.set.rules['*'].all);   // add everything, not just stores seen before
+const mayAuto=x=>addsAll()||!!ruleOf(x);
 const autoHere=()=>PM.set.auto_log&&feedOn()&&!!budgetId()&&PM.set.household_id===budgetId();
 let autoBusy=false;
 async function autoLog(){
-  if(autoBusy||!autoHere()||!fresh().some(ruleOf))return;
+  if(autoBusy||!autoHere()||!fresh().some(mayAuto))return;
   autoBusy=true;let n=0;const hid=budgetId();
   try{
     const have=dbm?(await backend.rest('/docs?household_id=eq.'+encodeURIComponent(hid)+'&kind=eq.expense&select=data&limit=5000')).map(r=>r.data):Object.values(state.expenses);
     for(const x of fresh()){
       if(hid!==budgetId())break;        // budget switched mid-way
-      if(!ruleOf(x)||twin(x,have))continue;
+      if(!mayAuto(x)||twin(x,have))continue;
       await logItem(x,prefill(x));n++;
     }
   }catch(e){console.error('auto log',e.message)}
   autoBusy=false;
-  if(n){render();toast(n+(n===1?' bank expense':' bank expenses')+' logged for you')}
+  if(n){render();if(typeof renderInstant==='function')renderInstant();toast(n+(n===1?' bank expense':' bank expenses')+' logged for you')}
 }
 /* budgets open after sign-in, so try again once one is ready */
 let lastBudget=null;
@@ -137,7 +140,7 @@ function watchBudget(){if(budgetId()!==lastBudget){lastBudget=budgetId();if(last
 /* ---- pop-up on the Budget screen: one new expense at a time ---- */
 const later=new Set();   // put off with "Later": still in the review list, won't pop up again until the app is reopened
 let popOv=null;
-const popQueue=()=>{const have=Object.values(state.expenses);return fresh().filter(x=>!later.has(x.id)&&!(autoHere()&&ruleOf(x)&&!twin(x,have)))};
+const popQueue=()=>{const have=Object.values(state.expenses);return fresh().filter(x=>!later.has(x.id)&&!(autoHere()&&mayAuto(x)&&!twin(x,have)))};
 function maybePop(){
   if(popOv||revBusy||autoBusy||PM.busy||!PM.ready||!feedOn()||!budgetId()||document.hidden)return;
   if(page!=='budget'||flowSec.budget!=='overview'||!$('gate').hidden||document.querySelector('.ov:not([hidden])'))return;
@@ -153,7 +156,9 @@ function openPop(x,count){
   const name=h('input',{id:'pop-name',maxlength:'80',value:c.n,autocomplete:'off'}),tag=h('input',{id:'pop-tag',maxlength:'30',value:c.t,list:'tag-list',autocomplete:'off',placeholder:'Optional'});
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},'Together (split evenly)'));if(who)who.value=c.w;
   const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)))}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
-  const add=()=>{closePop();addOne(x,{n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w})};
+  const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
+  if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
+  const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w})};
   const skip=()=>{closePop();ignore(x)};
   popOv=h('div',{class:'ov popov',onclick:e=>{if(e.target===popOv)popLater()}},h('form',{class:'pop',role:'dialog','aria-label':'New expense',onsubmit:e=>{e.preventDefault();if(dup)skip();else add()}},
     h('div',{class:'poptop'},h('span',{},known?'Same as last time?':'New expense'),count>1?h('span',{},count+' to go'):null),
@@ -163,6 +168,7 @@ function openPop(x,count){
     h('label',{for:'pop-name'},'Label'),name,
     h('label',{},'Move to'),groups,
     h('div',{class:'poprow'},h('div',{},h('label',{for:'pop-tag'},'Tag'),tag),who?h('div',{},h('label',{for:'pop-who'},'Spent by'),who):null),
+    pay?h('label',{for:'pop-pay'},'Payoff'):null,pay,
     h('button',{class:'addbtn'},dup?'Skip, already logged':'Add expense'),
     h('div',{class:'popact'},h('button',{type:'button',class:'link',onclick:dup?add:skip},dup?'Add it anyway':'Not an expense'),
       count>1?h('button',{type:'button',class:'link',onclick:()=>{popLater();openReview()}},'See all'):null,
