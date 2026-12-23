@@ -364,3 +364,14 @@ body.look-bold .brand b{font-weight:900}
 .incline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;color:var(--mute)}.incline b{color:var(--ink)}
 
 .nudge{display:flex;align-items:center;gap:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px}.nudge span{flex:1}.nudge[hidden]{display:none}
+
+/* drawn icons: today's date, green plus */
+.dicon{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.12em}
+.plusico path{stroke:#1fa34a;stroke-width:7;stroke-linecap:round;fill:none}
+.calico .pg{fill:#fff;stroke:#c9ced6;stroke-width:1}.calico .hd{fill:#e0393e}
+.calico text{text-anchor:middle;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:800;letter-spacing:0}
+.calico .mo{fill:#fff;font-size:8.5px}.calico .dy{fill:#14181f;font-size:15px}
+.nav .calico{display:none}
+body.game .nav .calico{display:block;width:24px;height:24px;margin:-2px auto 1px}
+body.game .nav #t-cal::before{content:none}
+.pi .dicon{display:block;width:1em;height:1em}

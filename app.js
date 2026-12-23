@@ -784,6 +784,21 @@ function syncFields(){
   checkPcts();
 }
 
+/* ---------- drawn icons ---------- */
+function svgIcon(cls,...parts){
+  const mk=(t,a,tx)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));if(tx!=null)e.textContent=tx;return e};
+  const s=mk('svg',{viewBox:'0 0 32 32',class:'dicon '+cls,'aria-hidden':'true'});s.append(...parts.map(p=>mk(...p)));return s;
+}
+const plusIcon=()=>svgIcon('plusico',['path',{d:'M16 5v22M5 16h22'}]);
+/* today's month and day, from the clock and time zone of the person's device */
+const calIcon=()=>{const t=new Date();return svgIcon('calico',['rect',{x:2,y:2,width:28,height:28,rx:6,class:'pg'}],['path',{d:'M2 12V8a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v4z',class:'hd'}],
+  ['text',{x:16,y:10,class:'mo'},MONTHS[t.getMonth()].slice(0,3).toUpperCase()],['text',{x:16,y:26.5,class:'dy'},t.getDate()])};
+let iconDay=ymd(new Date());
+$('t-cal').prepend(calIcon());
+function checkDay(){const d=ymd(new Date());if(d===iconDay)return;iconDay=d;document.querySelectorAll('.calico').forEach(e=>e.replaceWith(calIcon()))}
+setInterval(checkDay,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkDay()});
+
 /* ---------- automatic month rollover ---------- */
 realKey=ym(new Date());
 function checkRollover(){
@@ -1794,10 +1809,10 @@ const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
     {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
-    {k:'add',ic:'\u2795',n:'Add expense',els:()=>[$('form').closest('.card')]},
+    {k:'add',ic:plusIcon,n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
-    {k:'calendar',ic:'\ud83d\udcc5',n:'Calendar',els:()=>[q1('#p-cal .card.cal'),$('prem-ad-cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
+    {k:'calendar',ic:calIcon,n:'Calendar',els:()=>[q1('#p-cal .card.cal'),$('prem-ad-cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
     {k:'expenses',ic:'\ud83d\udccb',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
     {k:'reports',ic:'\ud83d\udcc4',n:'Reports',els:()=>[$('replist')]}]},
   rank:{main:'p-rank',secs:[
@@ -1817,7 +1832,7 @@ function flowApply(pg){
   let bar=main.querySelector(':scope>.flowbar');
   if(!bar){bar=h('div',{class:'seg plantabs big flowbar'});main.prepend(bar)}
   bar.classList.toggle('hub',!cur);
-  bar.replaceChildren(...F.secs.map(s=>h('button',{type:'button',class:cur&&cur.k===s.k?'on':'','data-s':s.k,onclick:()=>flowOpen(pg,s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))));
+  bar.replaceChildren(...F.secs.map(s=>h('button',{type:'button',class:cur&&cur.k===s.k?'on':'','data-s':s.k,onclick:()=>flowOpen(pg,s.k)},h('span',{class:'pi'},typeof s.ic==='function'?s.ic():s.ic),h('span',{},s.n))));
   const vis=new Set();
   if(cur){flowEls(cur.els).forEach(e=>vis.add(e));if(cur.extra)flowEls(cur.extra).forEach(e=>vis.add(e))}
   F.secs.forEach(s=>flowEls(s.els).forEach(e=>e.classList.toggle('flow-off',!vis.has(e))));
