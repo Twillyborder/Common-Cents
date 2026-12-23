@@ -705,6 +705,7 @@ const SECS=[
   {k:'account',ic:'👤',n:'Account',el:()=>$('acct')},
   {k:'budgets',ic:'📁',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
   {k:'premium',ic:'⭐',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()},
+  {k:'instant',ic:'\u26a1',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
   {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
   {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},

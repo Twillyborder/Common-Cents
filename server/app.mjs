@@ -128,7 +128,11 @@ export function createApp({db,verifyUser,teller,stripe,quotes,homeAvm,env,now=()
             const r=await q(`INSERT INTO bank_inbox(id,user_id,connection_id,account_name,tx_date,name,cents,grp,tag,skip_reason)
               VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(id) DO NOTHING RETURNING id`,
               [x.id,c.user_id,c.id,(a.name+(a.last_four?' ..'+a.last_four:'')).slice(0,60),x.date,x.name,x.cents,x.grp,x.tag,x.skip]);
-            if(r.length&&!x.skip)n++;
+            if(!r.length||x.skip)continue;
+            // already reported by an instant alert: pair them up instead of asking twice
+            const hit=await q(`UPDATE bank_inbox SET matched_id=$1 WHERE id=(SELECT id FROM bank_inbox WHERE user_id=$2 AND source<>'bank' AND matched_id IS NULL
+              AND cents=$3 AND tx_date BETWEEN $4::date-5 AND $4::date+1 ORDER BY abs(tx_date-$4::date),created_at LIMIT 1) RETURNING id`,[x.id,c.user_id,x.cents,x.date]);
+            if(hit.length)await q("UPDATE bank_inbox SET status='dismissed',matched_id=$2 WHERE id=$1",[x.id,hit[0].id]);else n++;
           }
           const next=page[page.length-1].id;if(page.length<250||next===last)break;last=next;
         }

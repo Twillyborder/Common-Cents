@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS public.bank_nonces(
 CREATE TABLE IF NOT EXISTS public.bank_inbox(
   id text PRIMARY KEY,
   user_id text NOT NULL,
-  connection_id text NOT NULL REFERENCES public.bank_connections(id) ON DELETE CASCADE,
+  connection_id text REFERENCES public.bank_connections(id) ON DELETE CASCADE,
+  source text NOT NULL DEFAULT 'bank' CHECK (source IN ('bank','wallet','app')),
+  matched_id text,
   account_name text NOT NULL DEFAULT '',
   tx_date date NOT NULL,
   name text NOT NULL,
@@ -49,6 +51,32 @@ CREATE TABLE IF NOT EXISTS public.bank_settings(
   household_id text,
   auto_log boolean NOT NULL DEFAULT false,
   rules jsonb NOT NULL DEFAULT '{}'::jsonb);
+
+-- Instant alerts: one private key per person (only its fingerprint is stored) and the phones to notify.
+CREATE TABLE IF NOT EXISTS public.spend_keys(
+  user_id text PRIMARY KEY DEFAULT auth.user_id(), key_hash text NOT NULL UNIQUE CHECK (length(key_hash)=64),
+  tz text NOT NULL DEFAULT 'UTC' CHECK (length(tz)<65), created_at timestamptz NOT NULL DEFAULT now(), last_used_at timestamptz);
+CREATE TABLE IF NOT EXISTS public.push_subs(
+  user_id text NOT NULL DEFAULT auth.user_id(), endpoint text NOT NULL CHECK (length(endpoint)<1000),
+  p256dh text NOT NULL CHECK (length(p256dh)<200), auth text NOT NULL CHECK (length(auth)<100),
+  created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id,endpoint));
+CREATE TABLE IF NOT EXISTS public.app_secrets(name text PRIMARY KEY, value text NOT NULL);
+ALTER TABLE public.spend_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_secrets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.spend_keys, public.push_subs, public.app_secrets FROM PUBLIC, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.spend_keys TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_subs TO authenticated;
+DROP POLICY IF EXISTS key_own ON public.spend_keys;
+CREATE POLICY key_own ON public.spend_keys FOR ALL TO authenticated USING (user_id = auth.user_id()) WITH CHECK (user_id = auth.user_id());
+DROP POLICY IF EXISTS push_own ON public.push_subs;
+CREATE POLICY push_own ON public.push_subs FOR ALL TO authenticated USING (user_id = auth.user_id()) WITH CHECK (user_id = auth.user_id());
+-- A phone belongs to whoever signed in on it last.
+CREATE OR REPLACE FUNCTION public.push_sub_moved() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $f$
+BEGIN DELETE FROM push_subs WHERE endpoint=NEW.endpoint AND user_id<>NEW.user_id; RETURN NEW; END $f$;
+REVOKE ALL ON FUNCTION public.push_sub_moved() FROM PUBLIC;
+DROP TRIGGER IF EXISTS push_moved ON public.push_subs;
+CREATE TRIGGER push_moved AFTER INSERT ON public.push_subs FOR EACH ROW EXECUTE FUNCTION public.push_sub_moved();
 
 -- Shared price cache and home estimates. Server only.
 CREATE TABLE IF NOT EXISTS public.market_prices(

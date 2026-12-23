@@ -3,7 +3,7 @@
 Premium stays hidden until step 6. Never put a key in this repository, in config.js or in a chat.
 
 1. **Host.** Move the app off GitHub Pages to a host that allows commercial apps. In Neon, add the new address to the allowed sign-in domains.
-2. **Database.** Run `server/schema.sql` in the Neon SQL editor. It adds seven tables and changes no existing ones.
+2. **Database.** Run `server/schema.sql` in the Neon SQL editor. It adds ten tables and changes no existing ones.
 3. **Stripe.** Create a $7.99 monthly price. In the customer portal settings, turn on cancelling. Start in test mode.
 4. **Teller.** Create an application. Keep it in `sandbox` first (sign in with `username` / `password`).
 5. **Server.** Deploy `server/` as a Neon Function with the slug `premium`, with these environment variables:
@@ -32,3 +32,7 @@ Premium stays hidden until step 6. Never put a key in this repository, in config
 - Buy, cancel and resubscribe in Stripe test mode.
 - Update privacy.html. It must say that Premium members' bank name, account names and transactions are stored, that Teller and Stripe process data, how to unlink a bank and how to ask for deletion. If you add an ad network, the "no ads" line must change first.
 - Account deletion: remove linked banks in the app first, so Teller stops charging.
+
+# Instant alerts
+
+`server/alerts` is a separate, smaller Neon Function with the slug `alerts`. It needs no keys: it makes its own notification key on first use. Its address goes in `premium.instantUrl` in config.js.

@@ -37,6 +37,10 @@ Enter age, assets and debts to see where your net worth ranks among US families 
 - Rank > Assets: track what accounts, retirement plans, stocks, crypto, a home and vehicles are worth. Values are typed in, and old ones are flagged.
 - Rank > Credit: type in a credit score from any free app and see it over time. Scores are kept in your own private budget, never in a shared one.
 
+## Instant alerts
+
+Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private key in the app.
+
 ## Premium (not turned on)
 
 Bank linking and the Premium screens are in the code but hidden until `premium.functionUrl` is set in `config.js`. See `server/SETUP.md`. To see them with sample data, add `?demo=premium` to the app address.

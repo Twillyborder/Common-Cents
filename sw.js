@@ -1,8 +1,8 @@
 /* Common Cents service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v22';
+const CACHE='common-cents-v23';
 const SHELL=[
-  './','index.html','styles.css','app.js','premium.js','assets.js','assets.css','credit.js','credit.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
+  './','index.html','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
@@ -35,4 +35,19 @@ self.addEventListener('fetch',e=>{
       }).catch(()=>hit||(req.mode==='navigate'?caches.match('index.html'):undefined));
       return hit||net;
     }));
+});
+
+/* instant alerts: show the purchase, and open the label pop-up when tapped */
+self.addEventListener('push',e=>{
+  let m={};try{m=e.data.json()}catch(x){}
+  const tell=self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>l.forEach(c=>c.postMessage({cc:'spend'})));
+  e.waitUntil(Promise.all([self.registration.showNotification(m.title||'New purchase',{body:m.body||'Tap to label it.',tag:m.tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png'}),tell]));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async l=>{
+    const c=l.find(x=>x.url.startsWith(self.registration.scope));
+    if(!c)return self.clients.openWindow('./#budget');
+    c.postMessage({cc:'spend',tap:true});return c.focus();
+  }));
 });

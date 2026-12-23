@@ -38,3 +38,6 @@
 .popact{display:flex;justify-content:space-between;margin-top:6px}.popact .link{min-height:44px;font-size:14px}
 .rmeta .link{padding:8px 4px}
 body:has(.ov:not([hidden])) .toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
+#instcard h3{font-size:16px;margin:20px 0 6px}#instcard .addbtn,#instcard .gwide{width:100%;margin-top:8px}#instcard .txtb{min-height:44px}
+#instcard p{margin:0 0 8px}.iacopy{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.iacopy span{flex:1;min-width:0}.iacopy small{display:block;color:var(--mute);font-size:13px}.iacopy code{font-size:13px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.iasteps{padding-left:22px;margin:4px 0 12px;font-size:15px}.iasteps li{margin-bottom:8px}#instcard summary{min-height:44px;display:list-item;color:var(--ink);font-weight:600}

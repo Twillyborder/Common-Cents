@@ -5,6 +5,9 @@ const PM={api:null,sub:null,conns:[],inbox:[],set:{household_id:null,auto_log:fa
 const demoBank=DEMO?window.CC_DEMO_BANK():null;
 function premOn(){return DEMO||(!!PCFG.functionUrl&&!!backend&&!localOnly()&&!!authUser)}
 const isPremium=()=>!!PM.sub&&['active','trialing','past_due'].includes(PM.sub.status)&&new Date(PM.sub.period_end).getTime()+3*864e5>Date.now();
+/* purchases can come from a linked bank (Premium) or from instant alerts */
+function instantOn(){return DEMO||(!!PCFG.instantUrl&&!!backend&&!localOnly()&&!!authUser)}
+const feedOn=()=>isPremium()||instantOn();
 const budgetId=()=>DEMO?'demo':activeHid;
 const fresh=()=>PM.inbox.filter(x=>!x.skip_reason),skipped=()=>PM.inbox.filter(x=>x.skip_reason);
 
@@ -40,7 +43,8 @@ function liveApi(){
 function premiumAuth(u){
   PM.uid=u?u.uid:null;
   Object.assign(PM,{api:null,sub:null,conns:[],inbox:[],set:{household_id:null,auto_log:false,rules:{}},ready:false,err:''});
-  if(u&&premOn()){PM.api=liveApi();premStart()}
+  if(u&&(premOn()||instantOn())){PM.api=liveApi();premStart()}
+  if(typeof instantAuth==='function')instantAuth(u);
 }
 async function premLoad(){
   const who=PM.uid,d=await PM.api.load();
@@ -50,11 +54,12 @@ async function premLoad(){
 async function premStart(){
   try{
     await premLoad();renderPremium();
-    if(isPremium()&&PM.conns.length){await autoLog();await PM.api.sync();await premLoad();renderPremium();await autoLog()}
+    await autoLog();
+    if(premOn()&&isPremium()&&PM.conns.length){await PM.api.sync();await premLoad();renderPremium();await autoLog()}
   }catch(e){console.error('premium',e.message)}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PM.api&&!DEMO&&!PM.busy)premStart()});
-setInterval(()=>{if(!document.hidden&&PM.api&&!DEMO&&!PM.busy&&isPremium())premStart()},5*6e4);
+setInterval(()=>{if(!document.hidden&&PM.api&&!DEMO&&!PM.busy&&feedOn())premStart()},5*6e4);
 /* run one action at a time, showing progress and errors on the Premium card */
 async function premDo(label,fn){
   if(PM.busy)return;PM.busy=label;PM.err='';renderPremium();
@@ -109,7 +114,7 @@ const addAll=()=>review(async()=>{
 });
 /* automatic logging: only stores you have labelled before, only into the budget you chose,
    and never something that looks already logged */
-const autoHere=()=>PM.set.auto_log&&isPremium()&&!!budgetId()&&PM.set.household_id===budgetId();
+const autoHere=()=>PM.set.auto_log&&feedOn()&&!!budgetId()&&PM.set.household_id===budgetId();
 let autoBusy=false;
 async function autoLog(){
   if(autoBusy||!autoHere()||!fresh().some(ruleOf))return;
@@ -134,7 +139,7 @@ const later=new Set();   // put off with "Later": still in the review list, won'
 let popOv=null;
 const popQueue=()=>{const have=Object.values(state.expenses);return fresh().filter(x=>!later.has(x.id)&&!(autoHere()&&ruleOf(x)&&!twin(x,have)))};
 function maybePop(){
-  if(popOv||revBusy||autoBusy||PM.busy||!premOn()||!isPremium()||!budgetId()||document.hidden)return;
+  if(popOv||revBusy||autoBusy||PM.busy||!PM.ready||!feedOn()||!budgetId()||document.hidden)return;
   if(page!=='budget'||flowSec.budget!=='overview'||!$('gate').hidden||document.querySelector('.ov:not([hidden])'))return;
   const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
   const list=popQueue();if(list.length)openPop(list[0],list.length);
@@ -174,9 +179,9 @@ function renderPremium(){
   ad('prem-ad-budget',$('groups'));ad('prem-ad-cal',q1('#p-cal .card.cal'));
   let r=$('prem-review');
   if(!r){r=h('button',{type:'button',id:'prem-review',class:'pban prev',onclick:openReview});$('p-budget').querySelector('.tot').before(r)}
-  const n=fresh().length;r.hidden=!(on&&isPremium()&&n);
-  r.replaceChildren(h('span',{},h('b',{},n+(n===1?' new transaction':' new transactions')),h('small',{},'From your bank, ready to add')),h('em',{},'Review'));
-  renderPremCard();
+  const n=fresh().length;r.hidden=!(PM.ready&&feedOn()&&n);
+  r.replaceChildren(h('span',{},h('b',{},n+(n===1?' new transaction':' new transactions')),h('small',{},'Ready to label and add')),h('em',{},'Review'));
+  renderPremCard();if(typeof renderInstant==='function'&&!$('instcard').childElementCount)renderInstant();
 }
 function renderPremCard(){
   const box=$('premcard');if(!box||!premOn())return;
