@@ -5,7 +5,7 @@ const CSRC=['Credit Karma, TransUnion','Credit Karma, Equifax','Experian','myFIC
 const CBAND=[[800,'Exceptional',850],[740,'Very good',799],[670,'Good',739],[580,'Fair',669],[300,'Poor',579]];
 const bandOf=s=>CBAND.find(b=>s>=b[0]);
 const CLS='cc-credit';
-const creditHome=()=>{if(DEMO||!backend||localOnly())return'device';if(!authUser)return'';const p=houseList.find(x=>x.personal&&x.owner===authUser.uid);return p?p.id:''};
+const creditHome=()=>{if(DEMO)return'device';if(!backend||localOnly())return started?'device':'';if(!authUser)return'';const p=houseList.find(x=>x.personal&&x.owner===authUser.uid);return p?p.id:''};
 const creditDoc=()=>backend.db(CS.key).doc('budgetcfg/credit');
 const okEntry=e=>e&&typeof e.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&e.s>=300&&e.s<=850;
 const sortCredit=l=>l.filter(okEntry).sort((a,b)=>a.d.localeCompare(b.d)||(a.t||0)-(b.t||0));

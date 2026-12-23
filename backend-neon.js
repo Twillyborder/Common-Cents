@@ -7,6 +7,7 @@
    Live sync = the app re-checks the budget every few seconds (and instantly when you return to it). */
 
 const KIND={budgetcfg:'cfg',expenses:'expense',goals:'goal',payoffs:'payoff'};
+const CASHID='cash-';   // each cash entry is its own private record beside the settings
 const DEFAULT_POLL_MS=4000;
 
 export async function createBackend(cfg){
@@ -150,7 +151,7 @@ export async function createBackend(cfg){
       finally{p.busy=false;if(!again)p.tries=0;else if(p.subs.size)setTimeout(p.refresh,Math.min(8000,600*1.5**(p.tries=(p.tries||0)+1)))}
       if(p.q.size)p.flush();
     };
-    p.stash=()=>{if(cache){cache.rows={[hid]:p.server};saveCache()}};
+    p.stash=()=>{if(cache){const r={};Object.keys(pollers).forEach(k=>{if(pollers[k].server)r[k]=pollers[k].server});r[hid]=p.server;cache.rows=r;saveCache()}};
     p.errs=new Set();
     p.start=()=>{if(!p.timer)p.timer=setInterval(()=>{if(!document.hidden)p.refresh()},POLL_MS)};
     /* one change: shown at once, kept on this device, then sent */
@@ -234,7 +235,7 @@ export async function createBackend(cfg){
     if(p.rows)setTimeout(()=>p.subs.has(fn)&&fn(p.byKind),0);
     return()=>{p.subs.delete(fn);if(err)p.errs.delete(err);if(!p.subs.size){clearInterval(p.timer);p.timer=null}};
   }
-  const parsePath=path=>{const [c,id]=path.split('/');return{kind:KIND[c],id}};
+  const parsePath=path=>{const [c,id]=path.split('/');if(c==='cash')return{kind:'cfg',id:CASHID+id};return{kind:KIND[c],id}};
 
   if(cache){
     user=cache.user;     // open with the saved budget and confirm the sign-in behind it
@@ -316,9 +317,9 @@ export async function createBackend(cfg){
           };
         },
         collection(path){
-          const kind=KIND[path];
+          const cash=path==='cash',kind=cash?'cfg':KIND[path],mine=l=>cash?l.filter(x=>x.id.startsWith(CASHID)):l;
           return{onSnapshot(cb,err){
-            return subscribe(hid,by=>cb({docs:by(kind).map(x=>({id:x.id,data:()=>x.d})),fromCache:false}),err);
+            return subscribe(hid,by=>cb({docs:mine(by(kind)).map(x=>({id:x.id,data:()=>x.d})),fromCache:false}),err);
           }};
         }
       };

@@ -1,0 +1,20 @@
+body.cashpg #seg,body.cashpg #scopenote,body.cashpg #today{display:none!important}
+.nav{grid-template-columns:repeat(5,1fr)!important;gap:4px}
+.cashtop{text-align:center}.cashbal{font-size:42px;font-weight:750;line-height:1.15;margin:4px 0 14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cashbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.cashbtns button{height:54px;border:0;border-radius:14px;font-size:17px;font-weight:700;cursor:pointer}
+.cashin{background:#15803d;color:#fff}.cashout{background:var(--ink);color:var(--card)}
+.cashtop .link{min-height:44px}
+.cashbars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:112px;margin-top:6px;text-align:center;font-size:12px;color:var(--mute)}
+.cashbars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}.cashbars i{display:block;width:100%;max-width:30px;background:#16a34a;border-radius:5px 5px 0 0;margin:3px 0 4px}.cashbars i.zero{background:var(--line)}
+.cashday{margin-top:14px}
+.cashrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.cashrow .ib{flex:none;border:0;background:transparent;color:var(--mute)}
+.cashmain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:11px 0;min-height:52px;cursor:pointer}
+.cashmain span:nth-child(2){flex:1;min-width:0}.cashmain small{display:block;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.cashic{font-size:20px}.cashamt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet.cashform .cashbig{height:64px;font-size:30px;font-weight:700;text-align:center;margin:2px 0 12px}
+.cashchips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.cashchips button{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:15px;font-weight:600;cursor:pointer}
+.cashchips button.on{border-color:#16a34a;box-shadow:inset 0 0 0 1px #16a34a}
+.cashform select{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:16px;padding:0 10px}
+.cashform .pswitch{display:flex;align-items:flex-start;gap:12px;margin:0}.cashform .pswitch input{flex:none;margin:2px 0 0}.cashform .pswitch b,.cashform .pswitch small{display:block}.cashform .pswitch b{color:var(--ink);font-size:15px}

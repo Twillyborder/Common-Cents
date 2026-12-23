@@ -771,12 +771,13 @@ $('poform').addEventListener('submit',ev=>{
 
 /* ---------- pages & settings ---------- */
 function showPage(p){
-  page=['calendar','plan','forecast','goals','payoffs','rank'].includes(p)?p:'budget';
+  page=['calendar','plan','forecast','goals','payoffs','rank','cash'].includes(p)?p:'budget';
   const plan=['plan','forecast','goals','payoffs'].includes(page);
-  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';
+  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';$('p-cash').hidden=page!=='cash';$('t-cash').className=page==='cash'?'on':'';document.body.classList.toggle('cashpg',page==='cash');
   $('t-budget').className=page==='budget'?'on':'';$('t-cal').className=page==='calendar'?'on':'';$('t-plan').className=plan?'on':'';$('t-rank').className=page==='rank'?'on':'';
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
-  document.body.classList.toggle('fc',plan||page==='rank');
+  document.body.classList.toggle('fc',plan||page==='rank'||page==='cash');
+  if(typeof renderCash==='function')renderCash();
   if(typeof flowApply==='function')flowApply(page);
   try{renderScopeNote(ym(view))}catch(e){}
   window.scrollTo(0,0);
@@ -1335,7 +1336,7 @@ function renderGame(){
   const game=getLayout()==='game';
   document.body.classList.toggle('game',game);
   const st=gameStats(),strip=$('xpstrip');
-  strip.hidden=!game||page==='rank';
+  strip.hidden=!game||page==='rank'||page==='cash';
   if(game){
     const pc=Math.round((st.xp-st.lo)/(st.hi-st.lo)*100);
     strip.replaceChildren(h('span',{class:'lv'},'Lv '+st.lvl+' \u00b7 '+st.title),h('span',{class:'bar'},h('i',{style:'width:'+pc+'%'})),
@@ -1572,7 +1573,7 @@ function exportCSV(){
   });
   download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
-function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{})},null,2),'application/json')}
+function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -1646,6 +1647,7 @@ function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backen
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
+  if(typeof renderCash==='function')renderCash();
   renderBills();renderQuick();renderTags();renderData();renderIncome();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
@@ -2044,7 +2046,9 @@ document.querySelectorAll('.plantabs button').forEach(b=>b.onclick=()=>go(b.data
 $('t-plan').onclick=()=>go('plan');
 
 /* ---------- start ---------- */
+let started=false;   // true once we know this device is used without an account
 function startLocal(){
+  started=true;
   dbm=null;state=emptyState();localLoad();syncFields();render();setStatus();renderAccount();
 }
 async function init(){

@@ -1,8 +1,8 @@
 /* Common Cents service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v27';
+const CACHE='common-cents-v28';
 const SHELL=[
-  './','index.html','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
+  './','index.html','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','cash.js','cash.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
