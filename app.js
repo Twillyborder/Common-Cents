@@ -67,7 +67,7 @@ const pct=g=>state.cfg[g.f];
 /* ---------- storage ---------- */
 function localLoad(){if(DEMO){state=window.CC_DEMO_STATE(normCfg);return}try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.expenses)state={cfg:normCfg(s.cfg),expenses:s.expenses,goals:s.goals||{},payoffs:s.payoffs||{}}}catch(e){}}
 function localSave(){if(DEMO)return;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
-function fail(){$('status').textContent='Could not save that change. Check your connection and try again.'}
+function fail(){if(typeof toast==='function')toast('That change could not be saved. Your earlier data is safe.');$('status').textContent='That change could not be saved. Your earlier data is safe.'}
 function persistCfg(fields){
   if(!dbm){localSave();return}
   const d=dbm.doc('budgetcfg/main'),patch={};
@@ -911,8 +911,9 @@ function setStatus(){
   const el=$('status');
   if(DEMO)el.textContent='Test version. Sample data only, nothing is saved.';
   else if(!backend||localOnly())el.textContent='Saved on this device only';
+  else if(backend.pending&&backend.pending())el.textContent=navigator.onLine?'Saving\u2026 your changes are kept on this phone until they go through.':'Offline. Your changes are kept on this phone and will save when you reconnect.';
   else if(!navigator.onLine)el.textContent='Offline. Changes sync when you reconnect.';
-  else if(activeHid)el.textContent='Live sync on'+(houseName?' \u00b7 '+houseName:'');
+  else if(activeHid)el.textContent='All changes saved'+(houseName?' \u00b7 '+houseName:'');
   else el.textContent='';
 }
 addEventListener('online',setStatus);addEventListener('offline',setStatus);
@@ -1024,6 +1025,11 @@ function gateChoose(){
 }
 
 function autoAddMe(){
+  // your own private budget has one person: that is you, never someone new
+  if((houseList.find(x=>x.id===activeHid)||{}).personal&&people().length===1){
+    const id=people()[0].id;setCfg({links:{...(state.cfg.links||{}),[authUser.uid]:id}});
+    me=id;try{localStorage.setItem('b5030-me',id)}catch(e){}renderWhoSelects();$('f-who').value=id;return;
+  }
   const base=(authUser.name||'Me').slice(0,17);let n=base,i=2;while(people().some(p=>p.name===n))n=base+' '+(i++);
   const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,4);
   setCfg({people:[...people(),{id:pid,name:n,income:0}],links:{...(state.cfg.links||{}),[authUser.uid]:pid}});
@@ -1145,10 +1151,11 @@ function enterHousehold(hid){
   dbm=backend.db(hid);
   hideGate();render();syncFields();setStatus();renderAccount();
   unsubs.push(dbm.doc('budgetcfg/main').onSnapshot(s=>{
-    if(!cfgReady&&!s.fromCache){cfgReady=true;setStatus()}   // a saved copy is for looking, not for changing
+    if(!cfgReady&&(s.exists||!s.fromCache)){cfgReady=true;setStatus()}   // the budget's real settings are here
+    if(!s.exists&&s.fromCache)return;                                    // nothing known yet: keep waiting, change nothing
     state.cfg=normCfg(s.exists?s.data():{});
-    if(!s.exists&&!s.fromCache&&pendingInit&&authUser){
-      const init=pendingInit;pendingInit=null;
+    if(!s.exists&&authUser){ // a budget that truly has no settings yet: start it with just you
+      const init=pendingInit||{personal:!!(houseList.find(x=>x.id===hid)||{}).personal};pendingInit=null;
       me='a';try{localStorage.setItem('b5030-me','a')}catch(e){}
       setCfg({people:[{id:'a',name:authUser.name,income:0}],links:{[authUser.uid]:'a'},personal:!!init.personal});
       renderWhoSelects();syncFields();return;
@@ -2028,6 +2035,7 @@ async function init(){
   $('gatebox').replaceChildren(h('p',{class:'gmute',style:'text-align:center'},'Loading\u2026'));
   backend=await (window.CC_BACKEND||Promise.resolve(null));
   if(!backend||localOnly()){hideGate();startLocal();return}
+  if(backend.onSync)backend.onSync(setStatus);
   backend.onAuth(u=>{
     const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
     if(!u){
@@ -2051,5 +2059,11 @@ $('install').onclick=async()=>{
   deferredInstall=null;$('install').hidden=true;
 };
 if(!DEMO&&'serviceWorker' in navigator){
-  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  let swReg=null,newVer=false;const had=!!navigator.serviceWorker.controller;
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r}).catch(()=>{}));
+  // move to a new version as soon as it is ready, but never while something is being typed
+  const swap=()=>{if(newVer&&!document.querySelector('.ov:not([hidden])')&&!typingIn(document.body)){newVer=false;location.reload()}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){newVer=true;swap()}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(swReg)swReg.update().catch(()=>{});swap()});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }

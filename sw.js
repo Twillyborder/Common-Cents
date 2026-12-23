@@ -1,6 +1,6 @@
 /* Common Cents service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v25';
+const CACHE='common-cents-v26';
 const SHELL=[
   './','index.html','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
@@ -8,7 +8,7 @@ const SHELL=[
 ];
 
 self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
 
 self.addEventListener('activate',e=>{
