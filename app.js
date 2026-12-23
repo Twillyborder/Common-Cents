@@ -99,9 +99,10 @@ function budgetOf(g,sc){return Math.round(income(sc)*pct(g)/100)}
 const splitIds=e=>Array.isArray(e.split)&&e.split.length?e.split:people().map(p=>p.id);
 /* cents of this expense that count toward scope sc (shared expenses split evenly) */
 function amt(e,sc){
-  if(e.who!=='shared')return(sc==='all'||(e.who||'a')===sc)?e.cents:0;
-  if(sc==='all')return e.cents;
-  const ids=splitIds(e),i=ids.indexOf(sc);
+  if(sc==='all'||(solo()&&person(sc)))return e.cents;   // a budget with one person always shows everything in it
+  if(e.who!=='shared')return(e.who||'a')===sc?e.cents:0;
+  let ids=splitIds(e).filter(person);if(!ids.length)ids=people().map(p=>p.id);
+  const i=ids.indexOf(sc);
   if(i<0)return 0;
   const n=ids.length,base=Math.floor(e.cents/n),rem=e.cents-base*n;
   return base+(i<rem?1:0);
@@ -163,7 +164,7 @@ function renderMain(){
   renderWhoSelects();renderSeg();buildPeopleUI();
   renderCalPeople();
 
-  renderAlert(key);
+  renderScopeNote(key);renderAlert(key);
   renderGroups(key,tot);
   renderCalendar(key);
   renderYear();
@@ -172,6 +173,21 @@ function renderMain(){
   renderPayoffs();fillPay();
   renderPreview();
   renderForecast();
+}
+
+/* never let hidden look like lost: say what a person's tab leaves out, and where last month went */
+function renderScopeNote(key){
+  let box=$('scopenote');if(!box){box=h('div',{id:'scopenote',class:'notice',role:'status'});$('seg').after(box)}
+  box.hidden=true;if(page!=='budget'&&page!=='calendar')return;
+  const all=monthData(key,'all').list,mine=monthData(key,scope).list,n=all.length-mine.length;
+  const show=(...k)=>{box.replaceChildren(...k);box.hidden=false};
+  const own=[...new Set(all.filter(e=>!mine.includes(e)).map(e=>e.who==='shared'?'Together':(person(e.who)||{}).name||''))],under=own.length===1&&own[0]?own[0]:'other tabs';
+  if(n>0)show('Showing '+nm(scope)+' only. '+n+(n===1?' other expense is':' other expenses are')+' saved under '+under+'. ',
+    h('button',{type:'button',class:'link',onclick:()=>{scope='all';scopeTouched=true;selDay=null;render()}},'Show everyone'));
+  else if(!all.length&&key===ym(new Date())){
+    const d=new Date(view.getFullYear(),view.getMonth()-1,1),pn=monthData(ym(d),'all').list.length;
+    if(pn)show('New month, fresh budget. Your '+pn+' '+MONTHS[d.getMonth()]+(pn===1?' expense is':' expenses are')+' saved. ',h('button',{type:'button',class:'link',onclick:()=>{view=d;selDay=null;render()}},'View '+MONTHS[d.getMonth()]));
+  }
 }
 
 function renderAlert(key){
@@ -250,7 +266,7 @@ function renderList(list){
     .slice().sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   $('clearday').hidden=!selDay;
   $('listlbl').textContent=selDay?'Expenses on '+dayLabel(selDay):'Every expense this month';
-  if(!shown.length){$('list').replaceChildren(h('div',{class:'empty'},selDay?'Nothing logged on this day.':'No expenses yet this month.'));return}
+  if(!shown.length){$('list').replaceChildren(h('div',{class:'empty'},selDay?'Nothing logged on this day'+(scope==='all'||solo()?'.':' for '+nm(scope)+'.'):scope==='all'||solo()?'No expenses yet this month.':'No expenses for '+nm(scope)+' this month.'));return}
   const out=[];let cur=null;
   shown.forEach(e=>{
     if(e.date!==cur){
@@ -497,7 +513,9 @@ function editRow(e){
 }
 
 /* ---------- money goals ---------- */
-const goalVisible=g=>scope==='all'||g.who===scope;
+/* a person's tab shows their own things plus everything shared; nothing may be hidden because its owner is unknown */
+const onTab=w=>scope==='all'||w===scope||w==='shared'||!person(w);
+const goalVisible=g=>onTab(g.who);
 const fullDate=ds=>{const [y,m,d]=ds.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
 function monthsUntil(ds){
   const [y,m]=ds.split('-').map(Number),t=new Date();
@@ -653,7 +671,7 @@ const parseRate=v=>{const s=String(v).replace(/[%\s]/g,'').replace(',','.');if(!
 /* start again from a balance the person typed in */
 const rebase=(p,bal,asOf,rate,acc)=>({...p,bal,asOf,rate,acc:acc||0,paid:Math.max(0,p.total-bal),
   seen:Object.values(state.expenses).filter(e=>e.pay===p.id&&e.date===asOf).map(e=>e.id),pays:(p.pays||[]).filter(x=>x.d>asOf)});
-const payVisible=p=>scope==='all'||p.who===scope;
+const payVisible=p=>onTab(p.who);
 function renderPayoffs(){
   const list=Object.values(state.payoffs).filter(payVisible).sort((a,b)=>(a.created||0)-(b.created||0));
   const tl=list.reduce((t,p)=>t+leftOf(p),0),tt=list.reduce((t,p)=>t+p.total,0);
@@ -760,6 +778,7 @@ function showPage(p){
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
   document.body.classList.toggle('fc',plan||page==='rank');
   if(typeof flowApply==='function')flowApply(page);
+  try{renderScopeNote(ym(view))}catch(e){}
   window.scrollTo(0,0);
 }
 function go(p){if(location.hash!=='#'+p)location.hash=p;else showPage(p)}
@@ -1855,7 +1874,7 @@ function payoffsOwed(P){
   const n=Math.max(1,people().length);
   return Object.values(state.payoffs).reduce((t,p)=>{
     const left=leftOf(p)/100;
-    return t+(p.who===P.id?left:p.who==='shared'?left/n:0);
+    return t+(p.who===P.id||n===1?left:p.who==='shared'?left/n:0);
   },0);
 }
 function debtsOf(P){return payoffsOwed(P)}

@@ -106,7 +106,8 @@ export async function createBackend(cfg){
     }
     return mine;
   }
-  const applyPatch=(cur,it)=>{const o={...(cur||{})};Object.keys(it.patch).forEach(k=>{o[k]=merge3(it.base[k],it.patch[k],o[k])});return o};
+  /* each edit is kept with what was on screen before it, and replayed in order, so only what was really changed is ever sent */
+  const applyPatch=(cur,it)=>{let o={...(cur||{})};it.steps.forEach(s=>{const n={...o};Object.keys(s.patch).forEach(k=>{n[k]=merge3(s.base[k],s.patch[k],n[k])});o=n});return o};
   const brandNew=new Set();   // budgets created just now on this device: the only ones allowed to start empty
 
   /* ----- one shared poller per budget ----- */
@@ -116,7 +117,7 @@ export async function createBackend(cfg){
     const saved=cache&&cache.rows&&cache.rows[hid];
     const p={server:saved?{...saved}:null,rows:null,subs:new Set(),timer:null,busy:false,sig:'',fresh:false,loaded:false,q:new Map(),writes:0,blank:0,sending:null};
     const pre=QKEY+(user?user.uid:'')+'|'+hid+'|';
-    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(pre)){const it=JSON.parse(localStorage.getItem(k));if(it&&it.op)p.q.set(k.slice(pre.length),it)}}}catch(e){}
+    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(pre)){const it=JSON.parse(localStorage.getItem(k));if(it&&it.op==='patch'&&!it.steps)it.steps=[{base:it.base||{},patch:it.patch||{}}];if(it&&it.op)p.q.set(k.slice(pre.length),it)}}}catch(e){}
     p.keep=key=>{const it=p.q.get(key);try{if(it)localStorage.setItem(pre+key,JSON.stringify(it));else localStorage.removeItem(pre+key)}catch(e){}};
     p.show=()=>{ // what the app sees = the server's copy plus my changes that are still being saved
       if(!p.server&&!p.q.size){p.rows=null;return}
@@ -156,9 +157,13 @@ export async function createBackend(cfg){
     p.add=(kind,id,it)=>{
       const key=kind+'/'+id,old=p.q.get(key);
       if(it.op==='patch'){
-        const now=(p.rows&&p.rows[key])||{};it.base={};Object.keys(it.patch).forEach(k=>{it.base[k]=now[k]===undefined?null:now[k]});
-        if(old&&old.op==='patch')it={op:'patch',patch:{...old.patch,...it.patch},base:{...it.base,...old.base}};
-        else if(old&&old.op==='set')it={op:'set',data:{...old.data,...it.patch}};
+        const now=(p.rows&&p.rows[key])||{},step={base:{},patch:it.patch};Object.keys(it.patch).forEach(k=>{step.base[k]=now[k]===undefined?null:now[k]});
+        if(old&&old.op==='set')it={op:'set',data:{...old.data,...it.patch}};
+        else if(old&&old.op==='patch'){
+          it=old;
+          if(!p.sending&&it.steps.length>40){const was=(p.server&&p.server[key])||{},all={base:{},patch:{}};it.steps.forEach(s=>Object.keys(s.patch).forEach(k=>{all.base[k]=was[k]===undefined?null:was[k];all.patch[k]=now[k]}));it.steps=[all]}
+          it.steps.push(step);
+        }else it={op:'patch',steps:[step]};
       }
       it.n=Date.now()+Math.random();
       p.q.set(key,it);p.keep(key);p.show();p.notify();tellSync();
@@ -169,10 +174,24 @@ export async function createBackend(cfg){
       const one='/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id);
       if(it.op==='del'){await api(one,{method:'DELETE'});delete p.server?.[key];return}
       let data=it.data;
-      if(it.op==='patch'){ // build on what the server has right now, never on a guess
-        const r=await api(one+'&select=data');
-        if(!(r&&r[0]&&r[0].data)&&!brandNew.has(hid)&&p.blank<6)throw new Error('settings missing');
-        data=applyPatch(r&&r[0]&&r[0].data,it);
+      if(it.op==='patch'){
+        // Build on what the server has right now, and only save if nobody changed it in between.
+        // If another phone got there first, read again and combine both changes.
+        let was=null;
+        for(let i=0;;i++){
+          const r=await api(one+'&select=data,updated_at'),now=r&&r[0];
+          if(!(now&&now.data)){
+            if(!brandNew.has(hid)&&p.blank<6)throw new Error('settings missing');
+            data=applyPatch(null,it);break;
+          }
+          data=applyPatch(now.data,it);
+          if(was===now.updated_at)break;   // nobody else changed it, so the check itself is not working here: save the plain way
+          was=now.updated_at;
+          const done=await api(one+'&updated_at=eq.'+q(now.updated_at)+'&select=id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data,updated_at:new Date().toISOString()})}).catch(e=>{if([400,404,405,406].includes(e.status)&&!/blocked:|not ready/i.test(e.message))return[];throw e});
+          if(done&&done.length){p.server={...(p.server||{}),[key]:data};return}
+          if(i>=6)throw new Error('busy, trying again');
+          await new Promise(r=>setTimeout(r,60+Math.random()*200*(i+1)));
+        }
       }
       await api('/docs?on_conflict=household_id,kind,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
         body:JSON.stringify({household_id:hid,kind,id,data,updated_at:new Date().toISOString()})});
@@ -182,14 +201,15 @@ export async function createBackend(cfg){
       const failed=new Set();
       for(;;){
         const nx=[...p.q].find(([k])=>!failed.has(k));if(!nx)break;
-        const [key,it]=nx;
+        const [key,it]=nx,sent=it.op==='patch'?it.steps.length:0;
         try{
-          await p.send(key,it);
+          await p.send(key,sent?{op:'patch',steps:it.steps.slice(0,sent)}:it);
           p.writes++;p.sig='';
           const cur=p.q.get(key);
-          if(cur===it)p.q.delete(key);
-          else if(cur&&cur.op==='patch'&&it.op==='patch')cur.base={...cur.base,...it.patch};   // changed again while saving
+          if(cur===it){if(sent&&it.steps.length>sent)it.steps=it.steps.slice(sent);else p.q.delete(key)}   // edits made while saving stay queued
+          const seen=JSON.stringify(p.rows&&p.rows[key]);
           p.keep(key);p.show();p.stash();
+          if(JSON.stringify(p.rows[key])!==seen)p.notify();   // another phone's change was combined in: show it before any new edit
         }catch(e){
           // only a clear refusal ends the attempts; anything else stays queued and is tried again
           const refused=/blocked:|cannot be deleted/i.test(e.message)||e.status===413||(e.status===403&&(it.no=(it.no||0)+1)>10);
