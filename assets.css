@@ -1,0 +1,18 @@
+.astotal{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.asmove{font-size:14px;margin-top:4px}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.asgrp{margin-top:18px}.asgh{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);padding-bottom:4px}
+.asitem{display:flex;justify-content:space-between;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.asitem>span{min-width:0;overflow-wrap:anywhere}.asitem b{display:block;font-size:16px}.asitem small{display:block;font-size:13px}.asitem small:not(.up):not(.down){color:var(--mute)}.asitem small.old{color:var(--save)!important;font-weight:600}
+.asval{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.nwline.sub{font-size:14px;color:var(--mute);padding-left:12px}
+.aspick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aspick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.aspick span{font-size:26px;line-height:1.2}.aspick small{color:var(--mute);font-size:13px}
+.asform label{display:block;font-size:13px;color:var(--mute);margin-top:12px}
+.sheet.asform input{height:46px;margin:5px 0 0;padding:0 12px;background:var(--card)}
+.asmode{grid-template-columns:1fr 1fr!important;margin:14px 0 10px}.asmode button{min-height:42px}
+.ashold{display:grid;grid-template-columns:1.15fr 1fr 1.1fr 40px;gap:6px;align-items:center;margin-bottom:6px}
+.sheet.asform .ashold input{margin:0;padding:0 8px}
+.ashold.head{font-size:13px;color:var(--mute);margin-bottom:4px}
+.asform .addbtn{margin-top:12px}.asform .txtb.gwide{width:100%;height:44px;margin-top:10px}.asform .nwline.tot{margin-top:14px}

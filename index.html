@@ -14,6 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="Common Cents">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="premium.css">
+<link rel="stylesheet" href="assets.css">
+<link rel="stylesheet" href="credit.css">
 </head>
 <body>
 <div class="gate" id="gate"><div class="gatebox" id="gatebox"></div></div>
@@ -180,7 +183,7 @@
     <div class="rkgrid" style="grid-template-columns:1fr">
       <label>Age<input id="rk-age" inputmode="numeric" placeholder="e.g. 32" autocomplete="off"></label>
     </div>
-    <div class="hint" style="margin-top:8px">Net worth is your assets (add them in the Assets section) minus what you still owe on your payoffs. Only you can see these numbers.</div>
+    <div class="hint" style="margin-top:8px">Net worth is your assets (add them in the Assets section) minus what you still owe on your payoffs. In a shared budget, everyone in it can see these numbers.</div>
     <div class="rknw" id="rk-nw"></div>
   </div>
   <div class="card" id="rk-assetcard"></div>
@@ -202,6 +205,7 @@
   <div class="sheet" role="dialog" aria-label="Budget settings">
     <div class="sh"><h2>Budget settings</h2><button class="ib" id="close" aria-label="Close">✕</button></div>
     <div class="card" id="acct"></div>
+    <div class="card" id="premcard"></div>
     <div class="card" id="layoutcard"></div>
     <div class="card" id="billcard"></div>
     <div class="card" id="datacard"></div>
@@ -229,7 +233,11 @@
 </div>
 
 <script src="config.js"></script>
+<script src="demo.js"></script>
 <script src="backend-loader.js"></script>
+<script src="assets.js"></script>
 <script src="app.js"></script>
+<script src="premium.js"></script>
+<script src="credit.js"></script>
 </body>
 </html>

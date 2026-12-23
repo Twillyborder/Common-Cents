@@ -32,6 +32,15 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.
 
+## Assets and credit score
+
+- Rank > Assets: track what accounts, retirement plans, stocks, crypto, a home and vehicles are worth. Values are typed in, and old ones are flagged.
+- Rank > Credit: type in a credit score from any free app and see it over time. Scores are kept in your own private budget, never in a shared one.
+
+## Premium (not turned on)
+
+Bank linking and the Premium screens are in the code but hidden until `premium.functionUrl` is set in `config.js`. See `server/SETUP.md`. To see them with sample data, add `?demo=premium` to the app address.
+
 ## What's inside
 
 - `config.js`: the two Neon web addresses (not secrets).

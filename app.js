@@ -55,7 +55,7 @@ let wasSolo=false,scopeTouched=false,selDay=null,scope='all',page='budget',kind=
 let me='a';
 try{me=localStorage.getItem('b5030-me')||'a'}catch(e){}
 let dbm=null;
-const LS='budget-5030-20-v3';
+const LS='budget-5030-20-v3',DEMO=!!window.CC_DEMO; // DEMO = sample data only, nothing saved
 const people=()=>state.cfg.people;
 const solo=()=>people().length===1;
 const person=id=>people().find(p=>p.id===id);
@@ -65,8 +65,8 @@ const ini=w=>nm(w).trim().charAt(0).toUpperCase()||'?';
 const pct=g=>state.cfg[g.f];
 
 /* ---------- storage ---------- */
-function localLoad(){try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.expenses)state={cfg:normCfg(s.cfg),expenses:s.expenses,goals:s.goals||{},payoffs:s.payoffs||{}}}catch(e){}}
-function localSave(){try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
+function localLoad(){if(DEMO){state=window.CC_DEMO_STATE(normCfg);return}try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.expenses)state={cfg:normCfg(s.cfg),expenses:s.expenses,goals:s.goals||{},payoffs:s.payoffs||{}}}catch(e){}}
+function localSave(){if(DEMO)return;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
 function fail(){$('status').textContent='Could not save that change. Check your connection and try again.'}
 function persistCfg(fields){
   if(!dbm){localSave();return}
@@ -704,6 +704,7 @@ $('gear').onclick=openSettings;$('close').onclick=closeSettings;$('done').onclic
 const SECS=[
   {k:'account',ic:'👤',n:'Account',el:()=>$('acct')},
   {k:'budgets',ic:'📁',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
+  {k:'premium',ic:'⭐',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()},
   {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
   {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
@@ -810,7 +811,8 @@ const emptyState=()=>({cfg:normCfg({}),expenses:{},goals:{},payoffs:{}});
 
 function setStatus(){
   const el=$('status');
-  if(!backend||localOnly())el.textContent='Saved on this device only';
+  if(DEMO)el.textContent='Test version. Sample data only, nothing is saved.';
+  else if(!backend||localOnly())el.textContent='Saved on this device only';
   else if(!navigator.onLine)el.textContent='Offline. Changes sync when you reconnect.';
   else if(activeHid)el.textContent='Live sync on'+(houseName?' \u00b7 '+houseName:'');
   else el.textContent='';
@@ -1230,9 +1232,10 @@ function renderRank(st){
   set('rk-age',P.age||'');
   {const A=assetsOf(P),Po=payoffsOwed(P);
   $('rk-nw').replaceChildren(...(st.hasNW?[
-    h('div',{class:'nwline'},h('span',{},'Assets'),h('b',{},money0(A))),
+    h('div',{class:'nwline'},h('span',{},'Assets'),h('b',{},money0(A))),...assetBreakdown(P),
     h('div',{class:'nwline'},h('span',{},'Payoffs (automatic)'),h('b',{},'\u2212'+money0(Po))),
-    h('div',{class:'nwline tot'},h('span',{},'Your net worth'),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw)))]
+    h('div',{class:'nwline tot'},h('span',{},'Your net worth'),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw))),
+    h('button',{type:'button',class:'txtb gwide',style:'margin-top:12px',onclick:()=>flowOpen('rank','assets')},'Update asset values')]
    :[h('span',{style:'color:var(--mute)'},'Enter your age, then add assets in the Assets section to see your net worth and ranking.')]));}
   renderAssets();
   const rk=$('rk-rank');
@@ -1443,7 +1446,7 @@ function exportCSV(){
   });
   download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
-function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state},null,2),'application/json')}
+function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -1515,6 +1518,8 @@ function maybeOnboard(){
 let addTimer=null;
 function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
+  if(typeof renderPremium==='function')renderPremium();
+  if(typeof renderCredit==='function')renderCredit();
   renderBills();renderQuick();renderTags();renderData();renderIncome();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
@@ -1751,35 +1756,7 @@ function saveAssets(list){
   const P=myPerson(),n={...P,assetList:list,assets:list.reduce((s,a)=>s+(+a.amt||0),0)};
   n.nwHist=snapPerson(n);setCfg({people:people().map(p=>p.id===P.id?n:p)});
 }
-const ASSET_IDEAS=['Checking','Savings','Retirement','Investments','Home value','Car value','Other'];
-function renderAssets(){
-  const box=$('rk-assetcard');if(!box)return;
-  if(typingIn(box))return;
-  const P=myPerson(),list=assetList(P).map(a=>({...a}));
-  const total=assetsOf(P);
-  const upd=(i,f,v)=>{const l=assetList(myPerson()).map(a=>({...a}));if(!l[i])return;l[i][f]=f==='amt'?Math.max(0,parseFloat(String(v).replace(/[$,\s]/g,''))||0):String(v).trim().slice(0,40)||'Asset';saveAssets(l)};
-  const nameI=h('input',{placeholder:'Asset name (e.g. Savings)',maxlength:'40',list:'asset-ideas','aria-label':'Asset name'});
-  const amtI=h('input',{placeholder:'Value $',inputmode:'decimal','aria-label':'Asset value'});
-  const add=()=>{
-    const v=parseFloat(amtI.value.replace(/[$,\s]/g,''));
-    if(isNaN(v)||v<0){amtI.focus();return}
-    saveAssets([...assetList(myPerson()).map(a=>({...a})),{id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:nameI.value.trim().slice(0,40)||'Asset',amt:v}]);
-  };
-  const goalsSaved=Object.values(state.goals).filter(g=>g.who===P.id||g.who==='shared').reduce((t,g)=>t+(g.who==='shared'?g.saved/Math.max(1,people().length):g.saved),0)/100;
-  const hasGoalItem=list.some(a=>a.id==='goals');
-  box.replaceChildren(
-    h('div',{class:'rkhead'},h('div',{class:'lbl'},'My assets'),h('b',{style:'color:var(--ok)'},money0(total))),
-    h('div',{class:'hint',style:'margin:2px 0 10px'},'Add everything you own that has value: accounts, investments, retirement, your home, your car. It counts toward your net worth.'),
-    list.length?h('div',{},...list.map((a,i)=>h('div',{class:'asrow'},
-      h('input',{value:a.name,maxlength:'40','aria-label':'Asset name',onchange:e=>upd(i,'name',e.target.value)}),
-      h('input',{value:String(a.amt),inputmode:'decimal','aria-label':'Asset value',onchange:e=>upd(i,'amt',e.target.value)}),
-      h('button',{type:'button',class:'ib','aria-label':'Delete '+a.name,onclick:()=>askConfirm('Delete this asset?',a.name+' \u00b7 '+money0(a.amt),()=>saveAssets(assetList(myPerson()).filter((_,j)=>j!==i)))},'\u2715')))):h('div',{class:'empty'},'No assets yet. Add your first one below.'),
-    h('datalist',{id:'asset-ideas'},ASSET_IDEAS.map(x=>h('option',{value:x}))),
-    h('div',{class:'chips',style:'margin:10px 0 6px'},...ASSET_IDEAS.map(x=>h('button',{type:'button',class:'chipbtn',onclick:()=>{nameI.value=x;amtI.focus()}},x))),
-    h('div',{class:'asrow add'},nameI,amtI,h('button',{type:'button',class:'addbtn',style:'padding:0 16px;height:42px;width:auto',onclick:add},'Add')),
-    ...((goalsSaved>0&&!hasGoalItem)?[h('button',{type:'button',class:'txtb',style:'margin-top:10px',onclick:()=>saveAssets([...assetList(myPerson()).map(a=>({...a})),{id:'goals',name:'Saved toward goals',amt:Math.round(goalsSaved*100)/100}])},'Add my goal savings ('+money0(goalsSaved)+')')]:[]),
-    h('div',{class:'hint',style:'margin-top:10px'},'Your payoffs (loans, cards, mortgage) are subtracted from your net worth automatically. Only you can see these numbers.'));
-}
+/* the asset list, editor and market prices are in assets.js */
 function nwResnap(){
   const P=myPerson();if(!P)return;
   const a=assetsOf(P),d=debtsOf(P),last=(P.nwHist||[]).slice(-1)[0];
@@ -1816,11 +1793,11 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('nudge'),$('incline'),q1('#p-budget .tot'),$('groups')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
     {k:'add',ic:'\u2795',n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
-    {k:'calendar',ic:'\ud83d\udcc5',n:'Calendar',els:()=>[q1('#p-cal .card.cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
+    {k:'calendar',ic:'\ud83d\udcc5',n:'Calendar',els:()=>[q1('#p-cal .card.cal'),$('prem-ad-cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
     {k:'expenses',ic:'\ud83d\udccb',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
     {k:'reports',ic:'\ud83d\udcc4',n:'Reports',els:()=>[$('replist')]}]},
   rank:{main:'p-rank',secs:[
@@ -1828,7 +1805,8 @@ const FLOW={
     {k:'networth',ic:'\ud83d\udcb0',n:'Net worth',els:()=>[$('rk-nums')]},
     {k:'assets',ic:'\ud83d\udcbc',n:'Assets',els:()=>[$('rk-assetcard')]},
     {k:'ranking',ic:'\ud83c\udfc6',n:'Ranking',els:()=>[$('rk-rank')]},
-    {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]}]}
+    {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]},
+    {k:'credit',ic:'\ud83d\udcb3',n:'Credit',els:()=>[$('creditcard')]}]}
 };
 const flowSec={budget:'overview',calendar:null,rank:null};
 const flowEls=f=>[].concat(f()||[]).filter(Boolean);
@@ -1950,7 +1928,7 @@ async function init(){
   backend=await (window.CC_BACKEND||Promise.resolve(null));
   if(!backend||localOnly()){hideGate();startLocal();return}
   backend.onAuth(u=>{
-    const was=authUser;authUser=u;
+    const was=authUser;authUser=u;if(typeof premiumAuth==='function')premiumAuth(u);
     if(!u){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
@@ -1971,6 +1949,6 @@ $('install').onclick=async()=>{
   try{await deferredInstall.userChoice}catch(e){}
   deferredInstall=null;$('install').hidden=true;
 };
-if('serviceWorker' in navigator){
+if(!DEMO&&'serviceWorker' in navigator){
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }

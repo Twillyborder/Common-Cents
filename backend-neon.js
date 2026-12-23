@@ -133,6 +133,11 @@ export async function createBackend(cfg){
       load();loaders.add(load);const t=setInterval(()=>{if(!document.hidden)load()},15000);
       return()=>{stop=true;loaders.delete(load);clearInterval(t)};
     },
+    rest:api,   // signed-in database calls, used by premium.js
+    async fn(path,body){   // calls the Premium server
+      const r=await fetch(cfg.functionUrl.replace(/\/+$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await getJwt()},body:JSON.stringify(body||{})});
+      const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j;
+    },
     async createHousehold(uid,name){const c=await api('/rpc/create_household',{method:'POST',body:JSON.stringify({hname:name})});reloadHouses();return c},
     async ensurePersonal(name){
       const r=await api('/rpc/ensure_personal_household',{method:'POST',body:JSON.stringify({hname:name})});

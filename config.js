@@ -4,5 +4,8 @@ window.COMMON_CENTS_CONFIG={
   neon:{
     authUrl:"https://ep-square-mud-bmbv5xok.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth",
     apiUrl:"https://ep-square-mud-bmbv5xok.apirest.c-18.us-east-1.aws.neon.tech/neondb/rest/v1"
-  }
+  },
+  /* Premium. While functionUrl is empty, Premium, bank linking and the banner stay hidden. See server/SETUP.md. */
+  /* marketPrices and homeValues: set to true once the server has those keys. */
+  premium:{functionUrl:"",price:"$7.99",marketPrices:false,homeValues:false}
 };
