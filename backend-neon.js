@@ -64,20 +64,24 @@ export async function createBackend(cfg){
   const pollers={};
   function poller(hid){
     if(pollers[hid])return pollers[hid];
-    const p={rows:null,subs:new Set(),timer:null,busy:false,sig:''};
+    const p={rows:null,loaded:false,subs:new Set(),timer:null,busy:false,sig:''};
     const byKind=k=>Object.entries(p.rows||{}).filter(([key])=>key.startsWith(k+'/')).map(([key,d])=>({id:key.slice(k.length+1),d}));
     p.notify=()=>p.subs.forEach(s=>{try{s(byKind)}catch(e){console.error(e)}});
     p.refresh=async()=>{
       if(p.busy)return;p.busy=true;
       try{
         const rows=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&limit=5000');
-        const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
+        p.loaded=true;const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
         const sig=JSON.stringify(rows.map(r=>[r.kind,r.id,r.data]).sort());
         if(p.rows===null||sig!==p.sig){p.rows=map;p.sig=sig;p.notify()}
       }catch(e){p.errs.forEach(f=>f(e))}
       finally{p.busy=false}
     };
     p.errs=new Set();
+    p.load=async()=>{ // saved data must be here before we change any of it
+      for(let i=0;i<20&&!p.loaded;i++){await p.refresh();if(!p.loaded)await new Promise(r=>setTimeout(r,500))}
+      if(!p.loaded)throw new Error('Could not load this budget. Check your connection.');
+    };
     p.start=()=>{if(!p.timer)p.timer=setInterval(()=>{if(!document.hidden)p.refresh()},POLL_MS)};
     p.local=(kind,id,data)=>{ // instant local echo of our own writes
       if(!p.rows)p.rows={};
@@ -153,7 +157,7 @@ export async function createBackend(cfg){
 
     db(hid){
       const upsert=async(kind,id,data)=>{
-        const p=poller(hid);const prev=p.rows&&p.rows[kind+'/'+id];
+        const p=poller(hid);if(!p.loaded)await p.load();const prev=p.rows&&p.rows[kind+'/'+id];
         p.local(kind,id,data);
         try{
           await api('/docs?on_conflict=household_id,kind,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
@@ -165,7 +169,7 @@ export async function createBackend(cfg){
           const {kind,id}=parsePath(path);
           return{
             set:d=>upsert(kind,id,JSON.parse(JSON.stringify(d))),
-            update:async d=>{const p=poller(hid);const cur=(p.rows&&p.rows[kind+'/'+id])||{};await upsert(kind,id,JSON.parse(JSON.stringify({...cur,...d})))},
+            update:async d=>{const p=poller(hid);if(!p.loaded)await p.load();const cur=(p.rows&&p.rows[kind+'/'+id])||{};await upsert(kind,id,JSON.parse(JSON.stringify({...cur,...d})))},
             async delete(){
               const p=poller(hid);p.local(kind,id,null);
               await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id),{method:'DELETE'});

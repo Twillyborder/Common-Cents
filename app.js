@@ -82,7 +82,12 @@ function removePay(id){if(dbm)Promise.resolve(dbm.doc('payoffs/'+id).delete()).c
 function removeGoal(id){if(dbm)Promise.resolve(dbm.doc('goals/'+id).delete()).catch(fail);else localSave()}
 
 /* ---------- actions ---------- */
-function setCfg(obj){Object.assign(state.cfg,obj);persistCfg(Object.keys(obj));render()}
+/* A signed-in budget must finish loading before anything may change its settings,
+   or the blank starting settings would overwrite the saved ones. */
+let cfgReady=false;
+const stillLoading=()=>!!dbm&&!cfgReady;
+const loadingNote=()=>{$('status').textContent='Still loading your budget. Try again in a moment.'};
+function setCfg(obj){if(stillLoading()){loadingNote();return}Object.assign(state.cfg,obj);persistCfg(Object.keys(obj));render()}
 function addExpense(e){state.expenses[e.id]=e;persistExp(e);render()}
 function moveExpense(id,group){blurNow();const e=state.expenses[id];if(!e)return;const n={...e,group};state.expenses[id]=n;persistExp(n);render()}
 function deleteExpense(id){delete state.expenses[id];removeExp(id);if(String(id).startsWith('r-'))state.cfg.billSkip=[...(state.cfg.billSkip||[]),id],persistCfg(['billSkip']);render()}
@@ -1019,7 +1024,7 @@ function renderBudgets(){
 /* ----- budgets (households) ----- */
 function teardownHouse(){
   unsubs.forEach(f=>{try{f&&f()}catch(e){}});unsubs=[];
-  dbm=null;activeHid=null;houseName='';whoShown=false;linkApplied=false;
+  dbm=null;cfgReady=false;activeHid=null;houseName='';whoShown=false;linkApplied=false;
   state=emptyState();scope='all';scopeTouched=false;
 }
 function switchTo(hid){
@@ -1063,6 +1068,7 @@ function enterHousehold(hid){
   dbm=backend.db(hid);
   hideGate();render();syncFields();setStatus();renderAccount();
   unsubs.push(dbm.doc('budgetcfg/main').onSnapshot(s=>{
+    if(!cfgReady){cfgReady=true;setStatus()}
     state.cfg=normCfg(s.exists?s.data():{});
     if(!s.exists&&!s.fromCache&&pendingInit&&authUser){
       const init=pendingInit;pendingInit=null;
@@ -1532,7 +1538,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(backend&&!localOnly()&&!activeHid))return;try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
@@ -1847,6 +1853,7 @@ function flowOpen(pg,k){
 
 /* ---------- edit income any time ---------- */
 function openIncome(){
+  if(stillLoading()){loadingNote();return}
   blurNow();
   const P=people();
   const close=()=>{ov.remove();removeEventListener('keydown',key)};
