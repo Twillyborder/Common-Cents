@@ -51,6 +51,7 @@ async function premLoad(){
   const who=PM.uid,d=await PM.api.load();
   if(who!==PM.uid)return;               // signed out or switched account while loading
   PM.sub=d.sub;PM.conns=d.conns;PM.inbox=d.inbox;if(d.set)PM.set={...PM.set,...d.set};PM.ready=true;
+  if(PM.set.rules['*']){const rules={...PM.set.rules};delete rules['*'];PM.set.rules=rules;PM.api.save({rules}).catch(()=>{})}   // the old "add everything" choice is gone
 }
 async function premStart(){
   try{
@@ -74,15 +75,26 @@ async function premDo(label,fn){
    Store numbers are dropped, so "KROGER #12" and "KROGER #40" count as the same place. */
 const ruleKey=n=>n.toLowerCase().replace(/[^a-z&]+/g,' ').trim()||n.toLowerCase();
 const ruleOf=x=>Object.hasOwn(PM.set.rules,ruleKey(x.name))?PM.set.rules[ruleKey(x.name)]:null;
-const prefill=x=>{const r=ruleOf(x);return{n:(r&&r.n)||x.name,g:(r&&r.g)||x.grp,t:r&&r.t!=null?r.t:(x.tag||''),w:fixWho((r&&r.w)||myPerson().id)}};
-function learn(x,c){PM.set.rules={...PM.set.rules,[ruleKey(x.name)]:c};PM.api.save({rules:PM.set.rules}).catch(()=>{})}
-/* an expense already typed in: same amount within 3 days, and not from the bank */
+const prefill=x=>{const r=ruleOf(x);return{n:(r&&r.n)||x.name,g:(r&&r.g)||x.grp,t:r&&r.t!=null?r.t:(x.tag||''),r:!!(r&&r.r),w:fixWho((r&&r.w)||myPerson().id)}};
+function learn(x,c){
+  const s={rules:{...PM.set.rules,[ruleKey(x.name)]:c}};
+  if(c.r)Object.assign(s,{auto_log:true,household_id:budgetId()});   // asked for this one to go in by itself
+  Object.assign(PM.set,s);PM.api.save(s).catch(()=>{});
+}
+/* a repeating bill in the budget that this purchase is paying */
+const labelKeys=x=>{const r=ruleOf(x);return[ruleKey(x.name),r&&r.n?ruleKey(r.n):'']};
+const billOf=x=>(state.cfg.bills||[]).find(b=>labelKeys(x).includes(ruleKey(b.name)));
+const billExpId=(b,x)=>'r-'+b.id+'-'+x.tx_date.slice(0,7);
+const sameName=(x,e)=>labelKeys(x).includes(ruleKey(e.name));
+/* already in the budget: this month's copy of the same bill, or the same amount typed in within 3 days */
 function twin(x,list){
+  const b=billOf(x),paid=b&&list.find(e=>e.id===billExpId(b,x));if(paid)return paid;
   const t=new Date(x.tx_date+'T12:00').getTime();
   return list.find(e=>!e.bank&&e.cents===x.cents&&e.date&&Math.abs(new Date(e.date+'T12:00').getTime()-t)<=3*864e5);
 }
 function toExpense(x,c){
-  const e={id:'bk-'+x.id,name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
+  const b=billOf(x),pays=b&&!state.expenses[billExpId(b,x)]?b:null;   // paying a bill takes that bill's place for the month, so it can't be counted twice
+  const e={id:pays?billExpId(b,x):'bk-'+x.id,...(pays?{bill:b.id}:{}),name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
   if(c.t)e.tag=c.t;setPay(e,c.p!==undefined?c.p:guessPay(c.n));if(e.who==='shared')e.split=people().map(p=>p.id);return e;
 }
 /* save the expense first, then mark it done: if saving fails it stays in the review list.
@@ -102,9 +114,9 @@ async function review(fn){
   revBusy=false;render();drawReview();
 }
 const addOne=(x,c)=>review(async()=>{
-  learn(x,{n:c.n,g:c.g,t:c.t,w:c.w});
+  learn(x,{n:c.n,g:c.g,t:c.t,w:c.w,...(c.r&&c.g==='fixed'?{r:true}:{})});
   const e=await logItem(x,c);
-  toast('Added '+c.n+payNote(e),()=>review(async()=>{await PM.api.mark([x.id],'new');deleteExpense(e.id);PM.inbox=[x,...PM.inbox];later.add(x.id)}));
+  toast('Added '+c.n+payNote(e),()=>review(async()=>{await PM.api.mark([x.id],'new');deleteExpense(e.id);PM.inbox=[x,...PM.inbox];later.add(x.id);if(c.r)learn(x,{n:c.n,g:c.g,t:c.t,w:c.w})}));
 });
 const ignore=x=>review(async()=>{await PM.api.mark([x.id],'dismissed');PM.inbox=PM.inbox.filter(i=>i.id!==x.id);
   toast('Ignored '+x.name,()=>review(async()=>{await PM.api.mark([x.id],'new');PM.inbox=[x,...PM.inbox];later.add(x.id)}))});
@@ -113,10 +125,11 @@ const addAll=()=>review(async()=>{
   for(const x of list)await logItem(x,prefill(x));
   toast(list.length+(list.length===1?' expense':' expenses')+' added');
 });
-/* automatic logging: only stores you have labelled before, only into the budget you chose,
-   and never something that looks already logged */
-const addsAll=()=>!!(PM.set.rules['*']&&PM.set.rules['*'].all);   // add everything, not just stores seen before
-const mayAuto=x=>addsAll()||!!ruleOf(x);
+/* automatic logging: only fixed expenses that repeat, only into the budget you chose.
+   That means a store you marked "happens every month", or one that pays a fixed bill already in the budget.
+   Everything else waits for you to pick where it goes. */
+const repeats=()=>Object.entries(PM.set.rules).filter(([k,r])=>k!=='*'&&r&&r.r&&r.g==='fixed');
+const mayAuto=x=>{const r=ruleOf(x),b=billOf(x);return!!(r&&r.r&&r.g==='fixed')||!!(b&&b.group==='fixed'&&(!r||r.g==='fixed'))};
 const autoHere=()=>PM.set.auto_log&&feedOn()&&!!budgetId()&&PM.set.household_id===budgetId();
 let autoBusy=false;
 async function autoLog(){
@@ -126,12 +139,15 @@ async function autoLog(){
     const have=dbm?(await backend.rest('/docs?household_id=eq.'+encodeURIComponent(hid)+'&kind=eq.expense&select=data&limit=5000')).map(r=>r.data):Object.values(state.expenses);
     for(const x of fresh()){
       if(hid!==budgetId())break;        // budget switched mid-way
-      if(!mayAuto(x)||twin(x,have))continue;
-      await logItem(x,prefill(x));n++;
+      if(!mayAuto(x)||later.has(x.id))continue;   // put back with Undo: wait to be asked
+      const d=twin(x,have);
+      if(d){if(sameName(x,d)&&d.cents===x.cents){await PM.api.mark([x.id],'dismissed');PM.inbox=PM.inbox.filter(i=>i.id!==x.id)}continue}   // already there: nothing to add
+      const b=billOf(x),c=prefill(x);if(b&&!ruleOf(x))Object.assign(c,{n:b.name,g:b.group,t:b.tag||'',w:fixWho(b.who)});
+      have.push(await logItem(x,c));n++;
     }
   }catch(e){console.error('auto log',e.message)}
   autoBusy=false;
-  if(n){render();if(typeof renderInstant==='function')renderInstant();toast(n+(n===1?' bank expense':' bank expenses')+' logged for you')}
+  if(n){render();if(typeof renderInstant==='function')renderInstant();toast(n+(n===1?' repeating expense':' repeating expenses')+' added for you')}
 }
 /* budgets open after sign-in, so try again once one is ready */
 let lastBudget=null;
@@ -155,10 +171,12 @@ function openPop(x,count){
   const c=prefill(x),known=!!ruleOf(x),dup=twin(x,Object.values(state.expenses));
   const name=h('input',{id:'pop-name',maxlength:'80',value:c.n,autocomplete:'off'}),tag=h('input',{id:'pop-tag',maxlength:'30',value:c.t,list:'tag-list',autocomplete:'off',placeholder:'Optional'});
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},'Together (split evenly)'));if(who)who.value=c.w;
-  const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)))}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
+  const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
+  const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
+  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
   const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
   if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
-  const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w})};
+  const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};
   const skip=()=>{closePop();ignore(x)};
   popOv=h('div',{class:'ov popov',onclick:e=>{if(e.target===popOv)popLater()}},h('form',{class:'pop',role:'dialog','aria-label':'New expense',onsubmit:e=>{e.preventDefault();if(dup)skip();else add()}},
     h('div',{class:'poptop'},h('span',{},known?'Same as last time?':'New expense'),count>1?h('span',{},count+' to go'):null),
@@ -166,7 +184,7 @@ function openPop(x,count){
     h('div',{class:'rmeta'},x.name+' \u00b7 '+dayLabel(x.tx_date)+' \u00b7 '+x.account_name),
     dup?h('p',{class:'rdup'},'Looks like \u201c'+dup.name+'\u201d, which you already logged.'):null,
     h('label',{for:'pop-name'},'Label'),name,
-    h('label',{},'Move to'),groups,
+    h('label',{},'Move to'),groups,recBox,
     h('div',{class:'poprow'},h('div',{},h('label',{for:'pop-tag'},'Tag'),tag),who?h('div',{},h('label',{for:'pop-who'},'Spent by'),who):null),
     pay?h('label',{for:'pop-pay'},'Payoff'):null,pay,
     h('button',{class:'addbtn'},dup?'Skip, already logged':'Add expense'),
@@ -215,8 +233,8 @@ function renderPremCard(){
         c.status==='reconnect'?h('small',{class:'bad'},'Your bank needs you to sign in again.'):h('small',{},c.status==='delayed'?'The bank is not responding. We will keep trying.':c.last_synced_at?'Updated '+new Date(c.last_synced_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Getting transactions')),
       c.status==='reconnect'?btn('Sign in','Linking\u2026',()=>premDo('Linking\u2026',()=>PM.api.connect(c.id)),'txtb'):null,
       btn('Remove','Removing\u2026',()=>askConfirm('Remove '+c.institution+'?','Expenses already in your budget stay. Transactions waiting for review are deleted.',()=>premDo('Removing\u2026',()=>PM.api.disconnect(c.id))),'txtb'))),
-    PM.conns.length?h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeats without asking'),
-      h('small',{},auto.checked?'Stores you have labelled before go straight into this budget. New ones still pop up.':other&&PM.set.auto_log?'Currently logging into \u201c'+other+'\u201d. Turn on to use this budget instead.':'Off: every expense pops up, with repeats already filled in.'))):null,
+    PM.conns.length?h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeating fixed expenses for me'),
+      h('small',{},auto.checked?'Only fixed expenses you marked \u201cHappens every month\u201d. Everything else pops up for you to sort.':other&&PM.set.auto_log?'Currently logging into \u201c'+other+'\u201d. Turn on to use this budget instead.':'Off: every expense pops up, with repeats already filled in.'))):null,
     err,
     PM.conns.length<3?btn(PM.conns.length?'Link another bank':'Link your bank','Linking\u2026',()=>premDo('Linking\u2026',async()=>{await PM.api.connect();closeSettings();flowSec.budget='overview';go('budget')}),PM.conns.length?'txtb gwide':'addbtn'):null,
     DEMO&&PM.conns.length?btn('Pretend I just bought gas','Checking\u2026',()=>premDo('Checking\u2026',async()=>{await PM.api.later();closeSettings();flowSec.budget='overview';go('budget')}),'txtb gwide'):null,

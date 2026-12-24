@@ -63,7 +63,7 @@ function renderInstant(){
   const btn=(t,fn,c)=>{const b=gBtn(t,fn,c);b.disabled=IA.busy;return b},put=(...k)=>box.replaceChildren(...k.flat().filter(Boolean));
   const open=(k,t,...x)=>{const d=h('details',{},h('summary',{},t),...x);d.open=IA.open===k;d.addEventListener('toggle',()=>{if(d.open)IA.open=k;else if(IA.open===k)IA.open=''});return d};
   const err=IA.msg?h('div',{class:'err',role:'alert',style:'margin:10px 0'},IA.msg):null;
-  const top=[h('div',{class:'phero'},'Know the moment you spend'),h('div',{class:'gmute'},'Your phone tells Common Cents about a purchase, and you get a notification to label it.')];
+  const top=[h('div',{class:'phero'},'Know the moment you spend'),h('div',{class:'gmute'},'Your phone tells Common Cents about a purchase, and you get a notification to choose its category.')];
   if(DEMO){put(top,btn('Pretend I just bought gas',()=>iaDo(async()=>{await PM.api.later();await premLoad();closeSettings();flowSec.budget='overview';go('budget')})),h('div',{class:'hint'},'Setup steps show in the real app.'));return}
   const pushStep=!pushCan()&&isIOS&&!onHome()?h('p',{class:'gmute'},'On iPhone, first add Common Cents to your Home Screen: open it in Safari, tap Share, then Add to Home Screen. Open it from there and come back to this page.')
     :!pushCan()?h('p',{class:'gmute'},'This browser can\u2019t show notifications. Purchases will still be waiting when you open the app.')
@@ -75,11 +75,13 @@ function renderInstant(){
     await instantCheck();toast(j.status==='duplicate'?'That test was already received a moment ago.':j.sent?'Sent. Watch for the notification.':'It arrived. Turn on notifications in step 1 to be alerted.');premStart();
   });
   const auto=h('input',{type:'checkbox',id:'ia-auto',onchange:e=>{const v=e.target.checked;iaDo(async()=>{
-    const rules={...PM.set.rules};if(v)rules['*']={all:true};else delete rules['*'];
-    const n={auto_log:v,household_id:budgetId(),rules};await PM.api.save(n);Object.assign(PM.set,n);autoLog();
-  })}});auto.checked=!!(PM.set.auto_log&&addsAll()&&PM.set.household_id===budgetId());auto.disabled=IA.busy||!PM.ready;
+    const n={auto_log:v,household_id:budgetId()};await PM.api.save(n);Object.assign(PM.set,n);autoLog();
+  })}});auto.checked=!!(PM.set.auto_log&&PM.set.household_id===budgetId());auto.disabled=IA.busy||!PM.ready;
+  const rep=repeats().map(([k,r])=>h('div',{class:'prow3'},h('span',{},h('b',{},r.n||k),h('small',{},'Goes into Fixed costs by itself')),btn('Ask me',()=>iaDo(async()=>{
+    const o={...r};delete o.r;const rules={...PM.set.rules,[k]:o};await PM.api.save({rules});PM.set.rules=rules;
+  }),'txtb')));
   put(top,err,IA.set?iaStatus(btn):null,
-    h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add purchases automatically'),h('small',{},'Each one goes straight into this budget when you open the app, using your last label for that store. New stores go under Spending. You can change any of them later.'))),
+    h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeating fixed expenses for me'),h('small',{},'Only bills like rent or utilities that you mark \u201cHappens every month\u201d. Every other purchase waits for you to pick its category.'))),auto.checked?rep:null,
     h('h3',{},'1. Notifications'),pushStep,
     h('h3',{},'2. Your private link'),
     IA.key?[h('p',{class:'gmute'},'Copy this now. It is only shown once. Anyone who has it can add purchases for you to review, so keep it to yourself.'),copyRow('Link',link),btn('Send a $1.00 test purchase',testBuy,'txtb gwide')]
