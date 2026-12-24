@@ -964,21 +964,21 @@ const gBtn=(label,fn,cls)=>h('button',{type:'button',class:cls||'addbtn',onclick
 const gLink=(label,fn)=>h('button',{type:'button',class:'link',style:'display:block;margin:10px auto 0',onclick:fn},label);
 
 function gateAuth(mode,msg){
-  const up=mode==='up';
+  const up=mode==='up';let inv=false;try{inv=!!localStorage.getItem('cc-join')}catch(e){}
   const name=h('input',{placeholder:'Your name',autocomplete:'name',maxlength:'30'});
   const email=h('input',{type:'email',placeholder:'Email',autocomplete:'email',autocapitalize:'none'});
   const pw=h('input',{type:'password',placeholder:'Password',autocomplete:up?'new-password':'current-password'});
   const err=h('div',{class:'err',style:'min-height:20px;margin:6px 0'},msg||'');
   const submit=h('button',{type:'submit',class:'addbtn',style:'width:100%'},up?'Create account':'Sign in');
   const form=h('form',{class:'gform',onsubmit:async ev=>{
-    ev.preventDefault();err.textContent='';submit.disabled=true;
+    ev.preventDefault();err.textContent='';submit.disabled=true;submit.textContent=up?'Creating your account\u2026':'Signing in\u2026';
     try{
       if(up)await backend.signUp(name.value.trim()||email.value.split('@')[0],email.value.trim(),pw.value);
       else await backend.signIn(email.value.trim(),pw.value);
-    }catch(e){err.textContent=authMsg(e);submit.disabled=false}
+    }catch(e){err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
-  const kids=[h('h2',{},up?'Create your account':'Welcome back'),
-    h('p',{class:'gmute'},up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
+  const kids=[h('h2',{},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
+    h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
     form];
   if(backend.google)kids.push(h('div',{class:'gor'},'or'),
     gBtn('Continue with Google',async()=>{try{await backend.signInGoogle()}catch(e){err.textContent=authMsg(e)}},'txtb gwide'));
@@ -987,7 +987,7 @@ function gateAuth(mode,msg){
     try{await backend.resetPassword(email.value.trim());err.textContent='If that account exists, a reset email is on its way.'}catch(e){err.textContent=authMsg(e)}
   }));
   if(up)kids.splice(3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
-  kids.push(gLink(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up')));
+  kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):gLink(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up')));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   kids.push(gLink('Continue without an account (this device only)',()=>{
     try{localStorage.setItem('cc-local','1')}catch(e){}
@@ -2025,7 +2025,6 @@ async function init(){
   showPage(location.hash.slice(1));
   fcSyncInputs(true);render();syncFields();
   $('gate').hidden=false;
-  $('gatebox').replaceChildren(h('p',{class:'gmute',style:'text-align:center'},'Loading\u2026'));
   backend=await (window.CC_BACKEND||Promise.resolve(null));
   if(!backend||localOnly()){hideGate();startLocal();return}
   if(backend.onSync)backend.onSync(setStatus);
@@ -2055,7 +2054,7 @@ if(!DEMO&&'serviceWorker' in navigator){
   let swReg=null,newVer=false;const had=!!navigator.serviceWorker.controller;
   addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{swReg=r}).catch(()=>{}));
   // move to a new version as soon as it is ready, but never while something is being typed
-  const swap=()=>{if(newVer&&!document.querySelector('.ov:not([hidden])')&&!typingIn(document.body)){newVer=false;location.reload()}};
+  const swap=()=>{if(newVer&&($('gate').hidden||$('boot'))&&!document.querySelector('.ov:not([hidden])')&&!typingIn(document.body)){newVer=false;location.reload()}};
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had){newVer=true;swap()}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(swReg)swReg.update().catch(()=>{});swap()});
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});

@@ -3,3 +3,4 @@
 .leavebox .pswitch input,.gcard .pswitch input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#15803d}
 .leavebox .pswitch b,.leavebox .pswitch small,.gcard .pswitch b,.gcard .pswitch small{display:block}.pswitch small{color:var(--mute);font-size:13px;font-weight:400}
 .gcard .pswitch b{font-size:15px}
+.gate .txtb.gwide{width:100%;height:46px}

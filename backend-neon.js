@@ -30,13 +30,20 @@ export async function createBackend(cfg){
   const toUser=u=>u?{uid:u.id,email:u.email||'',name:u.name||(u.email||'').split('@')[0]||'You'}:null;
   function parseExp(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return Date.now()+10*60*1000}}
 
+  /* no request may hang forever: after the limit it fails, and the caller tries again */
+  async function timed(url,opts,ms){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+    try{const r=await fetch(url,{...opts,signal:c.signal}),txt=await r.text();return{r,txt}}
+    catch(e){throw new Error(c.signal.aborted?'The server is taking too long. Try again.':(e&&e.message)||'No connection')}
+    finally{clearTimeout(t)}
+  }
   async function authFetch(path,opts={}){
     const headers={'Content-Type':'application/json',...(opts.headers||{})};
     if(bearer)headers.Authorization='Bearer '+bearer;
-    const r=await fetch(AUTH+path,{credentials:'include',...opts,headers});
+    const {r,txt}=await timed(AUTH+path,{credentials:'include',...opts,headers},opts.method?50000:20000);
     const tok=r.headers.get('set-auth-token');
     if(tok){bearer=tok;try{localStorage.setItem(KEY,tok)}catch(e){}}
-    const j=await r.json().catch(()=>null);
+    let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok){const e=new Error((j&&(j.message||j.error))||('Sign-in failed ('+r.status+')'));e.code=j&&j.code;e.status=r.status;throw e}
     return {j,headers:r.headers};
   }
@@ -48,9 +55,14 @@ export async function createBackend(cfg){
       user=j&&j.user?toUser(j.user):null;
     }catch(e){
       // no connection or a server hiccup is not a sign-out: keep showing the saved budget
-      if(cache&&bearer&&!(e.status===401||e.status===403)){user=cache.user;return user}
+      if(bearer&&!(e.status===401||e.status===403)){
+        if(cache){user=cache.user;return user}
+        if((loadSession.tries=(loadSession.tries||0)+1)<6){await new Promise(r=>setTimeout(r,1500));return loadSession()}
+        user=null;return user;   // still unreachable: ask again, but keep this phone signed in for next time
+      }
       user=null;
     }
+    loadSession.tries=0;
     if(user)cacheFor(user);
     else{jwt=null;bearer=null;dropCache();try{localStorage.removeItem(KEY)}catch(e){}}
     return user;
@@ -60,7 +72,7 @@ export async function createBackend(cfg){
     if(jwt&&Date.now()<jwtExp-60000)return Promise.resolve(jwt);
     return jwtWait||(jwtWait=(checking?checking.then(()=>jwt&&Date.now()<jwtExp-60000?jwt:newJwt()):newJwt()).finally(()=>{jwtWait=null}));
   }
-  let checking=null;
+  let checking=null,shown=null;
   async function newJwt(){
     let t=null;
     try{const {j,headers}=await authFetch('/get-session');t=headers.get('set-auth-jwt');if(!t&&j&&j.session&&j.session.access_token)t=j.session.access_token}catch(e){}
@@ -70,9 +82,9 @@ export async function createBackend(cfg){
   }
   async function api(path,opts={}){
     const t=await getJwt();
-    const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,...(opts.headers||{})}});
+    const {r,txt}=await timed(API+path,{...opts,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,...(opts.headers||{})}},path.startsWith('/rpc/')?60000:30000);
     if(r.status===401){jwt=null}
-    const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+    let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok){const e=new Error((j&&(j.message||j.hint))||('Request failed ('+r.status+')'));e.status=r.status;throw e}
     return j;
   }
@@ -248,8 +260,16 @@ export async function createBackend(cfg){
   if(cache){
     user=cache.user;     // open with the saved budget and confirm the sign-in behind it
     checking=loadSession().then(()=>{checking=null;if(!user||user.uid!==(shown&&shown.uid)){shown=user;emit()}});
-  }else await loadSession();
-  let shown=user;
+  }else if(bearer)await loadSession();
+  else{ // nobody has signed in on this phone: show the sign-in screen now, and wake the server while they type
+    authFetch('/get-session').then(({j,headers})=>{
+      if(user||!(j&&j.user))return;
+      const t=headers.get('set-auth-jwt');if(t){jwt=t;jwtExp=parseExp(t)}
+      user=toUser(j.user);cacheFor(user);shown=user;emit();
+    }).catch(()=>{});
+  }
+
+  shown=user;
 
   return{
     name:'neon',
