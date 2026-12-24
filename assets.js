@@ -20,7 +20,7 @@ const cleanSym=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9.\-]/g,'').slice(
 const holdVal=x=>(+x.q||0)*(+x.p||0);
 const assetValue=a=>a.hold&&a.hold.length?cents2(a.hold.reduce((s,x)=>s+holdVal(x),0)+(+a.cash||0)):(+a.amt||0);
 const daysOld=d=>d?Math.floor((new Date(ymd(new Date())+'T12:00')-new Date(d+'T12:00'))/864e5):null;
-const copyAssets=()=>assetList(myPerson()).map(a=>({...a,...(a.hold?{hold:a.hold.map(x=>({...x}))}:{})}));
+const copyAssets=()=>assetList(nwPerson()).map(a=>({...a,...(a.hold?{hold:a.hold.map(x=>({...x}))}:{})}));
 /* change since the previous market close, when every holding has one */
 function dayMove(a){
   if(!a.hold||!a.hold.length||!a.hold.every(x=>x.c>0))return null;
@@ -38,7 +38,7 @@ const move=(v,base)=>h('small',{class:v>=0?'up':'down'},(v>=0?'\u25b2 ':'\u25bc 
 
 function renderAssets(){
   const box=$('rk-assetcard');if(!box)return;
-  const P=myPerson(),list=assetList(P),total=assetsOf(P);
+  const P=nwPerson(),list=assetList(P),total=assetsOf(P);
   const goalsSaved=Object.values(state.goals).filter(g=>g.who===P.id||g.who==='shared').reduce((t,g)=>t+(g.who==='shared'?g.saved/Math.max(1,people().length):g.saved),0)/100;
   const priced=list.some(a=>a.hold&&a.hold.length),ups=list.map(dayMove).filter(x=>x!==null),up=ups.reduce((s,x)=>s+x,0);
   box.replaceChildren(...[
@@ -54,7 +54,7 @@ function renderAssets(){
     }),
     h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:pickType},'Add an asset'),
     (goalsSaved>0&&!list.some(a=>a.id==='goals'))?h('button',{type:'button',class:'txtb gwide',style:'margin-top:8px',onclick:()=>saveAssets([...copyAssets(),{id:'goals',type:'cash',name:'Saved toward goals',amt:cents2(goalsSaved),at:ymd(new Date())}])},'Add my goal savings ('+money0(goalsSaved)+')'):null,
-    h('div',{class:'hint',style:'margin-top:10px'},'What you owe is tracked in Plan \u203a Payoffs and subtracted for you. In a shared budget, everyone in it can see these numbers.'+(priced?' Prices can be delayed and are not investment advice.':''))
+    h('div',{class:'hint',style:'margin-top:10px'},'What you owe is tracked in Plan \u203a Payoffs and subtracted for you. '+(nwPrivate()?'Only you can see your assets and net worth.':(houseList.find(x=>x.id===activeHid)||{}).count>1?'Each person sees their own net worth in the app. Yours is saved with this shared budget.':'')+(priced?' Prices can be delayed and are not investment advice.':''))
   ].filter(Boolean));
 }
 /* breakdown under the net worth total */

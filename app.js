@@ -181,6 +181,8 @@ function renderScopeNote(key){
   box.hidden=true;if(page!=='budget'&&page!=='calendar')return;
   const all=monthData(key,'all').list,mine=monthData(key,scope).list,n=all.length-mine.length;
   const show=(...k)=>{box.replaceChildren(...k);box.hidden=false};
+  const to=activeHid&&activeHid===homeOf()&&state.cfg.sharedTo;
+  if(to&&houseList.some(x=>x.id===to.id)){show('This is your own private budget. Changes made in \u201c'+houseNamed(to.id)+'\u201d don\u2019t show here. ',h('button',{type:'button',class:'link',onclick:()=>switchTo(to.id)},'Open '+houseNamed(to.id)));return}
   const own=[...new Set(all.filter(e=>!mine.includes(e)).map(e=>e.who==='shared'?'Together':(person(e.who)||{}).name||''))],under=own.length===1&&own[0]?own[0]:'other tabs';
   if(n>0)show('Showing '+nm(scope)+' only. '+n+(n===1?' other expense is':' other expenses are')+' saved under '+under+'. ',
     h('button',{type:'button',class:'link',onclick:()=>{scope='all';scopeTouched=true;selDay=null;render()}},'Show everyone'));
@@ -793,7 +795,7 @@ $('gear').onclick=openSettings;$('close').onclick=closeSettings;$('done').onclic
 
 /* ---------- settings sections ---------- */
 const SECS=[
-  {k:'account',ic:'👤',n:'Account',el:()=>$('acct')},
+  {k:'account',ic:'👥',n:'Share',el:()=>$('acct')},
   {k:'budgets',ic:'📁',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
   {k:'premium',ic:'⭐',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()},
   {k:'instant',ic:'\u26a1',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
@@ -954,7 +956,7 @@ function authMsg(e){
 function showGate(...kids){
   $('gatebox').replaceChildren(
     h('div',{class:'gbrand'},h('img',{src:'icons/icon.svg',width:'44',height:'44',alt:''}),h('b',{},'Common Cents')),
-    ...kids);
+    ...kids.filter(Boolean));
   $('gate').hidden=false;
 }
 function hideGate(){$('gate').hidden=true}
@@ -1007,30 +1009,20 @@ function gateReset(token){
   }},pw,err,go_),gLink('Back to sign in',()=>gateAuth('in')));
 }
 function gateWelcome(){
-  const canCancel=!!activeHid;
-  const bname=h('input',{placeholder:'Shared budget name (e.g. Us)',maxlength:'40'});
-  const cerr=h('div',{class:'err',style:'min-height:18px'});
-  const code=h('input',{placeholder:'Invite code',autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase;letter-spacing:.12em'});
-  const jerr=h('div',{class:'err',style:'min-height:18px'});
-  const create=gBtn('Create budget',async()=>{
+  const canCancel=!!activeHid,code=codeInput(),jerr=h('div',{class:'err',style:'min-height:18px'});
+  const join=gBtn('Join budget',()=>joinWith(code.value,jerr,join));
+  const bname=h('input',{placeholder:'Budget name (e.g. Lake house)',maxlength:'30'}),cerr=h('div',{class:'err',style:'min-height:18px'});
+  const create=gBtn('Create an empty budget',async()=>{
     cerr.textContent='';create.disabled=true;
-    try{pendingInit={personal:false};const id=await backend.createHousehold(authUser.uid,bname.value.trim()||'Our budget');switchTo(id)}
+    try{pendingInit={personal:false};const id=await backend.createHousehold(authUser.uid,bname.value.trim()||'New budget');switchTo(id)}
     catch(e){cerr.textContent=authMsg(e);create.disabled=false}
-  });
-  const join=gBtn('Join budget',async()=>{
-    jerr.textContent='';const c=cleanCode(code.value);
-    if(c.length<6){jerr.textContent='Enter the invite code you were given.';return}
-    join.disabled=true;
-    try{await backend.joinHousehold(authUser.uid,c);switchTo(c)}
-    catch(e){jerr.textContent=(e&&e.message)||'Could not join.';join.disabled=false}
-  });
+  },'txtb');
   showGate(
-    h('h2',{},authUser?'Hi, '+authUser.name:'Welcome'),
-    h('p',{class:'gmute'},'Budget with someone: start a shared budget and invite them, or join one with a code they sent you. Your own budget stays separate.'),
-    h('div',{class:'gcard'},h('div',{class:'lbl'},'Start a shared budget'),bname,cerr,create),
-    h('div',{class:'gcard'},h('div',{class:'lbl'},'Join with an invite code'),code,jerr,join),
-    canCancel?gLink('Cancel',hideGate):null,
-    canCancel?null:gLink('Sign out',()=>backend.signOut()));
+    h('h2',{},'Join a budget'),
+    h('p',{class:'gmute'},'Enter the code from the person you budget with. You\u2019ll both see and edit the same budget.'),
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'Their code'),code,jerr,join),
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'Or keep something separate'),bname,cerr,create),
+    canCancel?gLink('Cancel',hideGate):gLink('Sign out',()=>backend.signOut()));
 }
 
 function gateChoose(){
@@ -1046,7 +1038,7 @@ function gateChoose(){
 
 function autoAddMe(){
   // your own private budget has one person: that is you, never someone new
-  if((houseList.find(x=>x.id===activeHid)||{}).personal&&people().length===1){
+  if(activeHid===homeOf()&&people().length===1&&!Object.values(state.cfg.links||{}).includes(people()[0].id)){
     const id=people()[0].id;setCfg({links:{...(state.cfg.links||{}),[authUser.uid]:id}});
     me=id;try{localStorage.setItem('b5030-me',id)}catch(e){}renderWhoSelects();$('f-who').value=id;return;
   }
@@ -1061,12 +1053,13 @@ function gateWho(){
   const link=(pid,extra)=>{
     setCfg({...(extra||{}),links:{...(state.cfg.links||{}),[authUser.uid]:pid}});
     me=pid;try{localStorage.setItem('b5030-me',pid)}catch(e){}
-    renderWhoSelects();$('f-who').value=pid;hideGate();
+    renderWhoSelects();$('f-who').value=pid;hideGate();setTimeout(askBring,400);
   };
+  const taken=new Set(Object.values(state.cfg.links||{})),free=people().filter(p=>!taken.has(p.id));
   showGate(
     h('h2',{},'Which person are you?'),
     h('p',{class:'gmute'},'Pick yourself in this budget so your expenses are tagged to you.'),
-    h('div',{},people().map(p=>h('button',{type:'button',class:'gpick',onclick:()=>link(p.id)},h('b',{},'I\u2019m '+p.name)))),
+    h('div',{},free.map(p=>h('button',{type:'button',class:'gpick',onclick:()=>link(p.id)},h('b',{},'I\u2019m '+p.name)))),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m someone new'),nmI,
       gBtn('Add me',()=>{
         const n=nmI.value.trim();if(!n){nmI.focus();return}
@@ -1079,30 +1072,14 @@ function gateWho(){
 /* ---------- edit budgets (rename / delete) ---------- */
 let editingBudget=null;
 function budgetsAvailable(){return !!backend&&!localOnly()&&!!authUser&&!!activeHid}
-function canDelete(x){return !x.owner||x.owner===authUser.uid||x.count<=1}
+function canDelete(x){return x.count<=1}
 function renameBudget(x,name){
   const n=(name||'').trim().slice(0,30);editingBudget=null;
   if(!n||n===x.name){renderBudgets();return}
   backend.renameHousehold(x.id,n).catch(fail);
   x.name=n;if(x.id===activeHid){houseName=n}renderBudgets();renderAccount();
 }
-function deleteBudget(x){
-  if(canDelete(x)){
-    const shared=x.count>1;
-    askConfirm('Delete \u201c'+x.name+'\u201d?',(shared?'This permanently deletes the budget, with all its expenses, goals and payoffs, for all '+x.count+' people in it. ':'This permanently deletes the budget with all its expenses, goals and payoffs. ')+(houseList.length<=1?'A new empty budget will be created for you. ':'')+'This cannot be undone.',async()=>{
-      try{
-        const wasActive=x.id===activeHid;
-        try{if(localStorage.getItem('cc-hid')===x.id)localStorage.removeItem('cc-hid')}catch(e){}
-        await backend.deleteHousehold(x.id);
-        if(wasActive)$('settings').hidden=true;
-      }catch(e){fail()}
-    });
-  }else{
-    askConfirm('Leave \u201c'+x.name+'\u201d?','Only the person who created this budget can delete it. You can leave it, and rejoin later with the invite code.',async()=>{
-      try{await backend.leaveHousehold(authUser.uid,x.id)}catch(e){fail()}
-    });
-  }
-}
+function deleteBudget(x){leaveSheet(x)}
 function renderBudgets(){
   let box=$('budgetscard');
   if(!box){box=h('div',{class:'card',id:'budgetscard'});$('acct').after(box)}
@@ -1117,15 +1094,16 @@ function renderBudgets(){
       }
       return h('div',{class:'brow'},
         h('button',{type:'button',class:'bpick'+(x.id===activeHid?' on':''),onclick:()=>{$('settings').hidden=true;switchTo(x.id)}},
-          h('b',{},x.name+(x.id===activeHid?' \u2713':'')),h('span',{class:'gmute'},x.count+(x.count===1?' person':' people')+(x.personal?' \u00b7 just you':''))),
+          h('b',{},x.name+(x.id===activeHid?' \u2713':'')),h('span',{class:'gmute'},x.count+(x.count===1?' person':' people')+(x.id===homeOf()?' \u00b7 yours':''))),
         h('button',{type:'button',class:'ib','aria-label':'Rename '+x.name,onclick:()=>{editingBudget=x.id;renderBudgets()}},'\u270f\ufe0f'),
-        h('button',{type:'button',class:'ib','aria-label':(canDelete(x)?'Delete ':'Leave ')+x.name,onclick:()=>deleteBudget(x)},canDelete(x)?'\ud83d\uddd1\ufe0f':'\ud83d\udeaa'));
+        h('button',{type:'button',class:'ib','aria-label':(canDelete(x)?'Delete ':'Leave ')+x.name,onclick:()=>deleteBudget(x)},canDelete(x)||x.id===homeOf()?'\ud83d\uddd1\ufe0f':'\ud83d\udeaa'));
     }),
-    h('div',{class:'gact',style:'margin-top:10px'},gBtn('Start or join another budget',()=>{$('settings').hidden=true;gateWelcome()},'txtb')));
+    h('div',{class:'gact',style:'margin-top:10px'},gBtn('Join or add a budget',()=>{$('settings').hidden=true;gateWelcome()},'txtb')));
 }
 
 /* ----- budgets (households) ----- */
 function teardownHouse(){
+  if(wizOv){wizOv.remove();wizOv=null}   // first-time setup belongs to the budget it was opened in
   unsubs.forEach(f=>{try{f&&f()}catch(e){}});unsubs=[];
   dbm=null;cfgReady=false;activeHid=null;houseName='';whoShown=false;linkApplied=false;
   state=emptyState();scope='all';scopeTouched=false;
@@ -1152,15 +1130,16 @@ function resolveHousehold(){
   if(hid!==activeHid)enterHousehold(hid);
   else{houseName=(houseList.find(x=>x.id===hid)||{}).name||'';setStatus();renderAccount()}
 }
+let madeNew=false;
 async function createPersonal(){
   const r=backend.ensurePersonal?await backend.ensurePersonal('My budget'):{id:await backend.createHousehold(authUser.uid,'My budget'),isNew:true};
   if(r.isNew)await backend.db(r.id).doc('budgetcfg/main').set(normCfg({people:[{id:'a',name:authUser.name,income:0}],links:{[authUser.uid]:'a'},personal:true}));
-  return r.id;
+  madeNew=!!r.isNew;return r.id;
 }
 function bootstrapPersonal(){
   bootstrapping=true;
   showGate(h('h2',{},'Setting up your budget\u2026'),h('p',{class:'gmute'},'Just a moment.'));
-  createPersonal().then(id=>{switchTo(id);bootstrapping=false})
+  createPersonal().then(id=>{askCode=madeNew;switchTo(id);bootstrapping=false})
     .catch(e=>{bootstrapping=false;
       showGate(h('h2',{},'Could not set up'),h('p',{class:'err'},authMsg(e)),gBtn('Try again',bootstrapPersonal),gLink('Sign out',()=>backend.signOut()))});
 }
@@ -1168,8 +1147,8 @@ function enterHousehold(hid){
   teardownHouse();
   activeHid=hid;try{localStorage.setItem('cc-hid',hid)}catch(e){}
   houseName=(houseList.find(x=>x.id===hid)||{}).name||'';
-  dbm=backend.db(hid);
-  hideGate();render();syncFields();setStatus();renderAccount();
+  dbm=backend.db(hid);if(backend.focus)backend.focus(hid);
+  hideGate();if(askCode){askCode=false;if(hid===homeOf())gateNew()}render();syncFields();setStatus();renderAccount();
   unsubs.push(dbm.doc('budgetcfg/main').onSnapshot(s=>{
     if(!cfgReady&&(s.exists||!s.fromCache)){cfgReady=true;setStatus()}   // the budget's real settings are here
     if(!s.exists&&s.fromCache)return;                                    // nothing known yet: keep waiting, change nothing
@@ -1187,7 +1166,8 @@ function enterHousehold(hid){
     }
     syncFields();render();renderAccount();
     const unknown=!(pid&&person(pid));
-    if(unknown&&!s.fromCache&&!whoShown&&$('gate').hidden){whoShown=true;autoAddMe()}
+    if(unknown&&!s.fromCache&&!whoShown&&$('gate').hidden){whoShown=true;const taken=new Set(Object.values(state.cfg.links||{}));if(people().length>1&&people().some(p=>!taken.has(p.id))||(isShared()&&people().some(p=>!taken.has(p.id))))gateWho();else{autoAddMe();setTimeout(askBring,400)}}
+    else if(!unknown)askBring();
   }));
   for(const col of ['expenses','goals','payoffs']){
     unsubs.push(dbm.collection(col).onSnapshot(s=>{
@@ -1203,9 +1183,10 @@ function startHouseholds(){
       const j=takeJoin();
       if(j){
         if(list.some(x=>x.id===j)){switchTo(j);resolveHousehold();return}
-        pendingHid=j;
+        pendingHid=j;store('cc-ask',j);
         (list.length?Promise.resolve():createPersonal()).then(()=>backend.joinHousehold(authUser.uid,j))
-          .catch(()=>{if(pendingHid===j)pendingHid=null;resolveHousehold()});
+          .then(()=>{if(homeOf())linkHome(j,0)})
+          .catch(e=>{if(pendingHid===j)pendingHid=null;if(!/no budget found/i.test(e.message))try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
         return;
       }
       resolveHousehold();
@@ -1229,34 +1210,22 @@ function renderAccount(){
     return;
   }
   if(!authUser||!activeHid){box.replaceChildren();return}
-  const personal=!!state.cfg.personal;
-  const link=location.origin+location.pathname+'?join='+activeHid;
-  const copy=async()=>{
-    const msg='Budget with me on Common Cents. Tap this link:\n'+link+'\n\nOr sign up and enter the invite code '+fmtCode(activeHid);
-    try{if(navigator.share){await navigator.share({title:'Common Cents invite',text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}
-    try{await navigator.clipboard.writeText(msg);cbtn.textContent='Copied'}catch(e){cbtn.textContent=fmtCode(activeHid)}
-    setTimeout(()=>{cbtn.textContent='Share invite'},2000);
-  };
-  const cbtn=gBtn('Share invite',copy,'txtb');
-  const budgets=null;
-  box.replaceChildren(
-    L('Account & sharing'),
-    h('div',{style:'font-size:14px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
-    h('div',{style:'font-size:14px;margin-top:4px'},'Budget: ',h('b',{},houseName||'Our budget'),personal?' (just you)':''),
-    budgets,
-    personal
-      ?h('div',{class:'hint',style:'margin-top:8px'},'This budget is private to you. To budget with someone, start a shared budget. You can switch between the two any time.')
-      :h('div',{},h('div',{class:'invite'},h('span',{class:'lbl'},'Invite code'),h('code',{},fmtCode(activeHid)),cbtn),
-        h('div',{class:'hint'},'Anyone with this link or code can join and edit this shared budget. Share it only with people you trust.')),
+  const cbtn=gBtn('Share my code',()=>sendInvite(activeHid,cbtn)),own=activeHid===homeOf(),links=Object.values(state.cfg.links||{}),on=people().filter(p=>links.includes(p.id)).map(p=>p.name);
+  cbtn.style.width='100%';
+  box.replaceChildren(...[
+    L('Budget together'),
+    h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},fmtCode(activeHid))),cbtn,
+    h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Share it only with people you trust.'),
+    on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null,
+    h('div',{style:'font-size:14px;margin-top:12px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
     h('div',{class:'gact',style:'margin-top:10px'},
-      gBtn(personal?'Budget with someone':'Start or join another budget',gateWelcome,'txtb'),
-      personal?null:gBtn('Leave budget',()=>askConfirm('Leave this budget?','You will lose access to \u201c'+(houseName||'this budget')+'\u201d unless you rejoin with the invite code.',async()=>{
-        try{await backend.leaveHousehold(authUser.uid,activeHid)}catch(e){fail()}
-      }),'link'),
-      gBtn('Sign out',()=>{$('settings').hidden=true;backend.signOut()},'link')));
+      gBtn('Enter someone\u2019s code',gateWelcome,'txtb'),
+      isShared()?gBtn('Bring in my own expenses',async e=>{const b=e.currentTarget;b.disabled=true;try{const n=await bringMine();toast(n?'Added from your own budget':'Everything is already here')}catch(x){fail()}b.disabled=false},'txtb'):null,
+      own?null:gBtn('Leave budget',()=>{const x=houseList.find(x=>x.id===activeHid);if(x)leaveSheet(x)},'link'),
+      gBtn('Sign out',()=>{$('settings').hidden=true;backend.signOut()},'link'))].filter(Boolean));
 }
 
-function render(){renderMain();try{renderGame()}catch(e){console.error(e)}try{renderAddons()}catch(e){console.error(e)}}
+function render(){try{watchMine()}catch(e){console.error(e)}renderMain();try{renderGame()}catch(e){console.error(e)}try{renderAddons()}catch(e){console.error(e)}}
 
 /* ---------- ranking, levels and the net worth guide ---------- */
 /* Net worth percentiles of US families by age of the reference person.
@@ -1288,7 +1257,7 @@ const money0=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US')
 const myPerson=()=>person(me)||people()[0];
 
 function gameStats(){
-  const P=myPerson(),pid=P.id;
+  const P=nwPerson(),pid=P.id;
   const exps=Object.values(state.expenses).length;
   const now=new Date();
   const keyAt=off=>ym(new Date(now.getFullYear(),now.getMonth()-off,1));
@@ -1573,7 +1542,7 @@ function exportCSV(){
   });
   download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
-function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{})},null,2),'application/json')}
+function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -1584,8 +1553,7 @@ function renderData(){
 /* net worth history */
 const snapPerson=P=>{const k=ym(new Date());return[...(P.nwHist||[]).filter(x=>x.m!==k),{m:k,a:assetsOf(P),d:debtsOf(P)}].sort((a,b)=>a.m<b.m?-1:1).slice(-120)};
 function setNW(field,v){
-  const P=myPerson(),n={...P,[field]:v};n.nwHist=snapPerson(n);
-  setCfg({people:people().map(p=>p.id===P.id?n:p)});
+  const P=nwPerson(),n={...P,[field]:v};n.nwHist=snapPerson(n);saveNW(n);
 }
 const monLbl=m=>{const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('en-US',{month:'short',year:'2-digit'})};
 function renderTrend(st){
@@ -1618,7 +1586,7 @@ function openWizard(){
   const s0=()=>{step=0;const inc=h('input',{inputmode:'decimal',placeholder:'e.g. 4200','aria-label':'Monthly take-home income'});const er=h('div',{class:'err'});
     shell(h('h2',{},'Welcome to Common Cents'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
-        setCfg({people:people().map(p=>p.id===P.id?{...p,income:c}:p)});s1()}},'Next'),skip);setTimeout(()=>inc.focus(),50)};
+        setCfg({people:people().map(p=>p.id===P.id?{...p,income:c}:p)});s1()}},'Next'),skip,authUser&&!isShared()?gLink('I have someone\u2019s code',()=>{wizOv.remove();wizOv=null;gateWelcome()}):null);setTimeout(()=>inc.focus(),50)};
   const PRE=[{n:'Balanced',d:'50% fixed \u00b7 30% spending \u00b7 10% savings \u00b7 10% investing',v:[50,30,10,10]},{n:'Saver',d:'45% fixed \u00b7 25% spending \u00b7 15% savings \u00b7 15% investing',v:[45,25,15,15]},{n:'Frugal',d:'50% fixed \u00b7 20% spending \u00b7 15% savings \u00b7 15% investing',v:[50,20,15,15]}];
   const s1=()=>{step=1;const opts=PRE.map(o=>h('button',{type:'button',class:'opt'+(o.v===chosen.split||o.v.join()===chosen.split.join()?' on':''),onclick:()=>{chosen.split=o.v;s1()}},h('b',{},o.n),h('small',{},o.d)));
     shell(h('h2',{},'How should we split it?'),h('p',{},'Pick a starting point. You can change every percentage later in Settings.'),h('div',{class:'opts'},...opts),
@@ -1655,7 +1623,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTime
 
 /* hold and drag a person's tab to reorder */
 let lastDrag=0;
-function tabOrder(){const ids=['all',...people().map(p=>p.id)],t=(state.cfg.tabOrder||[]).filter(x=>ids.includes(x));return[...t,...ids.filter(x=>!t.includes(x))]}
+function tabOrder(){const ids=['all',...people().map(p=>p.id)],t=((authUser&&(state.cfg.tabs||{})[authUser.uid])||state.cfg.tabOrder||[]).filter(x=>ids.includes(x));return[...t,...ids.filter(x=>!t.includes(x))]}
 function enableSegDrag(){
   const seg=$('seg');let st=null;
   const clearDrag=()=>{if(!st)return;clearTimeout(st.t);if(st.on){st.btn.classList.remove('dragging');seg.classList.remove('reordering')}st=null};
@@ -1678,7 +1646,7 @@ function enableSegDrag(){
     if(!st)return;const was=st.on,order=mine().map(b=>b.dataset.id);clearDrag();
     if(!was)return;lastDrag=Date.now();
     const m=Object.fromEntries(people().map(p=>[p.id,p]));
-    if(order.join()!==tabOrder().join()&&order.every(id=>id==='all'||m[id]))setCfg({people:order.filter(id=>id!=='all').map(id=>m[id]),tabOrder:order});else render();
+    if(order.join()!==tabOrder().join()&&order.every(id=>id==='all'||m[id]))setCfg(authUser?{tabs:{...(state.cfg.tabs||{}),[authUser.uid]:order}}:{tabOrder:order});else render();
   });
   seg.addEventListener('pointercancel',()=>{if(st&&st.on){clearDrag();render()}else clearDrag()});
 }
@@ -1881,16 +1849,18 @@ function payoffsOwed(P){
 }
 function debtsOf(P){return payoffsOwed(P)}
 function saveAssets(list){
-  const P=myPerson(),n={...P,assetList:list,assets:list.reduce((s,a)=>s+(+a.amt||0),0)};
-  n.nwHist=snapPerson(n);setCfg({people:people().map(p=>p.id===P.id?n:p)});
+  const P=nwPerson(),n={...P,assetList:list,assets:list.reduce((s,a)=>s+(+a.amt||0),0)};
+  n.nwHist=snapPerson(n);saveNW(n);
 }
 /* the asset list, editor and market prices are in assets.js */
 function nwResnap(){
-  const P=myPerson();if(!P)return;
+  if(nwPrivate()&&!MINE.ready)return;
+  if(state.cfg.personal&&state.cfg.sharedTo&&houseList.some(x=>x.id===state.cfg.sharedTo.id))return;   // the shared budget has the current payoffs
+  const P=nwPerson();if(!P)return;
   const a=assetsOf(P),d=debtsOf(P),last=(P.nwHist||[]).slice(-1)[0];
   if(!last&&!a&&!d)return;
   if(last&&last.m===ym(new Date())&&Math.abs(last.a-a)<.005&&Math.abs(last.d-d)<.005)return;
-  const n={...P,nwHist:snapPerson(P)};setCfg({people:people().map(p=>p.id===P.id?n:p)});
+  saveNW({...P,nwHist:snapPerson(P)});
 }
 
 /* ---------- calendar: people ---------- */

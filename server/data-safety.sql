@@ -61,3 +61,23 @@ BEGIN
 END $f$;
 
 COMMIT;
+
+-- 4. Nobody can erase a budget that other people are still in. They can leave it instead.
+CREATE OR REPLACE FUNCTION public.delete_household(code text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $f$
+BEGIN
+  PERFORM 1 FROM households WHERE id=code FOR UPDATE;   -- a person joining at this moment waits, so they are never missed
+  IF NOT EXISTS(SELECT 1 FROM members WHERE household_id=code AND user_id=auth.user_id()) THEN RAISE EXCEPTION 'You are not in this budget'; END IF;
+  IF (SELECT count(*) FROM members WHERE household_id=code)>1 THEN RAISE EXCEPTION 'Other people are still in this budget. You can leave it instead.'; END IF;
+  DELETE FROM households WHERE id=code;
+END $f$;
+
+-- 5. Everyone in a budget shares its data, except the owner's cash log and credit scores: only the owner can read or change those.
+CREATE OR REPLACE FUNCTION public.can_use_doc(hid text,k text,did text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
+BEGIN
+  IF NOT is_member(hid) THEN RETURN false; END IF;
+  RETURN NOT(k='cfg' AND (did='credit' OR did LIKE 'cash-%')) OR EXISTS(SELECT 1 FROM households h WHERE h.id=hid AND (h.owner IS NULL OR h.owner=auth.user_id()));
+END $f$;
+REVOKE ALL ON FUNCTION public.can_use_doc(text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.can_use_doc(text,text,text) TO authenticated;
+DROP POLICY IF EXISTS docs_all ON public.docs;
+CREATE POLICY docs_all ON public.docs FOR ALL TO authenticated USING(can_use_doc(household_id,kind,id)) WITH CHECK(can_use_doc(household_id,kind,id));

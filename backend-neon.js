@@ -111,6 +111,15 @@ export async function createBackend(cfg){
   const applyPatch=(cur,it)=>{let o={...(cur||{})};it.steps.forEach(s=>{const n={...o};Object.keys(s.patch).forEach(k=>{n[k]=merge3(s.base[k],s.patch[k],n[k])});o=n});return o};
   const brandNew=new Set();   // budgets created just now on this device: the only ones allowed to start empty
 
+  /* every row of a budget, however many there are */
+  async function allRows(hid){
+    const out=[],N=5000;
+    for(;;){const r=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&order=kind,id&limit='+N+(out.length?'&offset='+out.length:''));
+      if(!Array.isArray(r))throw new Error('Could not read this budget. Trying again.');
+      out.push(...r);if(r.length<N)return out}
+  }
+  let focus=null;   // the budget on screen; others are checked less often
+
   /* ----- one shared poller per budget ----- */
   const pollers={};
   function poller(hid){
@@ -134,8 +143,7 @@ export async function createBackend(cfg){
     p.refresh=async()=>{
       if(p.busy)return;p.busy=true;let again=false;
       try{
-        const w=p.writes,rows=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&limit=5000');
-        if(!Array.isArray(rows))throw new Error('Could not read this budget. Trying again.');
+        const w=p.writes,rows=await allRows(hid);
         const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
         // An existing budget always has settings. An answer without them is a server hiccup, never an empty budget.
         if(!map['cfg/main']&&!brandNew.has(hid)){
@@ -153,7 +161,7 @@ export async function createBackend(cfg){
     };
     p.stash=()=>{if(cache){const r={};Object.keys(pollers).forEach(k=>{if(pollers[k].server)r[k]=pollers[k].server});r[hid]=p.server;cache.rows=r;saveCache()}};
     p.errs=new Set();
-    p.start=()=>{if(!p.timer)p.timer=setInterval(()=>{if(!document.hidden)p.refresh()},POLL_MS)};
+    p.start=()=>{if(!p.timer)p.timer=setInterval(()=>{if(document.hidden||(focus&&focus!==hid&&p.fresh&&(p.lap=(p.lap||0)+1)%5))return;p.refresh()},POLL_MS)};
     /* one change: shown at once, kept on this device, then sent */
     p.add=(kind,id,it)=>{
       const key=kind+'/'+id,old=p.q.get(key);
@@ -287,6 +295,28 @@ export async function createBackend(cfg){
     async fn(path,body){   // calls the Premium server
       const r=await fetch(cfg.functionUrl.replace(/\/+$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await getJwt()},body:JSON.stringify(body||{})});
       const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong. Try again.');return j;
+    },
+    focus(hid){focus=hid},
+    async memberCount(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.length},
+    /* a complete, confirmed copy of a budget, with anything still waiting to be saved on top */
+    async readAll(hid,mayBeNew){
+      const p=poller(hid),m={};(await allRows(hid)).forEach(r=>{m[r.kind+'/'+r.id]=r.data});
+      if(!m['cfg/main']&&!mayBeNew)throw new Error('Could not read your budget.');
+      p.q.forEach((it,k)=>{if(it.op==='del')delete m[k];else if(it.op==='set')m[k]=it.data;else if(m[k])m[k]=applyPatch(m[k],it)});
+      return JSON.parse(JSON.stringify(m));
+    },
+    /* add many records at once. Each request saves all of its records or none. */
+    async addAll(hid,docs){
+      const at=new Date().toISOString(),H={Prefer:'resolution=merge-duplicates,return=minimal'},path='/docs?on_conflict=household_id,kind,id';
+      const rows=docs.map(d=>({household_id:hid,kind:d.kind,id:d.id,data:d.data,updated_at:at}));
+      for(let i=0;i<rows.length;i+=400){
+        const part=rows.slice(i,i+400);
+        try{await api(path,{method:'POST',headers:H,body:JSON.stringify(part)})}
+        catch(e){if(![400,404,405,406,415,422].includes(e.status)||/blocked:|not ready/i.test(e.message))throw e;
+          for(const r of part)await api(path,{method:'POST',headers:H,body:JSON.stringify(r)})}
+      }
+      if(rows.some(r=>r.kind==='cfg'&&r.id==='main'))brandNew.delete(hid);
+      const p=poller(hid);p.writes++;p.sig='';if(p.subs.size)p.refresh();
     },
     async createHousehold(uid,name){const c=await api('/rpc/create_household',{method:'POST',body:JSON.stringify({hname:name})});brandNew.add(c);reloadHouses();return c},
     async ensurePersonal(name){

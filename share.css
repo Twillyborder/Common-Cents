@@ -1,0 +1,5 @@
+.leavebox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%}
+.leavebox .pswitch,.gcard .pswitch{display:flex;align-items:flex-start;gap:12px;margin:12px 0 0;padding:0;border:0;text-align:left}
+.leavebox .pswitch input,.gcard .pswitch input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#15803d}
+.leavebox .pswitch b,.leavebox .pswitch small,.gcard .pswitch b,.gcard .pswitch small{display:block}.pswitch small{color:var(--mute);font-size:13px;font-weight:400}
+.gcard .pswitch b{font-size:15px}

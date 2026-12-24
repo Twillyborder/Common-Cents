@@ -1,0 +1,163 @@
+/* One budget, many people. Every budget has its own code. Whoever joins with it sees and edits the same live budget.
+   - Joining asks who you are, so nobody is added twice, and can bring in what you already had.
+   - Leaving saves a copy to your own budget first. A budget others are using can't be deleted.
+   - Cash and credit scores live in your own budget, which only you can open that part of.
+   - Tab order and the look of the app are per person. */
+const NWF=['age','assets','assetList','nwHist'],KINDS=['expense','goal','payoff'];
+const homeOf=()=>{const x=authUser&&houseList.find(x=>x.personal&&x.owner===authUser.uid);return x?x.id:''};
+/* true when the open budget belongs to someone else, or was made separately */
+const isShared=()=>!!authUser&&!!activeHid&&!!homeOf()&&homeOf()!==activeHid;
+const houseNamed=id=>(houseList.find(x=>x.id===id)||{}).name||'the shared budget';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+const store=(k,v)=>{try{if(v===undefined){const s=localStorage.getItem(k);return s?JSON.parse(s):null}if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){}return null};
+const noNW=p=>{const o={...p};NWF.forEach(f=>delete o[f]);return o};
+
+/* ---------- private net worth, whichever budget is open ---------- */
+const MINE={hid:'',unsub:null,ready:false,cfg:null,pid:''};
+function watchMine(){
+  const k=isShared()?homeOf():'';
+  if(k===MINE.hid)return;
+  if(MINE.unsub)MINE.unsub();
+  Object.assign(MINE,{hid:k,unsub:null,ready:false,cfg:null,pid:''});
+  if(!k)return;
+  MINE.unsub=backend.db(k).doc('budgetcfg/main').onSnapshot(s=>{
+    if(MINE.hid!==k||!s.exists)return;
+    const c=s.data(),l=c.links&&c.links[authUser.uid],P=Array.isArray(c.people)?c.people:[];
+    MINE.cfg=c;MINE.pid=P.some(p=>p.id===l)?l:(P[0]||{}).id;MINE.ready=!!MINE.pid;render();
+  });
+}
+/* true while the net worth shown comes from your private budget and nobody else can see it */
+function nwPrivate(){const P=myPerson();return isShared()&&!!P&&!(P.age||P.assets>0||(P.assetList||[]).length)}
+function nwPerson(){
+  const P=myPerson();if(!P||!nwPrivate())return P;
+  const q=MINE.ready?MINE.cfg.people.find(p=>p.id===MINE.pid)||{}:{},o=noNW(P);
+  NWF.forEach(f=>{if(q[f]!==undefined)o[f]=q[f]});return o;
+}
+function saveNW(n){
+  if(!nwPrivate()){setCfg({people:people().map(p=>p.id===n.id?n:p)});return}
+  if(!MINE.ready){loadingNote();return}
+  const f={};NWF.forEach(k=>{if(n[k]!==undefined)f[k]=n[k]});
+  Promise.resolve(backend.db(MINE.hid).doc('budgetcfg/main').update({people:MINE.cfg.people.map(p=>p.id===MINE.pid?{...p,...f}:p)})).catch(fail);
+}
+
+/* ---------- copying between budgets ---------- */
+const split=rows=>KINDS.flatMap(k=>Object.keys(rows).filter(x=>x.startsWith(k+'/')).map(x=>({kind:k,id:x.slice(k.length+1),data:rows[x]})));
+function countOf(rows){
+  const c=rows['cfg/main']||{},n=k=>split(rows).filter(d=>d.kind===k).length,inc=(c.people||[]).some(p=>p.income>0),b=(c.bills||[]).length,o=[];
+  if(inc)o.push('income');if(n('expense'))o.push(plural(n('expense'),'expense'));if(b)o.push(plural(b,'bill'));if(n('goal'))o.push(plural(n('goal'),'goal'));if(n('payoff'))o.push(plural(n('payoff'),'payoff'));
+  return o;
+}
+const mineIn=c=>{const l=(c.links||{})[authUser.uid];return(c.people||[]).some(p=>p.id===l)?l:((c.people||[])[0]||{}).id};
+/* Work out what to add to a budget that already has things in it. People are matched, never duplicated. */
+function planCopy(S,D,opt){
+  const sc=S['cfg/main'],dc=D['cfg/main'],myS=mineIn(sc),myD=mineIn(dc),map={[myS]:myD},used=new Set([myD]),add=[];
+  const known=new Set(sc.people.map(p=>p.id)),docs=split(S),inUse=new Set();
+  docs.forEach(({data:d})=>{inUse.add(d.who);(d.split||[]).forEach(x=>inUse.add(x))});(sc.bills||[]).forEach(b=>{inUse.add(b.who);(b.split||[]).forEach(x=>inUse.add(x))});
+  sc.people.forEach(p=>{
+    if(p.id===myS)return;
+    const m=dc.people.find(x=>!used.has(x.id)&&x.name.trim().toLowerCase()===String(p.name).trim().toLowerCase());
+    if(m){map[p.id]=m.id;used.add(m.id);return}
+    if(!inUse.has(p.id)&&!(p.income>0))return;
+    const id=dc.people.some(x=>x.id===p.id)?'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6):p.id;
+    map[p.id]=id;used.add(id);add.push({...noNW(p),id});
+  });
+  const who=w=>w==='shared'?w:known.has(w||'a')?map[w||'a']||myD:myD;
+  const fix=d=>{const o={...d,who:who(d.who)};if(Array.isArray(d.split))o.split=[...new Set(d.split.map(who))];return o};
+  const out=docs.map(x=>({...x,data:fix(x.data)})).filter(x=>{
+    const now=D[x.kind+'/'+x.id];
+    if(now)return !!opt.newer&&JSON.stringify(now)!==JSON.stringify(x.data);
+    return !opt.after||(x.data.created||0)>opt.after;      // brought in before: only what is new since then, so deletions stay deleted
+  });
+  const have=new Set((dc.bills||[]).map(b=>b.id)),bills=opt.after?[]:(sc.bills||[]).filter(b=>!have.has(b.id)).map(fix);
+  const inc=(sc.people.find(p=>p.id===myS)||{}).income||0,mine=dc.people.find(p=>p.id===myD)||{};
+  const patch={people:[...dc.people.map(p=>p.id===myD&&inc>0&&(opt.newer||!(p.income>0))?{...p,income:inc}:p),...add]};
+  if(bills.length)patch.bills=[...(dc.bills||[]),...bills];
+  const skip=[...new Set([...(dc.billSkip||[]),...(sc.billSkip||[])])];if(skip.length>(dc.billSkip||[]).length)patch.billSkip=skip;
+  if(JSON.stringify(patch.people)===JSON.stringify(dc.people))delete patch.people;
+  return{docs:out,patch,bills:bills.length,income:!!(inc>0&&patch.people&&inc!==mine.income)};
+}
+async function runCopy(from,to,opt){
+  const at=Date.now(),S=await backend.readAll(from),D=await backend.readAll(to),plan=planCopy(S,D,opt);
+  if(plan.docs.length)await backend.addAll(to,plan.docs);
+  if(Object.keys(plan.patch).length)await backend.db(to).doc('budgetcfg/main').update(plan.patch);
+  return{at,plan};
+}
+const linkHome=(to,at)=>Promise.resolve(backend.db(homeOf()).doc('budgetcfg/main').update({sharedTo:{id:to,at}})).catch(()=>{});
+/* join with a code: the budget opens as soon as the server says yes */
+async function joinWith(code,err,btn){
+  err.textContent='';const c=cleanCode(code);
+  if(c.length<6){err.textContent='Enter the code you were given.';return}
+  if(c===homeOf()){err.textContent='That is your own code. Give it to the person you want to budget with.';return}
+  btn.disabled=true;
+  try{const was=houseList.some(x=>x.id===c);if(!was)store('cc-ask',c);await backend.joinHousehold(authUser.uid,c);if(!was&&homeOf())linkHome(c,0);switchTo(c)}
+  catch(e){store('cc-ask',null);err.textContent=(e&&e.message)||'Could not join. Try again.';btn.disabled=false}
+}
+const codeInput=()=>h('input',{placeholder:'Code',id:'join-code','aria-label':'Code',autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase;letter-spacing:.12em'});
+/* the first thing a new account sees */
+let askCode=false;
+function gateNew(){
+  const code=codeInput(),err=h('div',{class:'err',style:'min-height:18px'}),b=gBtn('Join their budget',()=>joinWith(code.value,err,b));
+  const own=gBtn('Start my own budget',()=>{hideGate();render()});own.style.width='100%';
+  showGate(h('h2',{},'Hi, '+authUser.name),h('p',{class:'gmute'},'Are you budgeting with someone who already uses Common Cents?'),
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'I have a code'),code,err,b),
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m starting fresh'),own));
+}
+async function sendInvite(hid,btn){
+  const link=location.origin+location.pathname+'?join='+hid,msg='Join my budget on Common Cents. Tap this link:\n'+link+'\n\nOr sign in and enter my code: '+fmtCode(hid),was=btn.textContent;
+  try{if(navigator.share){await navigator.share({title:'Join my budget',text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(msg);btn.textContent='Copied'}catch(e){btn.textContent=fmtCode(hid)}
+  setTimeout(()=>{btn.textContent=was},2500);
+}
+/* ---------- joining ---------- */
+/* asked once after joining, only when there is something to bring */
+async function askBring(){
+  const hid=activeHid,a=store('cc-ask');
+  if(!a||a!==hid||!isShared())return;
+  try{
+    const S=await backend.readAll(homeOf()),n=countOf(S);
+    if(activeHid!==hid||!$('gate').hidden)return;
+    store('cc-ask',null);if(n.length)gateBring(n);
+  }catch(e){}
+}
+function gateBring(n){
+  const hid=activeHid,err=h('div',{class:'err',style:'min-height:18px'});
+  const b=gBtn('Bring them in',async()=>{
+    b.disabled=true;err.textContent='';
+    try{await bringMine();hideGate();toast('Your budget was added')}catch(e){err.textContent=authMsg(e)+' Nothing was lost. Try again.';b.disabled=false}
+  });
+  showGate(h('h2',{},'Bring your own budget too?'),h('p',{class:'gmute'},'You have '+listOf(n)+' in your own budget. You can add them to \u201c'+houseNamed(hid)+'\u201d, where everyone in it can see them.'),
+    h('p',{class:'gmute'},'Your own budget stays as it is. Your net worth, cash log and credit scores stay private.'),err,b,gLink('Keep them separate',hideGate));
+}
+async function bringMine(){
+  const hid=activeHid,S=(await backend.readAll(homeOf()))['cfg/main'],last=S.sharedTo&&S.sharedTo.id===hid?S.sharedTo.at:0;
+  const r=await runCopy(homeOf(),hid,{after:last});
+  linkHome(hid,r.at);return r.plan.docs.length+r.plan.bills+(r.plan.income?1:0);
+}
+
+/* ---------- leaving ---------- */
+/* Someone else is still in it: you can only leave, so nobody can erase another person's records. */
+async function leaveSheet(x0){
+  let x;try{x={...x0,count:await backend.memberCount(x0.id)}}catch(e){toast('Could not check who is in this budget. Try again.');return}
+  if(document.querySelector('.leavebox'))return;
+  if(x.id===homeOf()&&x.count>1){toast('Someone else is using this budget too, so it can\u2019t be deleted.');return}
+  const own=x.id===homeOf(),del=x.count<=1,copy=!own&&!!homeOf(),keep=h('input',{type:'checkbox'});keep.checked=true;blurNow();
+  const err=h('div',{class:'err',role:'alert'}),close=()=>{ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape'&&!go_.disabled)close()};
+  const go_=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--bad);color:#fff;padding:0;height:44px',onclick:async()=>{
+    go_.disabled=true;err.textContent='';go_.textContent=copy&&keep.checked?'Saving a copy\u2026':'One moment\u2026';
+    try{
+      if(del&&await backend.memberCount(x.id)>1){close();leaveSheet(x0);toast('Someone just joined this budget');return}
+      if(copy&&keep.checked)await runCopy(x.id,homeOf(),{newer:true});
+      if(del)await backend.deleteHousehold(x.id);else await backend.leaveHousehold(authUser.uid,x.id);
+      if(x.id===activeHid){$('settings').hidden=true;if(homeOf()&&homeOf()!==x.id){try{localStorage.setItem('cc-hid',homeOf())}catch(e){}switchTo(homeOf())}else{try{localStorage.removeItem('cc-hid')}catch(e){}}}
+      close();toast((del?'Deleted ':'You left ')+x.name+(copy&&keep.checked?'. A copy is in your own budget.':''));
+    }catch(e){err.textContent=authMsg(e)+' Nothing was removed.';go_.disabled=false;go_.textContent=del?'Delete':'Leave'}
+  }},del?'Delete':'Leave');
+  const text=own?'This permanently deletes your own budget: its expenses, bills, goals and payoffs, and also your net worth, cash log and credit scores. A new empty budget will be created for you. This can\u2019t be undone.'
+    :del?'You are the only one in it, so this deletes it for good.':'The other '+(x.count===2?'person keeps':'people keep')+' the budget. You can rejoin with the invite code.';
+  const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'alertdialog','aria-label':(del?'Delete ':'Leave ')+x.name},
+    h('div',{class:'leavebox'},h('div',{style:'font-size:18px;font-weight:700;margin-bottom:6px'},(del?'Delete':'Leave')+' \u201c'+x.name+'\u201d?'),h('div',{class:'gmute',style:'margin-bottom:12px'},text),
+      copy?h('label',{class:'pswitch'},keep,h('span',{},h('b',{},'Save a copy in my own budget first'),h('small',{},'Keeps every expense, bill, goal and payoff.'))):null,err,
+      h('div',{class:'btns',style:'margin-top:14px'},h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:()=>{if(!go_.disabled)close()}},'Cancel'),go_)));
+  addEventListener('keydown',key);document.body.append(ov);
+}
