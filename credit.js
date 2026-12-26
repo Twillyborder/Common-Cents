@@ -33,9 +33,15 @@ async function loadCredit(){
 /* re-read before saving, so a score added on another phone isn't lost */
 async function changeCredit(fn){
   if(CS.saving||!CS.ready)return false;CS.saving=true;let ok=false;const k=CS.key;
-  try{const v=await readCredit()||{},n=fn({list:sortCredit(v.list||[]),remind:v.remind!==false});if(k===CS.key){await writeCredit(n);takeCredit(n);ok=true}}
+  try{const v=await readCredit()||{},n=fn({list:sortCredit(v.list||[]),remind:v.remind!==false});if(k===CS.key){await writeCredit(n);takeCredit(n);ok=true;if(sharingScore())shareScore(true)}}
   catch(e){toast('Could not save that. Check your connection and try again.')}
   CS.saving=false;renderCredit();return ok;
+}
+/* off unless you turn it on: puts only your latest score where the people in this budget can see it */
+const sharingScore=()=>!!authUser&&!!(myPerson()||{}).credit;
+function shareScore(on){
+  const l=CS.list[CS.list.length-1],c=on&&l?{s:l.s,d:l.d,b:l.b}:null,id=myPerson().id;
+  setCfg({people:people().map(p=>p.id===id?{...p,credit:c}:p)});
 }
 const creditDue=()=>{const l=CS.list[CS.list.length-1];return !!l&&CS.remind&&daysOld(l.d)>=30};
 
@@ -60,7 +66,7 @@ function renderCredit(){
     if(await changeCredit(v=>({...v,list:[...v.list.filter(o=>!(o.d===x.d&&o.b===x.b)),x]})))toast('Score saved');
   };
   const top=last?(()=>{const bd=bandOf(last.s),ch=prev?last.s-prev.s:null;
-    return h('div',{class:'card'},h('div',{class:'lbl'},'Your latest score'),
+    return h('div',{class:'card'},h('div',{class:'lbl'},solo()?'Your latest score':myPerson().name+'\u2019s latest score'),
       h('div',{class:'crtop'},h('b',{},String(last.s)),h('span',{},h('b',{},bd[1]),h('small',{},bd[0]+' to '+bd[2]+' on the FICO scale'))),
       h('div',{class:'crbar',role:'img','aria-label':last.s+' on a scale from 300 to 850'},h('i',{style:'left:'+Math.min(98,Math.max(2,(last.s-300)/5.5))+'%'})),
       h('div',{class:'rkscale'},h('span',{},'300'),h('span',{},'850')),
@@ -72,12 +78,14 @@ function renderCredit(){
     h('label',{for:'cr-src'},'Where it came from'),b,err,h('button',{class:'addbtn'},'Save score'),
     h('div',{class:'hint'},'Apps use different formulas, so scores can differ. Changes only compare scores from the same place.'));
   const rem=h('input',{type:'checkbox',id:'cr-remind',onchange:e=>{const v=e.target.checked;changeCredit(o=>({...o,remind:v}))}});rem.checked=CS.remind;
+  const shr=h('input',{type:'checkbox',id:'cr-share',onchange:e=>{shareScore(e.target.checked);toast(e.target.checked?'Your latest score now shows to '+othersIn():'Your score is private again');renderCredit()}});shr.checked=sharingScore();
   const hist=L.length?h('div',{class:'card'},h('label',{class:'pswitch',style:'border:0;padding-top:0'},rem,h('span',{},h('b',{},'Remind me each month'),h('small',{},'Shows a note on your Budget screen 30 days after your last score.'))),
+    authUser&&!solo()?h('label',{class:'pswitch'},shr,h('span',{},h('b',{},'Show my score to '+othersIn()),h('small',{},'Off: only you can see it. On: your latest score shows on your tab for everyone in this budget.'))):null,
     L.slice().reverse().map(e=>h('div',{class:'prow3'},h('span',{},h('b',{},String(e.s)),h('small',{},creditDay(e.d)+' \u00b7 '+e.b)),
       h('button',{type:'button',class:'ib','aria-label':'Delete score '+e.s+' from '+creditDay(e.d),onclick:async()=>{if(await changeCredit(v=>({...v,list:v.list.filter(o=>o.id!==e.id)})))toast('Score deleted',()=>changeCredit(v=>({...v,list:[...v.list,e]})))}},'\u2715')))):null;
   const rep=h('div',{class:'card'},h('b',{},'Check your reports too'),h('p',{class:'gmute',style:'margin:4px 0 8px'},'Look for accounts you don\u2019t recognize. You can get free reports from Equifax, Experian and TransUnion every week.'),
     h('a',{href:'https://www.annualcreditreport.com',target:'_blank',rel:'noopener noreferrer',class:'crlink'},'Open AnnualCreditReport.com'),
-    h('div',{class:'hint'},'Only you can see your scores, even if you share a budget. Common Cents does not check your credit.'));
+    h('div',{class:'hint'},(sharingScore()&&!solo()?'People in this budget can see your latest score.':'Only you can see your scores, even if you share a budget.')+' Common Cents does not check your credit.'));
   box.replaceChildren(...[top,form,hist,rep].filter(Boolean));
 }
 const creditDay=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};

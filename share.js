@@ -3,7 +3,7 @@
    - Leaving saves a copy to your own budget first. A budget others are using can't be deleted.
    - Cash and credit scores live in your own budget, which only you can open that part of.
    - Tab order and the look of the app are per person. */
-const NWF=['age','assets','assetList','nwHist'],KINDS=['expense','goal','payoff'];
+const NWF=['age','assets','assetList','nwHist','credit'],KINDS=['expense','goal','payoff'];
 const homeOf=()=>{const x=authUser&&houseList.find(x=>x.personal&&x.owner===authUser.uid);return x?x.id:''};
 /* true when the open budget belongs to someone else, or was made separately */
 const isShared=()=>!!authUser&&!!activeHid&&!!homeOf()&&homeOf()!==activeHid;
@@ -39,6 +39,27 @@ function saveNW(n){
   if(!MINE.ready){loadingNote();return}
   const f={};NWF.forEach(k=>{if(n[k]!==undefined)f[k]=n[k]});
   Promise.resolve(backend.db(MINE.hid).doc('budgetcfg/main').update({people:MINE.cfg.people.map(p=>p.id===MINE.pid?{...p,...f}:p)})).catch(fail);
+}
+
+/* ---------- the Rank page belongs to one person at a time ---------- */
+/* whose tab is open, when it isn't yours */
+const rankOther=()=>page==='rank'&&authUser&&!solo()&&scope!=='all'&&scope!==myPerson().id?person(scope):null;
+const othersIn=()=>listOf(people().filter(p=>p.id!==myPerson().id).map(p=>p.name));
+function renderOther(){
+  const o=rankOther();document.body.classList.toggle('rkother',!!o);
+  let box=$('rk-other');if(!box){box=h('div',{id:'rk-other',class:'card'});$('p-rank').append(box)}
+  if(!o){box.replaceChildren();return}
+  const joined=Object.values(state.cfg.links||{}).includes(o.id),mine=h('button',{type:'button',class:'txtb gwide',style:'margin-top:14px',onclick:()=>{scope=myPerson().id;scopeTouched=true;render()}},'See my numbers');
+  const c=o.credit,cr=flowSec.rank==='credit';
+  if(cr&&c&&c.s>=300&&c.s<=850){const bd=bandOf(c.s);
+    box.replaceChildren(h('div',{class:'lbl'},o.name+'\u2019s credit score'),h('div',{class:'crtop'},h('b',{},String(c.s)),h('span',{},h('b',{},bd[1]),h('small',{},bd[0]+' to '+bd[2]+' on the FICO scale'))),
+      h('div',{class:'crbar',role:'img','aria-label':c.s+' on a scale from 300 to 850'},h('i',{style:'left:'+Math.min(98,Math.max(2,(c.s-300)/5.5))+'%'})),h('div',{class:'rkscale'},h('span',{},'300'),h('span',{},'850')),
+      h('div',{class:'hint'},c.b+' \u00b7 '+creditDay(c.d)),h('div',{class:'hint'},o.name+' chose to show this here. Only '+o.name+' can change it.'),mine);return}
+  const what=cr?'credit score':flowSec.rank==='progress'?'progress':'net worth';
+  box.replaceChildren(h('div',{class:'phero'},o.name+'\u2019s '+(flowSec.rank?what:'numbers')+(flowSec.rank?' is':' are')+' private'),
+    h('div',{class:'gmute'},!joined?o.name+' hasn\u2019t joined with an account yet. After joining with your code, '+o.name+' can keep their own numbers.'
+      :cr?o.name+' sees it on their own phone. To show it here, '+o.name+' can open Credit there and turn on \u201cShow my score to '+myPerson().name+'.\u201d'
+      :o.name+' sees '+(flowSec.rank?'it':'them')+' on their own phone.'),mine);
 }
 
 /* ---------- copying between budgets ---------- */

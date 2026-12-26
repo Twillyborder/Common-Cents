@@ -780,6 +780,7 @@ function showPage(p){
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
   document.body.classList.toggle('fc',plan||page==='rank'||page==='cash');
   if(typeof renderCash==='function')renderCash();
+  try{renderOther()}catch(e){console.error(e)}
   if(typeof flowApply==='function')flowApply(page);
   try{renderScopeNote(ym(view))}catch(e){}
   window.scrollTo(0,0);
@@ -1616,6 +1617,7 @@ function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
+  try{renderOther()}catch(e){console.error(e)}
   renderBills();renderQuick();renderTags();renderData();renderIncome();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
