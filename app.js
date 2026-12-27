@@ -803,6 +803,7 @@ const SECS=[
   {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
   {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
+  {k:'help',ic:'🛟',n:'Help',el:()=>$('helpcard')},
   {k:'remind',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
   {k:'split',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]}
@@ -1187,16 +1188,20 @@ function enterHousehold(hid){
     }));
   }
 }
+let leaving=false;   // true while this person is leaving a budget themselves
 function startHouseholds(){
   if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
   unsubHouses=backend.myHouseholds(authUser.uid,list=>{
+      const lost=activeHid&&list.length&&list.some(x=>x.owner===authUser.uid)&&!list.some(x=>x.id===activeHid)&&houseList.some(x=>x.id===activeHid&&x.owner!==authUser.uid)&&!leaving?houseNamed(activeHid):'';
       houseList=list;
+      if(lost)setTimeout(()=>toast('You no longer have access to \u201c'+lost+'\u201d. This is your own budget.'),900);
       const j=takeJoin();
       if(j){
-        if(list.some(x=>x.id===j)){switchTo(j);resolveHousehold();return}
-        pendingHid=j;store('cc-ask',j);
+        const have=list.find(x=>(x.code||x.id)===j);
+        if(have){switchTo(have.id);resolveHousehold();return}
+        pendingHid=j;                       // the code, until the server answers with the budget it opens
         (list.length?Promise.resolve():createPersonal()).then(()=>backend.joinHousehold(authUser.uid,j))
-          .then(()=>{if(homeOf())linkHome(j,0)})
+          .then(id=>{store('cc-ask',id);if(pendingHid===j)pendingHid=id;if(homeOf())linkHome(id,0);if(houseList.some(x=>x.id===id))resolveHousehold()})
           .catch(e=>{if(pendingHid===j)pendingHid=null;if(!/no budget found/i.test(e.message))try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
         return;
       }
@@ -1207,7 +1212,7 @@ function startHouseholds(){
 
 /* ----- settings: account & sharing card ----- */
 function renderAccount(){
-  renderBudgets();
+  renderBudgets();renderHelp();
   const box=$('acct'),L=t=>h('div',{class:'lbl',style:'margin-bottom:8px'},t);
   if(!backend){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},
@@ -1221,13 +1226,14 @@ function renderAccount(){
     return;
   }
   if(!authUser||!activeHid){box.replaceChildren();return}
-  const cbtn=gBtn('Share my code',()=>sendInvite(activeHid,cbtn)),own=activeHid===homeOf(),links=Object.values(state.cfg.links||{}),on=people().filter(p=>links.includes(p.id)).map(p=>p.name);
+  const code=codeFor(activeHid),cbtn=gBtn('Share my code',()=>{const c=codeFor(activeHid);if(c)sendInvite(c,cbtn)}),own=activeHid===homeOf(),links=Object.values(state.cfg.links||{}),on=people().filter(p=>links.includes(p.id)).map(p=>p.name);
   cbtn.style.width='100%';
   box.replaceChildren(...[
     L('Share this budget'),
-    h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},fmtCode(activeHid))),cbtn,
+    h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},code?fmtCode(code):'\u2026')),cbtn,
+    isOwner(activeHid)?gBtn('Get a new code',()=>askNewCode(activeHid),'link'):null,
     h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Nobody can get in without it, so share it only with people you trust.'),
-    on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null,
+    whoBox(activeHid)||(on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null),
     h('div',{style:'font-size:14px;margin-top:12px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
     h('div',{class:'gact',style:'margin-top:10px'},
       gBtn('Enter someone\u2019s code',gateWelcome,'txtb'),

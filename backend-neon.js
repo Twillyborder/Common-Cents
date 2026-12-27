@@ -314,10 +314,17 @@ export async function createBackend(cfg){
       let got=false;
       const load=async()=>{
         try{
-          const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal'),api('/members?select=household_id')]);
+          const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal,code'),api('/members?select=household_id')]);
           const n={};mm.forEach(m=>n[m.household_id]=(n[m.household_id]||0)+1);
-          const list=hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,count:n[h.id]||1}));
-          if(!stop){got=true;if(cache){cache.houses=list;saveCache()}cb(list)}
+          const list=hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,code:h.code||h.id,count:n[h.id]||1}));
+          if(!stop){
+            got=true;
+            if(list.length){                                     // no longer in a budget: forget its copy and stop trying to save to it
+              const ids=new Set(list.map(x=>x.id));
+              Object.keys(pollers).forEach(k=>{if(!ids.has(k)&&!brandNew.has(k)&&!pollers[k].subs.size){clearInterval(pollers[k].timer);pollers[k].q.clear();delete pollers[k]}});
+              if(cache&&cache.rows)Object.keys(cache.rows).forEach(k=>{if(!ids.has(k)&&!brandNew.has(k))delete cache.rows[k]});
+            }
+            if(cache){cache.houses=list;saveCache()}cb(list)}
         }catch(e){if(!stop)(onError||console.error)(e)}
       };
       load();loaders.add(load);const t=setInterval(()=>{if(!document.hidden)load()},15000);
@@ -333,6 +340,18 @@ export async function createBackend(cfg){
     },
     focus(hid){focus=hid},
     async memberCount(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.length},
+    async members(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id&order=joined_at');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.map(x=>x.user_id)},
+    async newCode(hid){const c=await api('/rpc/reset_code',{method:'POST',body:JSON.stringify({hid})});reloadHouses();return c},
+    async removeMember(hid,uid){const c=await api('/rpc/remove_member',{method:'POST',body:JSON.stringify({hid,uid})});reloadHouses();return c},
+    /* asks for the password again, so nobody holding an unlocked phone can do this */
+    async deleteAccount(pw){
+      const was=user;await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email:was.email,password:pw})});await newJwt();
+      await api('/rpc/delete_account',{method:'POST',body:'{}'});
+      Object.values(pollers).forEach(p=>{clearInterval(p.timer);p.q.clear()});Object.keys(pollers).forEach(k=>delete pollers[k]);
+      user=null;jwt=null;bearer=null;dropCache();
+      try{Object.keys(localStorage).filter(k=>/^(cc-|cc_|b5030-|budget-5030)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+      emit();
+    },
     /* a complete, confirmed copy of a budget, with anything still waiting to be saved on top */
     async readAll(hid,mayBeNew){
       const p=poller(hid),m={};(await allRows(hid)).forEach(r=>{m[r.kind+'/'+r.id]=r.data});

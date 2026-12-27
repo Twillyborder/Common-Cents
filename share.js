@@ -7,6 +7,8 @@ const NWF=['age','assets','assetList','nwHist','credit'],KINDS=['expense','goal'
 const homeOf=()=>{const x=authUser&&houseList.find(x=>x.personal&&x.owner===authUser.uid);return x?x.id:''};
 /* true when the open budget belongs to someone else, or was made separately */
 const isShared=()=>!!authUser&&!!activeHid&&!!homeOf()&&homeOf()!==activeHid;
+/* the code people join with. It can change; the budget's id never does. */
+const codeFor=id=>(houseList.find(x=>x.id===id)||{}).code||'';
 const houseNamed=id=>(houseList.find(x=>x.id===id)||{}).name||'the shared budget';
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
@@ -109,9 +111,9 @@ const linkHome=(to,at)=>Promise.resolve(backend.db(homeOf()).doc('budgetcfg/main
 async function joinWith(code,err,btn){
   err.textContent='';const c=cleanCode(code);
   if(c.length<6){err.textContent='Enter the code you were given.';return}
-  if(c===homeOf()){err.textContent='That is your own code. Give it to the person you want to budget with.';return}
+  if(c===codeFor(homeOf())){err.textContent='That is your own code. Give it to the person you want to budget with.';return}
   btn.disabled=true;
-  try{const was=houseList.some(x=>x.id===c);if(!was)store('cc-ask',c);await backend.joinHousehold(authUser.uid,c);if(!was&&homeOf())linkHome(c,0);switchTo(c)}
+  try{const was=houseList.some(x=>x.code===c),id=await backend.joinHousehold(authUser.uid,c);if(!was){store('cc-ask',id);if(homeOf())linkHome(id,0)}switchTo(id)}
   catch(e){store('cc-ask',null);err.textContent=(e&&e.message)||'Could not join. Try again.';btn.disabled=false}
 }
 const codeInput=()=>h('input',{placeholder:'Code',id:'join-code','aria-label':'Code',autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase;letter-spacing:.12em'});
@@ -124,7 +126,7 @@ function gateNew(){
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I have a code'),code,err,b),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m starting fresh'),h('p',{class:'gmute',style:'margin:0 0 10px'},'Your budget is private. Only people you give your code to can join it.'),own));
 }
-const sendInvite=(hid,btn)=>sendText('Join my budget','Join my budget on Sown. Tap this link:\n'+location.origin+location.pathname+'?join='+hid+'\n\nOr sign in and enter my code: '+fmtCode(hid),fmtCode(hid),btn);
+const sendInvite=(code,btn)=>sendText('Join my budget','Join my budget on Sown. Tap this link:\n'+location.origin+location.pathname+'?join='+code+'\n\nOr sign in and enter my code: '+fmtCode(code),fmtCode(code),btn);
 /* the app itself, for anyone: never contains a budget code */
 const appLink=()=>location.origin+location.pathname+'?new=1';
 const sendApp=btn=>sendText('Sown','I use Sown to budget. Create your own free account here:\n'+appLink()+'\n\nTip: on iPhone, open it in Safari, then tap Share and Add to Home Screen.',appLink(),btn);
@@ -177,6 +179,7 @@ async function leaveSheet(x0){
     try{
       if(del&&await backend.memberCount(x.id)>1){close();leaveSheet(x0);toast('Someone just joined this budget');return}
       if(copy&&keep.checked)await runCopy(x.id,homeOf(),{newer:true});
+      leaving=true;setTimeout(()=>{leaving=false},20000);
       if(del)await backend.deleteHousehold(x.id);else await backend.leaveHousehold(authUser.uid,x.id);
       if(x.id===activeHid){$('settings').hidden=true;if(homeOf()&&homeOf()!==x.id){try{localStorage.setItem('cc-hid',homeOf())}catch(e){}switchTo(homeOf())}else{try{localStorage.removeItem('cc-hid')}catch(e){}}}
       close();toast((del?'Deleted ':'You left ')+x.name+(copy&&keep.checked?'. A copy is in your own budget.':''));
@@ -189,4 +192,64 @@ async function leaveSheet(x0){
       copy?h('label',{class:'pswitch'},keep,h('span',{},h('b',{},'Save a copy in my own budget first'),h('small',{},'Keeps every expense, bill, goal and payoff.'))):null,err,
       h('div',{class:'btns',style:'margin-top:14px'},h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:()=>{if(!go_.disabled)close()}},'Cancel'),go_)));
   addEventListener('keydown',key);document.body.append(ov);
+}
+
+/* ---------- who is in this budget, a new code, removing someone ---------- */
+const isOwner=hid=>!!authUser&&(houseList.find(x=>x.id===hid)||{}).owner===authUser.uid;
+const nameOfUser=uid=>{const id=(state.cfg.links||{})[uid],p=id&&people().find(p=>p.id===id);return p?p.name:'Someone who just joined'};
+/* one question, one red button */
+function askSheet(title,text,label,run,extra){
+  if(document.querySelector('.leavebox'))return;blurNow();
+  const err=h('div',{class:'err',role:'alert'}),close=()=>{ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape'&&!b.disabled)close()};
+  const b=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--bad);color:#fff;padding:0;height:44px',onclick:async()=>{
+    b.disabled=true;err.textContent='';b.textContent='One moment\u2026';
+    try{await run();close()}catch(e){err.textContent=authMsg(e);b.disabled=false;b.textContent=label}
+  }},label);
+  const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'alertdialog','aria-label':title},h('div',{class:'leavebox'},
+    h('div',{style:'font-size:18px;font-weight:700;margin-bottom:6px'},title),...[].concat(text).map(t=>h('div',{class:'gmute',style:'margin-bottom:10px'},t)),extra||null,err,
+    h('div',{class:'btns',style:'margin-top:14px'},h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:()=>{if(!b.disabled)close()}},'Cancel'),b)));
+  addEventListener('keydown',key);document.body.append(ov);return ov;
+}
+function askNewCode(hid){
+  askSheet('Get a new code?',['Your old code and any invite links you sent will stop working right away.','Everyone already in the budget stays in it, and nothing in it changes.'],'Get a new code',async()=>{await backend.newCode(hid);toast('Your code was changed')});
+}
+function askRemove(hid,uid){
+  const n=nameOfUser(uid);
+  askSheet('Remove '+n+'?',[n+' will lose access to \u201c'+houseNamed(hid)+'\u201d right away. Your code will change too, so the old one can\u2019t be used to get back in.','Everything already in the budget stays, including what '+n+' added. '+n+' keeps their own account and private budget.'],'Remove',async()=>{
+    await backend.removeMember(hid,uid);WHO.key='';
+    const l={...(state.cfg.links||{})};if(l[uid]&&activeHid===hid){delete l[uid];setCfg({links:l})}
+    toast(n+' was removed and your code was changed');
+  });
+}
+/* the list of people, only for the owner, refreshed when someone joins or leaves */
+const WHO={key:'',ids:[]};
+function whoBox(hid){
+  const x=houseList.find(x=>x.id===hid);if(!x||!isOwner(hid)||x.count<2)return null;
+  const box=h('div',{class:'whobox'}),draw=()=>box.replaceChildren(h('div',{class:'lbl'},'People in this budget'),...WHO.ids.map(u=>h('div',{class:'whorow'},h('b',{},u===authUser.uid?nameOfUser(u)+' (you)':nameOfUser(u)),u===authUser.uid?null:h('button',{type:'button',class:'txtb',onclick:()=>askRemove(hid,u)},'Remove'))));
+  const key=hid+'|'+x.count;
+  if(WHO.key===key)draw();
+  else backend.members(hid).then(l=>{WHO.key=key;WHO.ids=l;draw()}).catch(()=>{});
+  return box;
+}
+
+/* ---------- help, and deleting your account ---------- */
+const SUPPORT='support@sownbudget.com';
+function renderHelp(){
+  let box=$('helpcard');
+  if(!box){box=h('div',{class:'card',id:'helpcard'});$('datacard').after(box)}
+  if(box.firstChild&&box.dataset.u===(authUser?authUser.uid:''))return;
+  box.dataset.u=authUser?authUser.uid:'';
+  const link=(t,href)=>h('a',{class:'txtb gwide helplink',href},t);
+  box.replaceChildren(...[h('div',{class:'lbl'},'Need help?'),h('div',{class:'hint',style:'margin:6px 0 10px'},'Questions, problems or ideas: write to '+SUPPORT+'. Never send your password.'),
+    link('Email support','mailto:'+SUPPORT+'?subject='+encodeURIComponent('Help with Sown')),h('div',{style:'height:8px'}),link('Privacy Policy','privacy.html'),
+    authUser&&backend&&!localOnly()?h('div',{class:'appbox'},h('div',{class:'lbl'},'Delete my account'),h('div',{class:'hint'},'Permanently erases your account and your own budget. You can download a copy first in Export.'),h('button',{type:'button',class:'link',style:'color:var(--bad)',onclick:askDelete},'Delete my account')):null].filter(Boolean));
+}
+function askDelete(){
+  const pw=h('input',{type:'password',placeholder:'Your password',autocomplete:'current-password','aria-label':'Your password'}),sure=h('input',{type:'checkbox'});
+  const shared=houseList.some(x=>x.count>1);
+  askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added and your first name on them.']:[]),'Delete forever',async()=>{
+    if(!sure.checked)throw new Error('Tick the box first.');
+    if(!pw.value)throw new Error('Enter your password.');
+    await backend.deleteAccount(pw.value);$('settings').hidden=true;toast('Your account was deleted');
+  },h('div',{},h('label',{class:'pswitch'},sure,h('span',{},h('b',{},'I understand this is permanent'))),pw));
 }
