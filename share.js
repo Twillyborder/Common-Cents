@@ -120,17 +120,17 @@ let askCode=false;
 function gateNew(){
   const code=codeInput(),err=h('div',{class:'err',style:'min-height:18px'}),b=gBtn('Join their budget',()=>joinWith(code.value,err,b));
   const own=gBtn('Start my own budget',()=>{hideGate();render()});own.style.width='100%';
-  showGate(h('h2',{},'Hi, '+authUser.name),h('p',{class:'gmute'},'Are you budgeting with someone who already uses Common Cents?'),
+  showGate(h('h2',{},'Hi, '+authUser.name),h('p',{class:'gmute'},'Are you budgeting with someone who already uses Sown?'),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I have a code'),code,err,b),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m starting fresh'),h('p',{class:'gmute',style:'margin:0 0 10px'},'Your budget is private. Only people you give your code to can join it.'),own));
 }
-const sendInvite=(hid,btn)=>sendText('Join my budget','Join my budget on Common Cents. Tap this link:\n'+location.origin+location.pathname+'?join='+hid+'\n\nOr sign in and enter my code: '+fmtCode(hid),fmtCode(hid),btn);
+const sendInvite=(hid,btn)=>sendText('Join my budget','Join my budget on Sown. Tap this link:\n'+location.origin+location.pathname+'?join='+hid+'\n\nOr sign in and enter my code: '+fmtCode(hid),fmtCode(hid),btn);
 /* the app itself, for anyone: never contains a budget code */
 const appLink=()=>location.origin+location.pathname+'?new=1';
-const sendApp=btn=>sendText('Common Cents','I use Common Cents to budget. Create your own free account here:\n'+appLink()+'\n\nTip: on iPhone, open it in Safari, then tap Share and Add to Home Screen.',appLink(),btn);
+const sendApp=btn=>sendText('Sown','I use Sown to budget. Create your own free account here:\n'+appLink()+'\n\nTip: on iPhone, open it in Safari, then tap Share and Add to Home Screen.',appLink(),btn);
 function shareAppBox(){
   const b=gBtn('Send the app',()=>sendApp(b),'txtb gwide');
-  return[h('div',{class:'appbox'},h('div',{class:'lbl'},'Share the app'),h('div',{class:'hint'},'Send Common Cents to anyone. They make their own account and their own private budget. This link never gives access to yours.'),b)];
+  return[h('div',{class:'appbox'},h('div',{class:'lbl'},'Share the app'),h('div',{class:'hint'},'Send Sown to anyone. They make their own account and their own private budget. This link never gives access to yours.'),b)];
 }
 async function sendText(title,msg,plain,btn){
   const was=btn.textContent;

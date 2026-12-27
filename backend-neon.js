@@ -1,4 +1,4 @@
-/* Common Cents cloud backend: Neon Auth (accounts) + Neon Data API (data), plain fetch, no libraries.
+/* Sown cloud backend: Neon Auth (accounts) + Neon Data API (data), plain fetch, no libraries.
    Loaded by backend-loader.js only when config.js has the Neon URLs.
 
    Tables (all protected by row-level security so only members of a budget can see it):

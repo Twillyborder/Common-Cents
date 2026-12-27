@@ -960,8 +960,9 @@ function authMsg(e){
 let resetFirst=false;   // a password reset link was opened while signed in: no other screen may cover or close it
 function showGate(...kids){
   if(resetFirst&&kids[0]!==resetFirst)return;
+  $('gatebox').classList.toggle('hero',!!kids[0]&&kids[0].className==='hello');
   $('gatebox').replaceChildren(
-    h('div',{class:'gbrand'},h('img',{src:'icons/icon.svg',width:'44',height:'44',alt:''}),h('b',{},'Common Cents')),
+    h('div',{class:'gbrand'},h('img',{src:'icons/icon.svg',width:'44',height:'44',alt:''}),h('b',{},'Sown'),h('span',{},'Small habits grow.')),
     ...kids.filter(Boolean));
   $('gate').hidden=false;
 }
@@ -983,7 +984,7 @@ function gateAuth(mode,msg){
       else await backend.signIn(email.value.trim(),pw.value);
     }catch(e){err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
-  const kids=[h('h2',{},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
+  const kids=[h('h2',{class:'hello'},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
     h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
     form];
   if(backend.google)kids.push(h('div',{class:'gor'},'or'),
@@ -993,7 +994,7 @@ function gateAuth(mode,msg){
     try{await backend.resetPassword(email.value.trim());err.textContent='If that account exists, a reset email is on its way.'}catch(e){err.textContent=authMsg(e)}
   }));
   if(up)kids.splice(3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
-  kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):gLink(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up')));
+  kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):h('div',{style:'margin-top:12px'},gBtn(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   kids.push(gLink('Continue without an account (this device only)',()=>{
     try{localStorage.setItem('cc-local','1')}catch(e){}
@@ -1014,7 +1015,7 @@ function gateReset(token,signedIn){
     go_.disabled=true;
     try{await backend.completeReset(token,pw.value);
       if(!signedIn)return gateAuth('in','Password changed. Sign in with your new password.');
-      const d=resetFirst=h('h2',{},'Password changed');showGate(d,h('p',{class:'gmute'},'If you use Common Cents from your Home Screen, open it there and sign in with the new password.'),gBtn('Continue',on))}
+      const d=resetFirst=h('h2',{},'Password changed');showGate(d,h('p',{class:'gmute'},'If you use Sown from your Home Screen, open it there and sign in with the new password.'),gBtn('Continue',on))}
     catch(e){err.textContent=authMsg(e);go_.disabled=false}
   }},pw,err,go_),gLink(signedIn?'Keep my current password':'Back to sign in',()=>signedIn?on():gateAuth('in')));
 }
@@ -1594,7 +1595,7 @@ function openWizard(){
   const skip=h('button',{type:'button',class:'txtb',style:'margin-top:8px;width:100%',onclick:finish},'Skip for now');
   const shell=(...kids)=>{wizOv.querySelector('.wiz').replaceChildren(h('div',{class:'dots'},...[0,1,2].map(i=>h('i',{class:i<=step?'on':''}))),...kids)};
   const s0=()=>{step=0;const inc=h('input',{inputmode:'decimal',placeholder:'e.g. 4200','aria-label':'Monthly take-home income'});const er=h('div',{class:'err'});
-    shell(h('h2',{},'Welcome to Common Cents'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
+    shell(h('h2',{},'Welcome to Sown'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
         setCfg({people:people().map(p=>p.id===P.id?{...p,income:c}:p)});s1()}},'Next'),skip,authUser&&!isShared()?gLink('I have someone\u2019s code',()=>{wizOv.remove();wizOv=null;gateWelcome()}):null);setTimeout(()=>inc.focus(),50)};
   const PRE=[{n:'Balanced',d:'50% fixed \u00b7 30% spending \u00b7 10% savings \u00b7 10% investing',v:[50,30,10,10]},{n:'Saver',d:'45% fixed \u00b7 25% spending \u00b7 15% savings \u00b7 15% investing',v:[45,25,15,15]},{n:'Frugal',d:'50% fixed \u00b7 20% spending \u00b7 15% savings \u00b7 15% investing',v:[50,20,15,15]}];
@@ -1984,9 +1985,9 @@ function remICS(time){
   if(d.getHours()*60+d.getMinutes()>=hh*60+mm)d.setDate(d.getDate()+1);
   const p2=n=>String(n).padStart(2,'0'),day=d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
   const now=new Date(),stamp=now.getUTCFullYear()+p2(now.getUTCMonth()+1)+p2(now.getUTCDate())+'T'+p2(now.getUTCHours())+p2(now.getUTCMinutes())+'00Z';
-  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Common Cents//Reminders//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sown//Reminders//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',
     'UID:common-cents-daily-reminder@commoncents','DTSTAMP:'+stamp,'DTSTART:'+day+'T'+p2(hh)+p2(mm)+'00','DURATION:PT15M','RRULE:FREQ=DAILY',
-    'SUMMARY:Log today\u2019s expenses (Common Cents)','DESCRIPTION:Open Common Cents and add what you spent today.',
+    'SUMMARY:Log today\u2019s expenses (Sown)','DESCRIPTION:Open Sown and add what you spent today.',
     'BEGIN:VALARM','TRIGGER:PT0S','ACTION:DISPLAY','DESCRIPTION:Log today\u2019s expenses','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n';
 }
 function remDownload(){

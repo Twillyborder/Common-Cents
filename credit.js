@@ -85,7 +85,7 @@ function renderCredit(){
       h('button',{type:'button',class:'ib','aria-label':'Delete score '+e.s+' from '+creditDay(e.d),onclick:async()=>{if(await changeCredit(v=>({...v,list:v.list.filter(o=>o.id!==e.id)})))toast('Score deleted',()=>changeCredit(v=>({...v,list:[...v.list,e]})))}},'\u2715')))):null;
   const rep=h('div',{class:'card'},h('b',{},'Check your reports too'),h('p',{class:'gmute',style:'margin:4px 0 8px'},'Look for accounts you don\u2019t recognize. You can get free reports from Equifax, Experian and TransUnion every week.'),
     h('a',{href:'https://www.annualcreditreport.com',target:'_blank',rel:'noopener noreferrer',class:'crlink'},'Open AnnualCreditReport.com'),
-    h('div',{class:'hint'},(sharingScore()&&!solo()?'People in this budget can see your latest score.':'Only you can see your scores, even if you share a budget.')+' Common Cents does not check your credit.'));
+    h('div',{class:'hint'},(sharingScore()&&!solo()?'People in this budget can see your latest score.':'Only you can see your scores, even if you share a budget.')+' Sown does not check your credit.'));
   box.replaceChildren(...[top,form,hist,rep].filter(Boolean));
 }
 const creditDay=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};

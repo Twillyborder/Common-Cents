@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Common Cents",
-  "short_name": "Common Cents",
+  "name": "Sown",
+  "short_name": "Sown",
   "description": "Shared 50/30/20 budget tracker with goals, payoffs and growth forecasts.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#14181f",
-  "theme_color": "#14181f",
+  "background_color": "#0f5f4a",
+  "theme_color": "#0f5f4a",
   "categories": [
     "finance",
     "productivity"

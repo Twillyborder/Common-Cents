@@ -1,4 +1,4 @@
-# Common Cents
+# Sown
 
 A shared budget app you can install on a phone. Accounts and live sync run on Neon.
 

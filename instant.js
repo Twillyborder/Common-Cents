@@ -1,4 +1,4 @@
-/* Instant alerts: the phone tells Common Cents about a purchase as it happens, and a notification comes back.
+/* Instant alerts: the phone tells Sown about a purchase as it happens, and a notification comes back.
    Uses the same review list and pop-up as bank transactions in premium.js. */
 const IA={key:'',set:null,push:'',busy:false,msg:'',open:''};
 const iUrl=()=>(PCFG.instantUrl||'').replace(/\/+$/,'');
@@ -22,7 +22,7 @@ async function pushSave(){
 }
 async function pushOn(){
   const p=await Notification.requestPermission();      // must be the first thing after the tap
-  if(p!=='granted')throw new Error(p==='denied'?'Notifications are blocked. Turn them on for Common Cents in your phone\u2019s settings.':'Notifications were not turned on.');
+  if(p!=='granted')throw new Error(p==='denied'?'Notifications are blocked. Turn them on for Sown in your phone\u2019s settings.':'Notifications were not turned on.');
   await pushSave();
 }
 async function pushOff(){
@@ -63,9 +63,9 @@ function renderInstant(){
   const btn=(t,fn,c)=>{const b=gBtn(t,fn,c);b.disabled=IA.busy;return b},put=(...k)=>box.replaceChildren(...k.flat().filter(Boolean));
   const open=(k,t,...x)=>{const d=h('details',{},h('summary',{},t),...x);d.open=IA.open===k;d.addEventListener('toggle',()=>{if(d.open)IA.open=k;else if(IA.open===k)IA.open=''});return d};
   const err=IA.msg?h('div',{class:'err',role:'alert',style:'margin:10px 0'},IA.msg):null;
-  const top=[h('div',{class:'phero'},'Know the moment you spend'),h('div',{class:'gmute'},'Your phone tells Common Cents about a purchase, and you get a notification to choose its category.')];
+  const top=[h('div',{class:'phero'},'Know the moment you spend'),h('div',{class:'gmute'},'Your phone tells Sown about a purchase, and you get a notification to choose its category.')];
   if(DEMO){put(top,btn('Pretend I just bought gas',()=>iaDo(async()=>{await PM.api.later();await premLoad();closeSettings();flowSec.budget='overview';go('budget')})),h('div',{class:'hint'},'Setup steps show in the real app.'));return}
-  const pushStep=!pushCan()&&isIOS&&!onHome()?h('p',{class:'gmute'},'On iPhone, first add Common Cents to your Home Screen: open it in Safari, tap Share, then Add to Home Screen. Open it from there and come back to this page.')
+  const pushStep=!pushCan()&&isIOS&&!onHome()?h('p',{class:'gmute'},'On iPhone, first add Sown to your Home Screen: open it in Safari, tap Share, then Add to Home Screen. Open it from there and come back to this page.')
     :!pushCan()?h('p',{class:'gmute'},'This browser can\u2019t show notifications. Purchases will still be waiting when you open the app.')
     :IA.push==='on'?h('div',{class:'prow3'},h('span',{},h('b',{},'On for this phone')),btn('Turn off',()=>iaDo(pushOff),'txtb')):btn('Turn on notifications',()=>iaDo(pushOn));
   const link=IA.key?iUrl()+'/spend?k='+IA.key+'&p=':'';

@@ -1,4 +1,4 @@
-/* Common Cents instant alerts. One small Neon Function with no libraries.
+/* Sown instant alerts. One small Neon Function with no libraries.
    GET  /       the public key browsers need to turn on notifications
    GET  /spend?k=KEY&p=AMOUNT MERCHANT   the simplest way for a phone automation to report a purchase
    POST /spend  the same as JSON: {key, merchant, amount, card} or {key, text}
@@ -93,8 +93,8 @@ export function createAlerts({sql,appUrl,send=fetch,now=()=>Date.now()}){
     }
     if(b&&b.line!==undefined)try{b.line=decodeURIComponent(b.line.replace(/\+/g,' '))}catch(e){}
     const key=clean(b&&b.key,100),who=key&&(await sql('UPDATE spend_keys SET last_used_at=now() WHERE key_hash=$1 RETURNING user_id,tz',[crypto.createHash('sha256').update(key).digest('hex')]))[0];
-    if(!who)return[401,{error:'That key does not work. Make a new one in Common Cents.'}];
-    if(b.test)return[200,{ok:true,status:'test',sent:await notify(who.user_id,{title:'Common Cents alerts are on',body:'Purchases will show up here.'})}];
+    if(!who)return[401,{error:'That key does not work. Make a new one in Sown.'}];
+    if(b.test)return[200,{ok:true,status:'test',sent:await notify(who.user_id,{title:'Sown alerts are on',body:'Purchases will show up here.'})}];
     /* kept so the app can show what last arrived from the phone, and why it was or wasn't added */
     const note=(s,t='')=>sql('UPDATE spend_keys SET last_note=$2,last_note_at=now() WHERE user_id=$1',[who.user_id,(s+'|'+t).slice(0,160)]);
     const app=!!clean(b.text,500),x=app?parseText(b.text):b.line!==undefined?parseLine(b.line):{cents:parseAmount(b.amount),name:clean(b.merchant,80)||'Card purchase'};
