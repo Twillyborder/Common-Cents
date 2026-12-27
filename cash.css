@@ -3,7 +3,7 @@ body.cashpg #seg,body.cashpg #scopenote,body.cashpg #today{display:none!importan
 .cashtop{text-align:center}.cashbal{font-size:42px;font-weight:750;line-height:1.15;margin:4px 0 14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cashbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
 .cashbtns button{height:54px;border:0;border-radius:14px;font-size:17px;font-weight:700;cursor:pointer}
-.cashin{background:#15803d;color:#fff}.cashout{background:var(--ink);color:var(--card)}
+.cashin{background:#15803d;color:#fff}.cashout{background:var(--ink);color:var(--bg)}
 .cashtop .link{min-height:44px}
 .cashbars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:112px;margin-top:6px;text-align:center;font-size:12px;color:var(--mute)}
 .cashbars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}.cashbars i{display:block;width:100%;max-width:30px;background:#16a34a;border-radius:5px 5px 0 0;margin:3px 0 4px}.cashbars i.zero{background:var(--line)}
