@@ -314,7 +314,7 @@ export async function createBackend(cfg){
       let got=false;
       const load=async()=>{
         try{
-          const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal,code'),api('/members?select=household_id')]);
+          const [hh,mm]=await Promise.all([api('/households?select=id,name,owner,personal,code').catch(e=>{if(e.status!==400&&e.status!==404)throw e;return api('/households?select=id,name,owner,personal')}),api('/members?select=household_id')]);
           const n={};mm.forEach(m=>n[m.household_id]=(n[m.household_id]||0)+1);
           const list=hh.map(h=>({id:h.id,name:h.name||'Our budget',owner:h.owner||null,personal:!!h.personal,code:h.code||h.id,count:n[h.id]||1}));
           if(!stop){
