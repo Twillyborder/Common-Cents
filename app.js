@@ -954,13 +954,15 @@ function authMsg(e){
 }
 
 /* ----- full-screen gate: sign in, create/join a budget, who are you ----- */
+let resetFirst=false;   // a password reset link was opened while signed in: no other screen may cover or close it
 function showGate(...kids){
+  if(resetFirst&&kids[0]!==resetFirst)return;
   $('gatebox').replaceChildren(
     h('div',{class:'gbrand'},h('img',{src:'icons/icon.svg',width:'44',height:'44',alt:''}),h('b',{},'Common Cents')),
     ...kids.filter(Boolean));
   $('gate').hidden=false;
 }
-function hideGate(){$('gate').hidden=true}
+function hideGate(){if(resetFirst)return;$('gate').hidden=true}
 const gBtn=(label,fn,cls)=>h('button',{type:'button',class:cls||'addbtn',onclick:fn},label);
 const gLink=(label,fn)=>h('button',{type:'button',class:'link',style:'display:block;margin:10px auto 0',onclick:fn},label);
 
@@ -997,17 +999,21 @@ function gateAuth(mode,msg){
   showGate(...kids);
 }
 
-function gateReset(token){
+function gateReset(token,signedIn){
+  const on=()=>location.replace(location.pathname);
   const pw=h('input',{type:'password',placeholder:'New password (8+ characters)',autocomplete:'new-password'});
   const err=h('div',{class:'err',style:'min-height:20px;margin:6px 0'});
   const go_=h('button',{type:'submit',class:'addbtn',style:'width:100%'},'Save new password');
-  showGate(h('h2',{},'Choose a new password'),h('form',{class:'gform',onsubmit:async ev=>{
+  const head=h('h2',{},'Choose a new password');if(signedIn)resetFirst=head;
+  showGate(head,h('form',{class:'gform',onsubmit:async ev=>{
     ev.preventDefault();err.textContent='';
     if(pw.value.length<8){err.textContent='Use at least 8 characters.';return}
     go_.disabled=true;
-    try{await backend.completeReset(token,pw.value);gateAuth('in','Password changed. Sign in with your new password.')}
+    try{await backend.completeReset(token,pw.value);
+      if(!signedIn)return gateAuth('in','Password changed. Sign in with your new password.');
+      const d=resetFirst=h('h2',{},'Password changed');showGate(d,h('p',{class:'gmute'},'If you use Common Cents from your Home Screen, open it there and sign in with the new password.'),gBtn('Continue',on))}
     catch(e){err.textContent=authMsg(e);go_.disabled=false}
-  }},pw,err,go_),gLink('Back to sign in',()=>gateAuth('in')));
+  }},pw,err,go_),gLink(signedIn?'Keep my current password':'Back to sign in',()=>signedIn?on():gateAuth('in')));
 }
 function gateWelcome(){
   const canCancel=!!activeHid,code=codeInput(),jerr=h('div',{class:'err',style:'min-height:18px'});
@@ -2036,7 +2042,7 @@ async function init(){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
       if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else gateAuth('in');
-    }else if(!was||was.uid!==u.uid){startHouseholds()}
+    }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}if(!was||was.uid!==u.uid)startHouseholds()}
   });
 }
 renderLayoutCard();

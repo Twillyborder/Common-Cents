@@ -14,7 +14,13 @@ export async function createBackend(cfg){
   const POLL_MS=cfg.pollMs||DEFAULT_POLL_MS;
   const AUTH=cfg.authUrl.replace(/\/+$/,''), API=cfg.apiUrl.replace(/\/+$/,'');
   const KEY='cc_neon_session';
+  /* Sign-in goes through our relay (server/signin), which hands back the session as a token. Phones block cookies from
+     other sites, so relying on the sign-in service's own cookie would drop people straight back to an empty form.
+     bearer = that token, or 'cookie' on a device that signed in the old way and whose browser does allow the cookie. */
+  const RELAY=(cfg.signinUrl||'').replace(/\/+$/,'');
   let bearer=null; try{bearer=localStorage.getItem(KEY)}catch(e){}
+  if(RELAY&&bearer&&!bearer.includes('session_token='))bearer='cookie';
+  const keepBearer=v=>{bearer=v;try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY)}catch(e){}};
   let user=null, jwt=null, jwtExp=0;
   const authCbs=new Set();
   const emit=()=>authCbs.forEach(cb=>{try{cb(user)}catch(e){console.error(e)}});
@@ -37,12 +43,13 @@ export async function createBackend(cfg){
     catch(e){throw new Error(c.signal.aborted?'The server is taking too long. Try again.':(e&&e.message)||'No connection')}
     finally{clearTimeout(t)}
   }
-  async function authFetch(path,opts={}){
+  async function authFetch(path,opts={},old=bearer==='cookie'){
+    const relay=!!RELAY&&!old;
     const headers={'Content-Type':'application/json',...(opts.headers||{})};
-    if(bearer)headers.Authorization='Bearer '+bearer;
-    const {r,txt}=await timed(AUTH+path,{credentials:'include',...opts,headers},opts.method?50000:20000);
+    if(bearer&&bearer!=='cookie')headers.Authorization='Bearer '+bearer;
+    const {r,txt}=await timed((relay?RELAY:AUTH)+path,{credentials:relay?'omit':'include',...opts,headers},opts.method?50000:20000);
     const tok=r.headers.get('set-auth-token');
-    if(tok){bearer=tok;try{localStorage.setItem(KEY,tok)}catch(e){}}
+    if(tok&&(relay||!RELAY))keepBearer(tok);
     let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok){const e=new Error((j&&(j.message||j.error))||('Sign-in failed ('+r.status+')'));e.code=j&&j.code;e.status=r.status;throw e}
     return {j,headers:r.headers};
@@ -262,8 +269,9 @@ export async function createBackend(cfg){
     checking=loadSession().then(()=>{checking=null;if(!user||user.uid!==(shown&&shown.uid)){shown=user;emit()}});
   }else if(bearer)await loadSession();
   else{ // nobody has signed in on this phone: show the sign-in screen now, and wake the server while they type
-    authFetch('/get-session').then(({j,headers})=>{
-      if(user||!(j&&j.user))return;
+    authFetch('/get-session',{},true).then(({j,headers})=>{
+      if(user||(RELAY&&bearer)||!(j&&j.user))return;
+      if(RELAY)keepBearer('cookie');
       const t=headers.get('set-auth-jwt');if(t){jwt=t;jwtExp=parseExp(t)}
       user=toUser(j.user);cacheFor(user);shown=user;emit();
     }).catch(()=>{});
@@ -276,12 +284,19 @@ export async function createBackend(cfg){
     google:false,
 
     onAuth(cb){authCbs.add(cb);setTimeout(()=>cb(user),0);return()=>authCbs.delete(cb)},
-    async signIn(email,pw){await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession();emit()},
+    async signIn(email,pw){
+      if(RELAY)bearer=null;   // always start clean, never with a leftover session
+      await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession();
+      if(!user)throw new Error('Your password is right, but this phone could not stay signed in. Try again.');
+      shown=user;emit();
+    },
     async signUp(name,email,pw){
+      if(RELAY)bearer=null;
       await authFetch('/sign-up/email',{method:'POST',body:JSON.stringify({name,email,password:pw})});
       await loadSession();
       if(!user){await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession()}
-      emit();
+      if(!user)throw new Error('Your account was made. Sign in to continue.');
+      shown=user;emit();
     },
     async signInGoogle(){throw new Error('Google sign-in is not turned on.')},
     async resetPassword(email){

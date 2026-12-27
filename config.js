@@ -3,6 +3,7 @@
 window.COMMON_CENTS_CONFIG={
   neon:{
     authUrl:"https://ep-square-mud-bmbv5xok.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth",
+    signinUrl:"https://br-hidden-sunset-bmbpaydy-signin.compute.c-18.us-east-1.aws.neon.tech",
     apiUrl:"https://ep-square-mud-bmbv5xok.apirest.c-18.us-east-1.aws.neon.tech/neondb/rest/v1"
   },
   /* Premium. While functionUrl is empty, Premium, bank linking and the banner stay hidden. See server/SETUP.md. */
