@@ -124,10 +124,13 @@ function monthData(key,sc){
   list.forEach(e=>{if(tot[e.group]!=null)tot[e.group]+=amt(e,sc)});
   return{list,tot};
 }
+/* only bills and spending can go over budget. Saving or investing more than planned is a win. */
+const isOver=(g,a,b)=>a>b&&g.k!=='save'&&g.k!=='invest';
+const extraText=(g,c)=>fmt(c)+(g.k==='save'?' extra saved \u{1F389}':' extra invested \u{1F389}');
 function monthStatus(key,sc){
   const {list,tot}=monthData(key,sc);
   if(income(sc)<=0||!list.length)return'none';
-  return GROUPS.some(g=>tot[g.k]>budgetOf(g,sc))?'over':'met';
+  return GROUPS.some(g=>isOver(g,tot[g.k],budgetOf(g,sc)))?'over':'met';
 }
 /* first day each group went over its budget, in date order */
 function crossings(key,sc){
@@ -138,7 +141,7 @@ function crossings(key,sc){
   for(const e of list){
     const g=GROUPS.find(x=>x.k===e.group);if(!g)continue;
     run[g.k]+=amt(e,sc);
-    if(run[g.k]>budgetOf(g,sc)&&!flag[g.k]){flag[g.k]=e.date;(days[e.date]=days[e.date]||[]).push(g.n)}
+    if(isOver(g,run[g.k],budgetOf(g,sc))&&!flag[g.k]){flag[g.k]=e.date;(days[e.date]=days[e.date]||[]).push(g.n)}
   }
   return{days,flag};
 }
@@ -200,7 +203,7 @@ function renderAlert(key){
     box.replaceChildren('Set your monthly income to see budgets. ',h('button',{type:'button',class:'link',onclick:openIncome},'Set income'));return;
   }
   const {tot}=monthData(key,scope),{flag}=crossings(key,scope);
-  const overs=GROUPS.filter(g=>tot[g.k]>budgetOf(g,scope));
+  const overs=GROUPS.filter(g=>isOver(g,tot[g.k],budgetOf(g,scope)));
   if(!overs.length){box.hidden=true;box.replaceChildren();return}
   box.className='alert';box.hidden=false;
   box.replaceChildren(...overs.map(g=>h('div',{},minus(),
@@ -211,12 +214,12 @@ function renderGroups(key,tot){
   const totA=GROUPS.reduce((s,g)=>s+tot[g.k],0);
   const totB=GROUPS.reduce((s,g)=>s+budgetOf(g,scope),0);
   $('totline').replaceChildren(
-    h('b',{class:totA<=totB?'ok':'over'},fmt(totA)),
+    h('b',{class:totA>totB&&GROUPS.some(g=>isOver(g,tot[g.k],budgetOf(g,scope)))?'over':'ok'},fmt(totA)),
     h('span',{style:'color:var(--mute)'},' / '),h('b',{},fmt(totB)));
   const each=scope==='all'?people().map(p=>({p,tot:monthData(key,p.id).tot})):null;
   const sp=splitTot(key,scope);
   $('groups').replaceChildren(...GROUPS.map(g=>{
-    const b=budgetOf(g,scope),a=tot[g.k],isOk=a<=b;
+    const b=budgetOf(g,scope),a=tot[g.k],isOk=!isOver(g,a,b);
     const used=b>0?Math.min(100,a/b*100):(a>0?100:0);
     return h('div',{class:'g'},
       h('div',{class:'row'},
@@ -226,7 +229,7 @@ function renderGroups(key,tot){
         h('span',{class:isOk?'ok':'over'},fmt(a)),
         h('span',{class:'sl'},'/'),h('span',{},fmt(b))),
       h('div',{class:'bar'},h('i',{style:`width:${used}%;background:${isOk?'var(--ok)':'var(--bad)'}`})),
-      h('div',{class:'sub'},isOk?fmt(b-a)+' left':fmt(a-b)+' over budget'),
+      h('div',{class:'sub'},isOk?(a>b?extraText(g,a-b):fmt(b-a)+' left'):fmt(a-b)+' over budget'),
       (people().length>1&&sp.pers[g.k]+sp.sh[g.k]>0)?h('div',{class:'split'},h('span',{},'Personal '+fmt(sp.pers[g.k])),h('span',{},chip('shared'),fmt(sp.sh[g.k])+(scope==='all'?'':' your share'))):null,
       each?h('div',{class:'split'},each.map(x=>h('span',{},chip(x.p.id),fmt(x.tot[g.k])+' / '+fmt(budgetOf(g,x.p.id))))):null);
   }));
@@ -1703,7 +1706,7 @@ function buildReport(key,sc){
   const {list,tot}=monthData(key,sc);
   const rows=GROUPS.map(g=>({g,a:tot[g.k],b:repBudget(snap,g,sc)}));
   const totA=rows.reduce((s,r)=>s+r.a,0),totB=rows.reduce((s,r)=>s+r.b,0);
-  const overs=rows.filter(r=>r.a>r.b);
+  const overs=rows.filter(r=>isOver(r.g,r.a,r.b)),extra=rows.reduce((s,r)=>s+(r.a>r.b&&!isOver(r.g,r.a,r.b)?r.a-r.b:0),0);
   const status=(totB<=0||!list.length)?'none':overs.length?'over':'met';
   const flag=crossings(key,sc).flag||{};
   const items=g=>list.filter(e=>e.group===g.k).map(e=>({e,c:amt(e,sc)})).sort((x,y)=>y.c-x.c);
@@ -1732,12 +1735,12 @@ function buildReport(key,sc){
   if(why.length&&spare&&spare.b-spare.a>=why[0].over)tips.push(spare.g.n+' had '+fmt(spare.b-spare.a)+' left over. If '+why[0].r.g.n+' is often too tight, you can shift a few percent between them in Settings.');
   const pk=prevKey(key),pd=monthData(pk,sc),pA=Object.values(pd.tot).reduce((s,v)=>s+v,0);
   const prev=pd.list.length?{key:pk,a:pA}:null;
-  return{key,sc,snap,rows,totA,totB,status,why,tips:tips.slice(0,6),prev};
+  return{key,sc,snap,rows,totA,totB,extra,status,why,tips:tips.slice(0,6),prev};
 }
 function ordSuf(n){const t=n%100;if(t>=11&&t<=13)return'th';return['th','st','nd','rd'][n%10<4?n%10:0]}
 
 function reportBody(R,rerender){
-  const {rows,totA,totB,status,why,tips}=R;
+  const {rows,totA,totB,extra,status,why,tips}=R;
   const left=totB-totA;
   const out=[];
   if(people().length>1){
@@ -1748,14 +1751,15 @@ function reportBody(R,rerender){
   out.push(h('div',{class:'rp-sum '+(status==='met'?'ok':'bad')},
     h('div',{class:'rp-big'},status==='met'?'\ud83c\udf89 Budget met':'Over budget'),
     h('div',{},'Spent ',h('b',{},fmt(totA)),' of ',h('b',{},fmt(totB))),
-    h('div',{class:'rp-sub'},left>=0?fmt(left)+' left unspent':fmt(-left)+' over in total')));
+    h('div',{class:'rp-sub'},left>=0?fmt(left)+' left unspent':status==='met'?'You put away more than you planned':fmt(-left)+' over in total'),
+    extra>0?h('div',{class:'ok',style:'font-weight:700;margin-top:4px'},fmt(extra)+' extra saved and invested'):null));
   out.push(h('div',{class:'lbl',style:'margin:14px 0 6px'},'Budget breakdown'));
   rows.forEach(r=>{
-    const ok=r.a<=r.b,used=r.b>0?Math.min(100,r.a/r.b*100):(r.a>0?100:0);
+    const ok=!isOver(r.g,r.a,r.b),used=r.b>0?Math.min(100,r.a/r.b*100):(r.a>0?100:0);
     out.push(h('div',{class:'rp-row'},
       h('div',{class:'rp-h'},h('span',{},h('span',{class:'dot',style:'background:'+r.g.c}),' '+r.g.n),h('b',{class:ok?'ok':'over'},fmt(r.a)+' / '+fmt(r.b))),
       h('div',{class:'bar'},h('i',{style:'width:'+used+'%;background:'+(ok?'var(--ok)':'var(--bad)')})),
-      h('div',{class:'rp-sub'},ok?fmt(r.b-r.a)+' left':fmt(r.a-r.b)+' over')));
+      h('div',{class:'rp-sub'},ok?(r.a>r.b?extraText(r.g,r.a-r.b):fmt(r.b-r.a)+' left'):fmt(r.a-r.b)+' over')));
   });
   if(why.length){
     out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'What caused it'));
@@ -1769,12 +1773,11 @@ function reportBody(R,rerender){
     out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'How to prevent it next month'));
     out.push(h('ul',{class:'rp-tips'},tips.map(t=>h('li',{},t))));
   }else{
-    const spare=rows.reduce((s,r)=>s+Math.max(0,r.b-r.a),0);
     out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'Keep it going'));
     out.push(h('ul',{class:'rp-tips'},
-      spare>0?h('li',{},'You came in under by '+fmt(spare)+'. Moving it into Savings or Investing makes the win count.'):null,
+      left>0?h('li',{},'You came in under by '+fmt(left)+'. Moving it into Savings or Investing makes the win count.'):null,
       h('li',{},'Check your numbers on the 15th each month to stay on track.'),
-      h('li',{},'Raise a Savings or Investing goal a little, since this budget has room.')));
+      h('li',{},extra>0?'You put away more than planned. If you can keep that up, raise your Savings or Investing percentage to match.':'Raise a Savings or Investing goal a little, since this budget has room.')));
   }
   out.push(...progressPart(R));
   return out;
@@ -1811,8 +1814,8 @@ function celebrate(key,sc){
       h('h2',{},'You met your budget!'),
       h('div',{class:'rp-sub',style:'font-size:15px'},repName(key)),
       h('div',{style:'margin:12px 0 4px;font-size:15px'},'Spent ',h('b',{},fmt(R.totA)),' of ',h('b',{},fmt(R.totB))),
-      h('div',{class:'ok',style:'font-weight:800;font-size:22px'},left>0?fmt(left)+' left over':'Right on budget'),
-      h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Every group stayed within its limit. Great work!'),
+      h('div',{class:'ok',style:'font-weight:800;font-size:22px'},left>0?fmt(left)+' left over':R.extra>0?fmt(R.extra)+' extra put away':'Right on budget'),
+      h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Bills and spending stayed within their limits. Great work!'),
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{stop();ov.remove();openReport(key,sc)}},'See my report'),
       h('button',{type:'button',class:'txtb',style:'width:100%;margin-top:8px;height:44px',onclick:()=>{stop();ov.remove()}},'Close')));
   document.body.append(ov);
