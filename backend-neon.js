@@ -343,6 +343,13 @@ export async function createBackend(cfg){
     async members(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id&order=joined_at');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.map(x=>x.user_id)},
     async newCode(hid){const c=await api('/rpc/reset_code',{method:'POST',body:JSON.stringify({hid})});reloadHouses();return c},
     async removeMember(hid,uid){const c=await api('/rpc/remove_member',{method:'POST',body:JSON.stringify({hid,uid})});reloadHouses();return c},
+    /* signs in again with the current password first, so an unlocked phone is not enough, then keeps only this device signed in */
+    async changePassword(was,now){
+      await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email:user.email,password:was})});
+      await authFetch('/change-password',{method:'POST',body:JSON.stringify({currentPassword:was,newPassword:now,revokeOtherSessions:true})});
+      jwt=null;await newJwt();
+    },
+    async signOutOthers(){await authFetch('/revoke-other-sessions',{method:'POST',body:'{}'})},
     /* asks for the password again, so nobody holding an unlocked phone can do this */
     async deleteAccount(pw){
       const was=user;await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email:was.email,password:pw})});await newJwt();

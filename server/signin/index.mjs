@@ -3,7 +3,7 @@
    and gives the app the session as a token instead. It stores nothing, logs nothing, and only answers our own site. */
 const BASE=(process.env.NEON_AUTH_BASE_URL||'').replace(/\/+$/,'');
 const SITES=(process.env.SITES||'https://sownbudget.com,https://twillyborder.github.io').split(',');
-const OK={'/sign-in/email':'POST','/sign-up/email':'POST','/sign-out':'POST','/request-password-reset':'POST','/reset-password':'POST','/get-session':'GET','/token':'GET'};
+const OK={'/sign-in/email':'POST','/sign-up/email':'POST','/sign-out':'POST','/request-password-reset':'POST','/reset-password':'POST','/change-password':'POST','/revoke-other-sessions':'POST','/get-session':'GET','/token':'GET'};
 const TOKEN=/^[\w.-]*session_token=[\w.%~+\/=-]{20,600}$/;
 export async function handle(req,call=fetch){
   const o=req.headers.get('origin')||'',site=SITES.includes(o),path=new URL(req.url).pathname;

@@ -806,6 +806,7 @@ const SECS=[
   {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
   {k:'help',ic:'🛟',n:'Help',el:()=>$('helpcard')},
+  {k:'safe',ic:'🔒',n:'Privacy & security',el:()=>$('safecard')},
   {k:'remind',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
   {k:'fair',ic:'⚖️',n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
@@ -981,7 +982,7 @@ function gateAuth(mode,msg){
   const up=mode==='up';let inv=false;try{inv=!!localStorage.getItem('cc-join')}catch(e){}
   const name=h('input',{placeholder:'Your name',autocomplete:'name',maxlength:'30'});
   const email=h('input',{type:'email',placeholder:'Email',autocomplete:'email',autocapitalize:'none'});
-  const pw=h('input',{type:'password',placeholder:'Password',autocomplete:up?'new-password':'current-password'});
+  const pw=h('input',{type:'password',placeholder:up?'Password (8+ characters)':'Password',autocomplete:up?'new-password':'current-password'});
   const err=h('div',{class:'err',style:'min-height:20px;margin:6px 0'},msg||'');
   const submit=h('button',{type:'submit',class:'addbtn',style:'width:100%'},up?'Create account':'Sign in');
   const form=h('form',{class:'gform',onsubmit:async ev=>{
@@ -1002,6 +1003,7 @@ function gateAuth(mode,msg){
   }));
   if(up)kids.splice(3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
   kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):h('div',{style:'margin-top:12px'},gBtn(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')));
+  kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted and never sold. See how we protect your data'));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   kids.push(gLink('Continue without an account (this device only)',()=>{
     try{localStorage.setItem('cc-local','1')}catch(e){}
@@ -1218,7 +1220,7 @@ function startHouseholds(){
 
 /* ----- settings: account & sharing card ----- */
 function renderAccount(){
-  renderBudgets();renderHelp();renderFair();
+  renderBudgets();renderHelp();renderSafe();renderFair();
   const box=$('acct'),L=t=>h('div',{class:'lbl',style:'margin-bottom:8px'},t);
   if(!backend){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},

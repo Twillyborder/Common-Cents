@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS public.docs_history(
   kind text NOT NULL, id text NOT NULL, data jsonb NOT NULL, op text NOT NULL,
   was_saved_at timestamptz, replaced_at timestamptz NOT NULL DEFAULT now(), by_user text);
 CREATE INDEX IF NOT EXISTS docs_history_doc ON public.docs_history(household_id,kind,id,replaced_at);
+CREATE INDEX IF NOT EXISTS docs_history_age ON public.docs_history(replaced_at);
 ALTER TABLE public.docs_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.docs_history FROM PUBLIC, authenticated;
 
@@ -46,7 +47,7 @@ BEGIN
   END IF;
   IF OLD.data IS DISTINCT FROM NEW.data THEN
     INSERT INTO docs_history(household_id,kind,id,data,op,was_saved_at,by_user) VALUES(OLD.household_id,OLD.kind,OLD.id,OLD.data,'update',OLD.updated_at,auth.user_id());
-    DELETE FROM docs_history WHERE household_id=OLD.household_id AND kind=OLD.kind AND id=OLD.id AND replaced_at<now()-interval '90 days';
+    DELETE FROM docs_history WHERE replaced_at<now()-interval '90 days';   -- every budget, deleted entries too: nothing is kept past 90 days
   END IF;
   RETURN NEW;
 END $f$;
@@ -60,6 +61,8 @@ BEGIN
   IF auth.user_id() IS NULL THEN RAISE EXCEPTION 'sign-in not ready, try again'; END IF;
   RETURN EXISTS(SELECT 1 FROM members m WHERE m.household_id=hid AND m.user_id=auth.user_id());
 END $f$;
+REVOKE ALL ON FUNCTION public.is_member(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_member(text) TO authenticated;
 
 COMMIT;
 
