@@ -925,6 +925,9 @@ const localOnly=()=>{try{return localStorage.getItem('cc-local')==='1'}catch(e){
 const fmtCode=c=>(c||'').replace(/(.{5})(?=.)/g,'$1-');
 const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 (function(){try{const u=new URL(location.href),j=u.searchParams.get('join');if(j){localStorage.setItem('cc-join',cleanCode(j));u.searchParams.delete('join');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}})();
+/* a link to the app itself, with no budget attached: opens on "create account" */
+let startNew=false;
+(function(){try{const u=new URL(location.href);if(u.searchParams.has('new')){startNew=true;localStorage.removeItem('cc-join');u.searchParams.delete('new');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}})();
 let resetToken=null;
 (function(){try{const u=new URL(location.href),t=u.searchParams.get('token');if(t&&u.searchParams.get('reset')){resetToken=t;u.searchParams.delete('token');u.searchParams.delete('reset');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}})();
 function takeJoin(){let j=null;try{j=localStorage.getItem('cc-join');localStorage.removeItem('cc-join')}catch(e){}return j&&j.length>=6?j:null}
@@ -1213,23 +1216,23 @@ function renderAccount(){
   }
   if(localOnly()){
     box.replaceChildren(L('Sync'),h('div',{class:'hint',style:'margin-bottom:8px'},'You\u2019re using this device only. Sign in to share a budget and keep it in sync across phones.'),
-      gBtn('Sign in to sync',()=>{try{localStorage.setItem('cc-local','0')}catch(e){}location.reload()},'txtb'));
+      gBtn('Sign in to sync',()=>{try{localStorage.setItem('cc-local','0')}catch(e){}location.reload()},'txtb'),...shareAppBox());
     return;
   }
   if(!authUser||!activeHid){box.replaceChildren();return}
   const cbtn=gBtn('Share my code',()=>sendInvite(activeHid,cbtn)),own=activeHid===homeOf(),links=Object.values(state.cfg.links||{}),on=people().filter(p=>links.includes(p.id)).map(p=>p.name);
   cbtn.style.width='100%';
   box.replaceChildren(...[
-    L('Budget together'),
+    L('Share this budget'),
     h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},fmtCode(activeHid))),cbtn,
-    h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Share it only with people you trust.'),
+    h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Nobody can get in without it, so share it only with people you trust.'),
     on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null,
     h('div',{style:'font-size:14px;margin-top:12px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
     h('div',{class:'gact',style:'margin-top:10px'},
       gBtn('Enter someone\u2019s code',gateWelcome,'txtb'),
       isShared()?gBtn('Bring in my own expenses',async e=>{const b=e.currentTarget;b.disabled=true;try{const n=await bringMine();toast(n?'Added from your own budget':'Everything is already here')}catch(x){fail()}b.disabled=false},'txtb'):null,
       own?null:gBtn('Leave budget',()=>{const x=houseList.find(x=>x.id===activeHid);if(x)leaveSheet(x)},'link'),
-      gBtn('Sign out',()=>{$('settings').hidden=true;backend.signOut()},'link'))].filter(Boolean));
+      gBtn('Sign out',()=>{$('settings').hidden=true;backend.signOut()},'link')),...shareAppBox()].filter(Boolean));
 }
 
 function render(){try{watchMine()}catch(e){console.error(e)}renderMain();try{renderGame()}catch(e){console.error(e)}try{renderAddons()}catch(e){console.error(e)}}
@@ -2041,7 +2044,7 @@ async function init(){
     if(!u){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
-      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else gateAuth('in');
+      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew?'up':'in');startNew=false}
     }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}if(!was||was.uid!==u.uid)startHouseholds()}
   });
 }

@@ -81,3 +81,35 @@ REVOKE ALL ON FUNCTION public.can_use_doc(text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_use_doc(text,text,text) TO authenticated;
 DROP POLICY IF EXISTS docs_all ON public.docs;
 CREATE POLICY docs_all ON public.docs FOR ALL TO authenticated USING(can_use_doc(household_id,kind,id)) WITH CHECK(can_use_doc(household_id,kind,id));
+
+-- Budget codes are the only way into someone else's budget, so they must be impossible to guess or predict:
+-- 10 characters from 32, taken from the database's secure random source.
+CREATE OR REPLACE FUNCTION public.new_code() RETURNS text LANGUAGE plpgsql VOLATILE SET search_path TO 'pg_catalog','public' AS $$
+DECLARE code text; b bytea; i int; BEGIN
+  LOOP
+    code:='';b:=decode(replace(gen_random_uuid()::text,'-',''),'hex');
+    FOREACH i IN ARRAY ARRAY[0,1,2,3,4,5,10,11,12,13] LOOP code:=code||substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',1+get_byte(b,i)%32,1); END LOOP;
+    EXIT WHEN NOT EXISTS(SELECT 1 FROM households WHERE id=code);
+  END LOOP;
+  RETURN code;
+END $$;
+REVOKE ALL ON FUNCTION public.new_code() FROM PUBLIC;
+CREATE OR REPLACE FUNCTION public.create_household(hname text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE code text; BEGIN
+  IF auth.user_id() IS NULL THEN RAISE EXCEPTION 'not signed in'; END IF;
+  code:=new_code();
+  INSERT INTO households(id,name,owner) VALUES(code,coalesce(nullif(trim(hname),''),'Our budget'),auth.user_id()::text);
+  INSERT INTO members(household_id,user_id) VALUES(code,auth.user_id());
+  RETURN code;
+END $$;
+CREATE OR REPLACE FUNCTION public.ensure_personal_household(hname text) RETURNS TABLE(pid text,is_new boolean) LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE uid text:=auth.user_id(); code text; BEGIN
+  IF uid IS NULL THEN RAISE EXCEPTION 'not signed in'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('personal:'||uid));
+  SELECT h.id INTO code FROM households h JOIN members m ON m.household_id=h.id AND m.user_id=uid WHERE h.personal AND h.owner=uid LIMIT 1;
+  IF code IS NOT NULL THEN RETURN QUERY SELECT code,false; RETURN; END IF;
+  code:=new_code();
+  INSERT INTO households(id,name,owner,personal) VALUES(code,coalesce(nullif(trim(hname),''),'My budget'),uid,true);
+  INSERT INTO members(household_id,user_id) VALUES(code,uid);
+  RETURN QUERY SELECT code,true;
+END $$;

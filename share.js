@@ -122,12 +122,20 @@ function gateNew(){
   const own=gBtn('Start my own budget',()=>{hideGate();render()});own.style.width='100%';
   showGate(h('h2',{},'Hi, '+authUser.name),h('p',{class:'gmute'},'Are you budgeting with someone who already uses Common Cents?'),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'I have a code'),code,err,b),
-    h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m starting fresh'),own));
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'I\u2019m starting fresh'),h('p',{class:'gmute',style:'margin:0 0 10px'},'Your budget is private. Only people you give your code to can join it.'),own));
 }
-async function sendInvite(hid,btn){
-  const link=location.origin+location.pathname+'?join='+hid,msg='Join my budget on Common Cents. Tap this link:\n'+link+'\n\nOr sign in and enter my code: '+fmtCode(hid),was=btn.textContent;
-  try{if(navigator.share){await navigator.share({title:'Join my budget',text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(msg);btn.textContent='Copied'}catch(e){btn.textContent=fmtCode(hid)}
+const sendInvite=(hid,btn)=>sendText('Join my budget','Join my budget on Common Cents. Tap this link:\n'+location.origin+location.pathname+'?join='+hid+'\n\nOr sign in and enter my code: '+fmtCode(hid),fmtCode(hid),btn);
+/* the app itself, for anyone: never contains a budget code */
+const appLink=()=>location.origin+location.pathname+'?new=1';
+const sendApp=btn=>sendText('Common Cents','I use Common Cents to budget. Create your own free account here:\n'+appLink()+'\n\nTip: on iPhone, open it in Safari, then tap Share and Add to Home Screen.',appLink(),btn);
+function shareAppBox(){
+  const b=gBtn('Send the app',()=>sendApp(b),'txtb gwide');
+  return[h('div',{class:'appbox'},h('div',{class:'lbl'},'Share the app'),h('div',{class:'hint'},'Send Common Cents to anyone. They make their own account and their own private budget. This link never gives access to yours.'),b)];
+}
+async function sendText(title,msg,plain,btn){
+  const was=btn.textContent;
+  try{if(navigator.share){await navigator.share({title,text:msg});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(msg);btn.textContent='Copied'}catch(e){btn.textContent=plain}
   setTimeout(()=>{btn.textContent=was},2500);
 }
 /* ---------- joining ---------- */
