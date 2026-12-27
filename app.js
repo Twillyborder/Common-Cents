@@ -1579,7 +1579,7 @@ function renderData(){
 }
 
 /* net worth history */
-const snapPerson=P=>{const k=ym(new Date());return[...(P.nwHist||[]).filter(x=>x.m!==k),{m:k,a:assetsOf(P),d:debtsOf(P)}].sort((a,b)=>a.m<b.m?-1:1).slice(-120)};
+const snapPerson=P=>{const k=ym(new Date());return[...(P.nwHist||[]).filter(x=>x.m!==k),{m:k,a:assetsOf(P),d:debtsOf(P)}].sort((a,b)=>a.m<b.m?-1:1)};
 function setNW(field,v){
   const P=nwPerson(),n={...P,[field]:v};n.nwHist=snapPerson(n);saveNW(n);
 }
@@ -1737,7 +1737,7 @@ function buildReport(key,sc){
 function ordSuf(n){const t=n%100;if(t>=11&&t<=13)return'th';return['th','st','nd','rd'][n%10<4?n%10:0]}
 
 function reportBody(R,rerender){
-  const {rows,totA,totB,status,why,tips,prev}=R;
+  const {rows,totA,totB,status,why,tips}=R;
   const left=totB-totA;
   const out=[];
   if(people().length>1){
@@ -1757,7 +1757,6 @@ function reportBody(R,rerender){
       h('div',{class:'bar'},h('i',{style:'width:'+used+'%;background:'+(ok?'var(--ok)':'var(--bad)')})),
       h('div',{class:'rp-sub'},ok?fmt(r.b-r.a)+' left':fmt(r.a-r.b)+' over')));
   });
-  if(prev){const d=totA-prev.a;out.push(h('div',{class:'rp-sub',style:'margin-top:10px'},'Compared with '+repName(prev.key)+': you spent '+fmt(Math.abs(d))+(d>0?' more':d<0?' less':' (the same)')+'.'))}
   if(why.length){
     out.push(h('div',{class:'lbl',style:'margin:16px 0 6px'},'What caused it'));
     why.forEach(w=>{
@@ -1777,6 +1776,7 @@ function reportBody(R,rerender){
       h('li',{},'Check your numbers on the 15th each month to stay on track.'),
       h('li',{},'Raise a Savings or Investing goal a little, since this budget has room.')));
   }
+  out.push(...progressPart(R));
   return out;
 }
 function closeReport(){
@@ -1904,9 +1904,10 @@ function renderRepList(){
   let box=$('replist');
   if(!box){const m=$('p-cal');if(!m)return;box=h('div',{class:'card',id:'replist'});m.append(box)}
   const sc=solo()?people()[0].id:(scope||'all'),cur=ym(new Date()),now=new Date();
-  const rows=[];
-  for(let i=1;i<=24;i++){
-    const key=ym(new Date(now.getFullYear(),now.getMonth()-i,1)),R=buildReport(key,sc);
+  const rows=[],first=firstKey(sc)||cur;
+  for(let i=1;i<=1200;i++){
+    const key=ym(new Date(now.getFullYear(),now.getMonth()-i,1));if(key<first)break;
+    const R=buildReport(key,sc);
     if(R.status==='none')continue;
     rows.push(h('button',{type:'button',class:'rp-btn',onclick:()=>openReport(key,sc)},
       h('span',{class:'pi'},R.status==='met'?'\ud83c\udf89':'\ud83d\udcc4'),
