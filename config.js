@@ -2,7 +2,7 @@
    your data is protected by sign-in and database row-level security. */
 window.COMMON_CENTS_CONFIG={
   /* When set, the old github.io address sends everyone to the new one. Turn on only after the new address works. */
-  movedTo:"",
+  movedTo:"https://sownbudget.com/",
   neon:{
     authUrl:"https://ep-square-mud-bmbv5xok.neonauth.c-18.us-east-1.aws.neon.tech/neondb/auth",
     signinUrl:"https://br-hidden-sunset-bmbpaydy-signin.compute.c-18.us-east-1.aws.neon.tech",
