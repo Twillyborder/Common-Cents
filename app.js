@@ -226,7 +226,7 @@ function renderGroups(key,tot){
         h('span',{class:'sl'},'/'),h('span',{},fmt(b))),
       h('div',{class:'bar'},h('i',{style:`width:${used}%;background:${isOk?'var(--ok)':'var(--bad)'}`})),
       h('div',{class:'sub'},isOk?fmt(b-a)+' left':fmt(a-b)+' over budget'),
-      (sp.pers[g.k]+sp.sh[g.k]>0)?h('div',{class:'split'},h('span',{},'Personal '+fmt(sp.pers[g.k])),h('span',{},chip('shared'),fmt(sp.sh[g.k])+(scope==='all'?'':' your share'))):null,
+      (people().length>1&&sp.pers[g.k]+sp.sh[g.k]>0)?h('div',{class:'split'},h('span',{},'Personal '+fmt(sp.pers[g.k])),h('span',{},chip('shared'),fmt(sp.sh[g.k])+(scope==='all'?'':' your share'))):null,
       each?h('div',{class:'split'},each.map(x=>h('span',{},chip(x.p.id),fmt(x.tot[g.k])+' / '+fmt(budgetOf(g,x.p.id))))):null);
   }));
 }
