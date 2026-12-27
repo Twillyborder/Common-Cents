@@ -132,4 +132,4 @@ export function createAlerts({sql,appUrl,send=fetch,now=()=>Date.now()}){
     return new Response(JSON.stringify(j),{status:s,headers:h});
   }};
 }
-export default createAlerts({sql:neon(process.env.DATABASE_URL||'postgres://x.y/z'),appUrl:process.env.APP_URL||'https://twillyborder.github.io/Common-Cents/'});
+export default createAlerts({sql:neon(process.env.DATABASE_URL||'postgres://x.y/z'),appUrl:process.env.APP_URL||'https://sownbudget.com/'});

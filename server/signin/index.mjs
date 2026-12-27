@@ -2,7 +2,7 @@
    iPhones block cookies from other websites, so the app can't keep Neon Auth's cookie. This passes sign-in calls through
    and gives the app the session as a token instead. It stores nothing, logs nothing, and only answers our own site. */
 const BASE=(process.env.NEON_AUTH_BASE_URL||'').replace(/\/+$/,'');
-const SITES=(process.env.SITES||'https://twillyborder.github.io').split(',');
+const SITES=(process.env.SITES||'https://sownbudget.com,https://twillyborder.github.io').split(',');
 const OK={'/sign-in/email':'POST','/sign-up/email':'POST','/sign-out':'POST','/request-password-reset':'POST','/reset-password':'POST','/get-session':'GET','/token':'GET'};
 const TOKEN=/^[\w.-]*session_token=[\w.%~+\/=-]{20,600}$/;
 export async function handle(req,call=fetch){

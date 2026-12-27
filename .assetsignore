@@ -1,0 +1,5 @@
+.*
+*.md
+server
+wrangler.jsonc
+node_modules

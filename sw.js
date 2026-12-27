@@ -1,8 +1,8 @@
 /* Sown service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v35';
+const CACHE='common-cents-v36';
 const SHELL=[
-  './','index.html','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','share.css','cash.js','cash.css','premium.css','demo.js','config.js','backend-loader.js','backend-neon.js','privacy.html','manifest.json',
+  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','share.css','cash.js','cash.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
@@ -32,7 +32,7 @@ self.addEventListener('fetch',e=>{
       const net=fetch(req).then(res=>{
         if(res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy))}
         return res;
-      }).catch(()=>hit||(req.mode==='navigate'?caches.match('index.html'):undefined));
+      }).catch(()=>hit||(req.mode==='navigate'?caches.match('./'):undefined));
       return hit||net;
     }));
 });

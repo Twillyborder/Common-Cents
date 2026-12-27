@@ -2037,6 +2037,12 @@ async function init(){
   showPage(location.hash.slice(1));
   fcSyncInputs(true);render();syncFields();
   $('gate').hidden=false;
+  if(window.CC_MOVING)return;
+  if(window.CC_BRING){                         // a budget kept only on this phone, carried over from the old address
+    const go=await new Promise(ok=>showGate(h('h2',{},'Use this budget?'),h('p',{class:'gmute'},'This is the budget that was saved on your phone at the old address. It stays on this device only until you create an account.'),
+      gBtn('Use this budget',()=>ok(true)),gLink('Start fresh instead',()=>ok(false))));
+    if(go)window.CC_BRING();
+  }
   backend=await (window.CC_BACKEND||Promise.resolve(null));
   if(!backend||localOnly()){hideGate();startLocal();return}
   if(backend.onSync)backend.onSync(setStatus);

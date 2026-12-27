@@ -1,0 +1,10 @@
+{
+  // Cloudflare hosting for sownbudget.com. Every push to main publishes.
+  "name": "sown",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./", "html_handling": "auto-trailing-slash" },
+  "routes": [
+    { "pattern": "sownbudget.com", "custom_domain": true },
+    { "pattern": "www.sownbudget.com", "custom_domain": true }
+  ]
+}
