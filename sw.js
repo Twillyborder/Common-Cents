@@ -1,8 +1,8 @@
 /* Sown service worker: caches the app shell so it works offline.
    Bump CACHE whenever you change any file below so installed copies update. */
-const CACHE='common-cents-v39';
+const CACHE='common-cents-v40';
 const SHELL=[
-  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','share.css','cash.js','cash.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
+  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','share.css','cash.js','cash.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
@@ -26,6 +26,7 @@ self.addEventListener('fetch',e=>{
   // Also cache the Firebase SDK files so the app still starts offline after the first visit.
   const sdk=url.hostname==='www.gstatic.com'&&url.pathname.startsWith('/firebasejs/');
   if(!sameOrigin&&!sdk)return;
+  if(url.pathname.endsWith('.mp4'))return;   // videos play straight from the web
   if(url.pathname.startsWith('/__/'))return;   // Firebase Hosting auth helper paths: never cache
   e.respondWith(
     caches.match(req,{ignoreSearch:true}).then(hit=>{

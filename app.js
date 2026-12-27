@@ -97,13 +97,14 @@ const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 function income(sc){const P=people();return sc==='all'?P.reduce((t,p)=>t+(p.income||0),0):((person(sc)||{}).income||0)}
 function budgetOf(g,sc){return Math.round(income(sc)*pct(g)/100)}
 const splitIds=e=>Array.isArray(e.split)&&e.split.length?e.split:people().map(p=>p.id);
-/* cents of this expense that count toward scope sc (shared expenses split evenly) */
+/* cents of this expense that count toward scope sc (shared expenses use the split they were logged with) */
 function amt(e,sc){
   if(sc==='all'||(solo()&&person(sc)))return e.cents;   // a budget with one person always shows everything in it
   if(e.who!=='shared')return(e.who||'a')===sc?e.cents:0;
   let ids=splitIds(e).filter(person);if(!ids.length)ids=people().map(p=>p.id);
   const i=ids.indexOf(sc);
   if(i<0)return 0;
+  if(e.pcts){const x=sharePart(e,ids,sc);if(x!==null)return x}
   const n=ids.length,base=Math.floor(e.cents/n),rem=e.cents-base*n;
   return base+(i<rem?1:0);
 }
@@ -282,7 +283,7 @@ function renderList(list){
       GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
     out.push(h('div',{class:'ex'},
       h('div',{class:'bar4',style:'background:'+g.c}),
-      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(e.tag?' · #'+e.tag:'')+(e.bill?' · recurring':''))),
+      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(e.bill?' · recurring':''))),
       h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),sel,
         h('button',{type:'button',class:'x',onclick:()=>{blurNow();editingExp=e.id;render()}},'Edit'),
         h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(e.cents),()=>deleteExpense(e.id))},'Delete'))));
@@ -434,11 +435,11 @@ function renderSeg(){
     render();}},o.n)));
 }
 function renderWhoSelects(){
-  const P=people(),sig=P.map(p=>p.id+':'+p.name).join('|');
+  const P=people(),sig=P.map(p=>p.id+':'+p.name).join('|')+togName();
   if(!person(me))me=P[0].id;
-  if(sig===whoSig)return;whoSig=sig;
+  if(sig===whoSig)return;whoSig=sig;setTimeout(()=>fSplit&&fSplit.draw(),0);
   const fw=$('f-who'),cur=fw.value||me;
-  fw.replaceChildren(...P.map(p=>h('option',{value:p.id},p.name)),...(solo()?[]:[h('option',{value:'shared'},'Together (split evenly)')]));
+  fw.replaceChildren(...P.map(p=>h('option',{value:p.id},p.name)),...(solo()?[]:[h('option',{value:'shared'},togName())]));
   fw.value=((cur==='shared'&&!solo())||person(cur))?cur:me;
   const gw=$('g-who'),gc=gw.value||'shared';
   gw.replaceChildren(...(solo()?[]:[h('option',{value:'shared'},'Shared (together)')]),...P.map(p=>h('option',{value:p.id},p.name)));
@@ -492,11 +493,11 @@ function editRow(e){
   const nmI=h('input',{class:'full',value:e.name,maxlength:'80','aria-label':'Expense name'});
   const amI=h('input',{value:(e.cents/100).toFixed(2),inputmode:'decimal','aria-label':'Amount'});
   const dI=h('input',{type:'date',value:e.date,'aria-label':'Date'});
-  const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together (split evenly)'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
+  const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',list:'tag-list'});
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
-  const er=h('div',{class:'err'});
+  const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
   const save=()=>{
     const c=parseMoney(amI.value);
     if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
@@ -504,11 +505,12 @@ function editRow(e){
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
     const tgv=tgI.value.trim().slice(0,30);if(tgv)n.tag=tgv;else delete n.tag;
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
-    if(n.who==='shared'){if(e.who!=='shared'||!Array.isArray(n.split))n.split=people().map(p=>p.id)}else delete n.split;
+    if(sp.bad()){er.textContent='The split must add up to 100%.';return}
+    if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
     const [yy,mm]=n.date.split('-').map(Number);view=new Date(yy,mm-1,1);
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();
   };
-  return h('div',{class:'form card'},...[nmI,amI,dI,gS,wS,tgI,pyI,er].filter(Boolean),
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,wS,sp.el,tgI,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -806,6 +808,7 @@ const SECS=[
   {k:'help',ic:'🛟',n:'Help',el:()=>$('helpcard')},
   {k:'remind',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
+  {k:'fair',ic:'⚖️',n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
   {k:'split',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]}
 ];
 const secEls=s=>[].concat(s.el()||[]).filter(Boolean);
@@ -864,21 +867,24 @@ function fillPay(){
 }
 $('f-pay').addEventListener('change',()=>{fPayTouched=true});
 $('f-name').addEventListener('input',fillPay);
+const fSplit=splitLine($('f-who'),()=>parseMoney($('f-amt').value)||0);
+$('f-who').after(fSplit.el);$('f-amt').addEventListener('input',()=>fSplit.redraw());
 $('form').addEventListener('submit',ev=>{
   ev.preventDefault();
   const c=parseMoney($('f-amt').value),date=$('f-date').value||ymd(new Date());
   if(isNaN(c)||c<=0){$('err').textContent='Enter an amount greater than 0.';return}
+  if(fSplit.bad()){$('err').textContent='The split must add up to 100%.';return}
   $('err').textContent='';
   const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     name:($('f-name').value.trim()||'Expense').slice(0,80),cents:c,group:$('f-group').value,
     who:$('f-who').value,date,created:Date.now()};
   const tg=($('f-tag').value||'').trim().slice(0,30);if(tg)e.tag=tg;
-  if(e.who==='shared')e.split=people().map(p=>p.id);
+  stampSplit(e,fSplit.own());
   setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
   addExpense(e);toast('Expense added'+payNote(e));
-  fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';
+  fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fSplit.reset();
 });
 
 function syncFields(){
@@ -1212,7 +1218,7 @@ function startHouseholds(){
 
 /* ----- settings: account & sharing card ----- */
 function renderAccount(){
-  renderBudgets();renderHelp();
+  renderBudgets();renderHelp();renderFair();
   const box=$('acct'),L=t=>h('div',{class:'lbl',style:'margin-bottom:8px'},t);
   if(!backend){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},
@@ -1468,7 +1474,7 @@ function runBills(){
       const id='r-'+b.id+'-'+key,date=billDate(b,key);
       if(date<=today&&!state.expenses[id]&&!skip.includes(id)){
         const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
-        if(b.tag)e.tag=b.tag;if(e.who==='shared')e.split=people().map(p=>p.id);
+        if(b.tag)e.tag=b.tag;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
         setPay(e,guessPay(e.name));
         state.expenses[id]=e;persistExp(e);changed=true;
       }
@@ -1487,7 +1493,7 @@ function renderBills(){
     const gr_=h('select',{class:'full','aria-label':'Group'},GROUPS.map(g=>h('option',{value:g.k},g.n)));gr_.value='fixed';
     const wh_=h('select',{class:'full','aria-label':'Paid by'});
     const tg_=h('input',{class:'full',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag'});
-    const er_=h('div',{class:'err'});
+    const er_=h('div',{class:'err'}),bs_=splitLine(wh_,()=>parseMoney(am_.value)||0);am_.addEventListener('input',()=>bs_.redraw());
     const add=h('button',{type:'button',class:'addbtn',style:'grid-column:1/-1',onclick:()=>{
       const c=parseMoney(am_.value),d=parseInt(dy_.value,10);
       if(!nm_.value.trim()){er_.textContent='Give the bill a name.';return}
@@ -1496,18 +1502,21 @@ function renderBills(){
       er_.textContent='';blurNow();
       const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:nm_.value.trim().slice(0,80),cents:c,day:d,group:gr_.value,who:wh_.value,start:ym(new Date())};
       const tg=tg_.value.trim().slice(0,30);if(tg)b.tag=tg;
+      if(bs_.bad()){er_.textContent='The split must add up to 100%.';return}
+      if(b.who==='shared'&&bs_.own())b.pcts={...bs_.own()};
+      bs_.reset();
       setCfg({bills:[...bills(),b]});
       nm_.value=am_.value=dy_.value=tg_.value='';runBills();
     }},'Add recurring bill');
-    billUI={list:h('div'),wh:wh_,form:h('div',{class:'billform'},nm_,am_,dy_,gr_,wh_,tg_,er_,add)};
+    billUI={list:h('div'),wh:wh_,form:h('div',{class:'billform'},nm_,am_,dy_,gr_,wh_,bs_.el,tg_,er_,add),sp:bs_};
     box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Recurring bills'),
       h('div',{class:'hint',style:'margin:0 0 6px'},'Rent, subscriptions and other fixed payments. They are added to your budget automatically on their day each month.'),
       billUI.list,billUI.form);
   }
   const ui=billUI;
   if(!typingIn(box)){const cur=ui.wh.value;
-    ui.wh.replaceChildren(...people().map(p=>h('option',{value:p.id},p.name)),...(solo()?[]:[h('option',{value:'shared'},'Together (split evenly)')]));
-    ui.wh.value=(cur==='shared'&&!solo())||person(cur)?cur:myPerson().id}
+    ui.wh.replaceChildren(...people().map(p=>h('option',{value:p.id},p.name)),...(solo()?[]:[h('option',{value:'shared'},togName())]));
+    ui.wh.value=(cur==='shared'&&!solo())||person(cur)?cur:myPerson().id;ui.sp.draw()}
   ui.list.replaceChildren(...(bills().length?bills().map(b=>{const g=GROUPS.find(x=>x.k===b.group)||GROUPS[0];
     return h('div',{class:'billrow'},h('b',{},b.name+' \u00b7 '+fmt(b.cents)),
       h('button',{type:'button',class:'x',onclick:()=>askConfirm('Remove this recurring bill?',b.name+' \u00b7 '+fmt(b.cents)+' on day '+b.day+'. Past expenses stay.',()=>setCfg({bills:bills().filter(x=>x.id!==b.id)}))},'Remove'),
@@ -1525,7 +1534,7 @@ function quickList(){
 }
 function quickAdd(o){
   const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:o.name,cents:o.cents,group:o.group,who:fixWho(o.who),date:ymd(now),created:Date.now()};
-  if(o.tag)e.tag=o.tag;if(e.who==='shared')e.split=people().map(p=>p.id);
+  if(o.tag)e.tag=o.tag;stampSplit(e);
   view=new Date(now.getFullYear(),now.getMonth(),1);addExpense(e);
   toast('Added '+o.name+' '+fmt(o.cents),()=>deleteExpense(e.id));
 }

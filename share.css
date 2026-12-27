@@ -15,3 +15,19 @@ body:not(.rkother) #rk-other{display:none}
 .whorow:last-child{border:0}
 .helplink{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .leavebox input[type=password]{width:100%;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}
+.fairline[hidden]{display:none}
+.fairline{grid-column:1/-1;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.fairline .fairctl,.fairline .lbl{width:100%}
+.fairctl{padding:6px 0}
+.fairctl input[type=range]{width:100%;height:36px;accent-color:var(--acc);padding:0;border:0;background:none}
+.fairnames{display:flex;justify-content:space-between;color:var(--ink)}
+.fairnames div:last-child{text-align:right}
+.fairnames b,.fairnames span{display:block}
+.fairnames b{font-size:16px}.fairnames span{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.fairopt{display:block;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);cursor:pointer}
+.fairopt.on{border-color:var(--acc)}
+.fairopt b{display:block;font-size:16px}.fairopt span{font-size:13px;color:var(--mute)}
+.fairex{margin:8px 0 6px;font-size:15px;font-weight:600}
+.vidbox{align-items:center;justify-content:center;padding:16px}
+.vidbox>div{display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-height:100%}
+.vidbox video{display:block;max-width:100%;max-height:calc(100vh - 90px);border-radius:18px;background:#0f5f4a}

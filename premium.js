@@ -95,7 +95,7 @@ function twin(x,list){
 function toExpense(x,c){
   const b=billOf(x),pays=b&&!state.expenses[billExpId(b,x)]?b:null;   // paying a bill takes that bill's place for the month, so it can't be counted twice
   const e={id:pays?billExpId(b,x):'bk-'+x.id,...(pays?{bill:b.id}:{}),name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
-  if(c.t)e.tag=c.t;setPay(e,c.p!==undefined?c.p:guessPay(c.n));if(e.who==='shared')e.split=people().map(p=>p.id);return e;
+  if(c.t)e.tag=c.t;setPay(e,c.p!==undefined?c.p:guessPay(c.n));stampSplit(e);return e;
 }
 /* save the expense first, then mark it done: if saving fails it stays in the review list.
    The id comes from the bank, so a repeat can never add it twice. */
@@ -170,7 +170,7 @@ function popKey(e){if(e.key==='Escape')popLater()}
 function openPop(x,count){
   const c=prefill(x),known=!!ruleOf(x),dup=twin(x,Object.values(state.expenses));
   const name=h('input',{id:'pop-name',maxlength:'80',value:c.n,autocomplete:'off'}),tag=h('input',{id:'pop-tag',maxlength:'30',value:c.t,list:'tag-list',autocomplete:'off',placeholder:'Optional'});
-  const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},'Together (split evenly)'));if(who)who.value=c.w;
+  const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},togName()));if(who)who.value=c.w;
   const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
   const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
   const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';

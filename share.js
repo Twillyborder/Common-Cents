@@ -86,7 +86,7 @@ function planCopy(S,D,opt){
     map[p.id]=id;used.add(id);add.push({...noNW(p),id});
   });
   const who=w=>w==='shared'?w:known.has(w||'a')?map[w||'a']||myD:myD;
-  const fix=d=>{const o={...d,who:who(d.who)};if(Array.isArray(d.split))o.split=[...new Set(d.split.map(who))];return o};
+  const fix=d=>{const o={...d,who:who(d.who)};if(Array.isArray(d.split))o.split=[...new Set(d.split.map(who))];if(d.pcts){o.pcts={};Object.entries(d.pcts).forEach(([k,v])=>{k=who(k);o.pcts[k]=(o.pcts[k]||0)+v})}return o};
   const out=docs.map(x=>({...x,data:fix(x.data)})).filter(x=>{
     const now=D[x.kind+'/'+x.id];
     if(now)return !!opt.newer&&JSON.stringify(now)!==JSON.stringify(x.data);
@@ -241,7 +241,7 @@ function renderHelp(){
   box.dataset.u=authUser?authUser.uid:'';
   const link=(t,href)=>h('a',{class:'txtb gwide helplink',href},t);
   box.replaceChildren(...[h('div',{class:'lbl'},'Need help?'),h('div',{class:'hint',style:'margin:6px 0 10px'},'Questions, problems or ideas: write to '+SUPPORT+'. Never send your password.'),
-    link('Email support','mailto:'+SUPPORT+'?subject='+encodeURIComponent('Help with Sown')),h('div',{style:'height:8px'}),link('Privacy Policy','privacy.html'),
+    h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:watchHow},'\u25b6 Watch how it works'),link('Email support','mailto:'+SUPPORT+'?subject='+encodeURIComponent('Help with Sown')),h('div',{style:'height:8px'}),link('Privacy Policy','privacy.html'),
     authUser&&backend&&!localOnly()?h('div',{class:'appbox'},h('div',{class:'lbl'},'Delete my account'),h('div',{class:'hint'},'Permanently erases your account and your own budget. You can download a copy first in Export.'),h('button',{type:'button',class:'link',style:'color:var(--bad)',onclick:askDelete},'Delete my account')):null].filter(Boolean));
 }
 function askDelete(){
@@ -252,4 +252,10 @@ function askDelete(){
     if(!pw.value)throw new Error('Enter your password.');
     await backend.deleteAccount(pw.value);$('settings').hidden=true;toast('Your account was deleted');
   },h('div',{},h('label',{class:'pswitch'},sure,h('span',{},h('b',{},'I understand this is permanent'))),pw));
+}
+
+function watchHow(){
+  const v=h('video',{src:'how-it-works.mp4',controls:'',playsinline:'',preload:'metadata','aria-label':'How Sown works'}),close=()=>{v.pause();ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape')close()};
+  const ov=h('div',{class:'ov vidbox',style:'z-index:45',role:'dialog','aria-label':'How Sown works',onclick:e=>{if(e.target===ov)close()}},h('div',{},h('button',{type:'button',class:'txtb',onclick:close},'Close'),v));
+  addEventListener('keydown',key);document.body.append(ov);v.play().catch(()=>{});
 }
