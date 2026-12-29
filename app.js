@@ -558,9 +558,9 @@ function goalCard(g){
   const sg=GROUPS.find(x=>x.k==='save'),sb=budgetOf(sg,g.who==='shared'?'all':g.who);
   if(!done&&sb>0&&rem>0)info.push('At the Savings budget ('+fmt(sb)+'/month): about '+Math.ceil(rem/sb)+' month'+(Math.ceil(rem/sb)===1?'':'s'));
   const amt=h('input',{inputmode:'decimal',placeholder:'$0.00','aria-label':'Amount'});
-  const move=sign=>()=>{
+  const takeOut=()=>{
     const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;
-    blurNow();const n={...g,saved:Math.max(-goalLinked(g),(g.saved||0)+sign*c)};state.goals[g.id]=n;persistGoal(n);render();
+    blurNow();const n={...g,saved:Math.max(-goalLinked(g),(g.saved||0)-c)};state.goals[g.id]=n;persistGoal(n);render();
   };
   return h('div',{class:'g'},
     h('div',{class:'row'},h('span',{class:'nm'},h('span',{'aria-hidden':'true'},plantOf(pc)),g.name),owner),
@@ -569,10 +569,11 @@ function goalCard(g){
     h('div',{class:'sub'},done?'Goal reached':fmt(rem)+' to go \u00b7 '+Math.floor(pc)+'%'),
     info.map(t=>h('div',{class:'ginfo'},t)),
     h('div',{class:'gact'},amt,
-      h('button',{type:'button',class:'txtb',onclick:move(1)},'Add'),
-      h('button',{type:'button',class:'txtb',onclick:move(-1)},'Take out'),
+      h('button',{type:'button',class:'txtb',onclick:()=>{const c=parseMoney(amt.value);if(!(c>0))return;blurNow();addToGoal(g,c)}},'Add'),
+      h('button',{type:'button',class:'txtb',onclick:takeOut},'Take out'),
       h('button',{type:'button',class:'link',onclick:()=>{blurNow();editingGoal=g.id;render()}},'Edit'),
-      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this goal?',g.name+' \u00b7 '+fmt(sv)+' saved',()=>{delete state.goals[g.id];removeGoal(g.id);render()})},'Delete')));
+      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this goal?',g.name+' \u00b7 '+fmt(sv)+' saved',()=>{delete state.goals[g.id];removeGoal(g.id);render()})},'Delete')),
+    h('div',{class:'ginfo'},'Add counts in this month\u2019s Savings too. For money you had already saved, use Edit.'));
 }
 function goalEditRow(g){
   const n=h('input',{class:'full',value:g.name,maxlength:'80','aria-label':'Goal name'});

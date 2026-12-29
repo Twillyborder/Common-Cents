@@ -15,6 +15,11 @@ function goalRow(g,cls){
       h('div',{class:'bar'},h('i',{style:'width:'+p+'%;background:'+(done?'var(--ok)':'var(--save)')})),
       h('small',{},done?fmt(gSaved(g))+' saved':fmt(gSaved(g))+' of '+fmt(g.target))));
 }
+/* Add on the Goals tab logs a real Savings entry, so the goal and the month always agree */
+function addToGoal(g,c){
+  const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:g.name,cents:c,group:'save',goal:g.id,who:fixWho(g.who),date:ymd(new Date()),created:Date.now()};
+  stampSplit(e);addExpense(e);toast('Added '+fmt(c)+' to Savings'+goalNote(e),()=>deleteExpense(e.id));
+}
 /* one line on the Savings card. Nothing at all if there are no goals. */
 function goalLine(){const l=goalList();return l.length?goalRow(l[0],'on-card'):null}
 /* inside the Savings list */
