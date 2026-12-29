@@ -1759,7 +1759,7 @@ function openReport(key,sc0){
   let sc=sc0&&(sc0==='all'||person(sc0))?sc0:'all';
   if(solo())sc=people()[0].id;
   const body=h('div',{});
-  const draw=s=>{sc=s;body.replaceChildren(...reportBody(buildReport(key,sc),draw))};
+  const draw=s=>{sc=s;const R=buildReport(key,sc);body.replaceChildren(...(R.status==='none'||key>=ym(new Date())?[]:[h('button',{type:'button',class:'st-play',onclick:()=>openStory(key,sc)},h('span',{'aria-hidden':'true'},'\u25b6'),'Play '+repName(key).split(' ')[0]+' as a story')]),...reportBody(R,draw))};
   draw(sc);
   repOv=h('div',{class:'ov',style:'z-index:45',role:'dialog','aria-label':repName(key)+' report',onclick:e=>{if(e.target===repOv)closeReport()}},
     h('div',{class:'sheet rp'},
@@ -1782,7 +1782,7 @@ function celebrate(key,sc){
       h('div',{style:'margin:12px 0 4px;font-size:15px'},'Spent ',h('b',{},fmt(R.totA)),' of ',h('b',{},fmt(R.totB))),
       h('div',{class:'ok',style:'font-weight:800;font-size:22px'},left>0?fmt(left)+' left over':R.extra>0?fmt(R.extra)+' extra put away':'Right on budget'),
       h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Fixed costs and spending stayed within their limits. Great work!'),
-      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{stop();ov.remove();openReport(key,sc)}},'See my report'),
+      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{stop();ov.remove();openStory(key,sc)}},'Play my '+repName(key).split(' ')[0]),
       h('button',{type:'button',class:'txtb',style:'width:100%;margin-top:8px;height:44px',onclick:()=>{stop();ov.remove()}},'Close')));
   document.body.append(ov);
   const ctx=cv.getContext('2d');let raf=0,W=0,H=0,dead=false;
@@ -1817,7 +1817,7 @@ function celebrate(key,sc){
 /* each new month: save last month's report to the calendar and show it */
 function repSeenKey(){return 'cc-repseen:'+(typeof activeHid!=='undefined'&&activeHid?activeHid:'local')}
 function maybeMonthlyReport(){
-  if(repOv||wizOv||document.querySelector('.rp-cele'))return;
+  if(repOv||wizOv||stOv||document.querySelector('.rp-cele'))return;
   const gate=$('gate');if(gate&&!gate.hidden)return;
   if(!state||!state.cfg||!Object.keys(state.cfg).length)return;
   if(typeof activeHid!=='undefined'&&typeof backend!=='undefined'&&backend&&!localOnly()&&!activeHid)return;
@@ -1831,7 +1831,7 @@ function maybeMonthlyReport(){
   if(!(state.cfg.reports||{})[pk])setCfg({reports:{...(state.cfg.reports||{}),[pk]:repSnap()}});
   const sc=solo()?people()[0].id:(scope||'all');
   const mine=buildReport(pk,sc);
-  if(mine.status==='met')celebrate(pk,sc);else openReport(pk,sc);
+  if(mine.status==='met')celebrate(pk,sc);else openStory(pk,sc);
 }
 
 

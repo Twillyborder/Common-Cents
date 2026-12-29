@@ -48,6 +48,10 @@ Every Sunday, and through Monday if it isn't dismissed, a card on Overview compa
 
 On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Tap an item to edit or delete it. Deleting can be undone from the message that appears.
 
+## Your month as a story
+
+At the start of each month, last month plays as a short story: tap or swipe through it. The last screen is a recap with no dollar amounts, so it is safe to share. Replay any past month from its report (Calendar > Reports).
+
 ## Rank tab
 
 Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.
