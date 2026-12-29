@@ -36,3 +36,13 @@ Premium stays hidden until step 6. Never put a key in this repository, in config
 # Instant alerts
 
 `server/alerts` is a separate, smaller Neon Function with the slug `alerts`. It needs no keys: it makes its own notification key on first use. Its address goes in `premium.instantUrl` in config.js.
+
+# Confirming emails
+
+New accounts can be asked for a code sent to their email. It uses Neon's own sender, which is free but limits how many emails go out, so move to your own email service before a big launch. It is off until all three steps are done, in this order:
+
+1. Deploy `server/signin` again as the Neon Function `signin`. It now also passes on the two code requests.
+2. In Neon, Settings > Better Auth: turn on **Verify at Sign-up** with the method **Verification code**. Leave verification optional, not required, so accounts made earlier can still sign in.
+3. Put today's date in `confirmEmail` in config.js and raise the cache number in sw.js.
+
+Accounts made from that date on can't start until they enter the code. Older accounts see a reminder in Settings and are never locked out.

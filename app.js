@@ -1011,6 +1011,10 @@ function authMsg(e){
   if(/weak-password/.test(c))return 'Use a password with at least 6 characters.';
   if(/invalid-email/.test(c))return 'That email address doesn\u2019t look right.';
   if(/network/.test(c))return 'No connection. Check your internet and try again.';
+  if(/EMAIL_NOT_VERIFIED/.test(c))return 'Confirm your email first. You can do that in Settings.';
+  if(/OTP_EXPIRED/.test(c))return 'That code has expired. Send a new one.';
+  if(/INVALID_OTP/.test(c))return 'That code isn\u2019t right. Check the newest email.';
+  if(/TOO_MANY_ATTEMPTS/.test(c))return 'Too many tries. Send a new code.';
   if(/too-many-requests/.test(c))return 'Too many attempts. Wait a minute and try again.';
   if(/popup-closed|cancelled-popup/.test(c))return '';
   return (e&&e.message)||'Something went wrong. Try again.';
@@ -1040,9 +1044,11 @@ function gateAuth(mode,msg){
   const form=h('form',{class:'gform',onsubmit:async ev=>{
     ev.preventDefault();err.textContent='';submit.disabled=true;submit.textContent=up?'Creating your account\u2026':'Signing in\u2026';
     try{
-      if(up)await backend.signUp(name.value.trim()||email.value.split('@')[0],email.value.trim(),pw.value);
+      if(up){justSent=email.value.trim().toLowerCase();await backend.signUp(name.value.trim()||email.value.split('@')[0],email.value.trim(),pw.value)}
       else await backend.signIn(email.value.trim(),pw.value);
-    }catch(e){err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
+    }catch(e){
+      if(e.code==='EMAIL_NOT_VERIFIED'){gateConfirm(email.value.trim(),{pw:pw.value});return}
+      justSent='';err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
   const kids=[h('h2',{class:'hello'},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
     h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
@@ -1061,6 +1067,32 @@ function gateAuth(mode,msg){
   showGate(...kids);
 }
 
+/* ---------- confirming your email with a code ---------- */
+/* Off until config.js has a date in confirmEmail. Accounts made from that day on confirm before they start; older ones are only asked, in Settings. */
+const CONFIRM=(window.COMMON_CENTS_CONFIG||{}).confirmEmail||'';
+const unconfirmed=u=>!!CONFIRM&&!!u&&u.ok===false;
+const mustConfirm=u=>unconfirmed(u)&&!!u.since&&new Date(u.since)>=new Date(CONFIRM);
+let justSent='',held=false;   // justSent: the address a code went to during sign-up. held: signed in, waiting for the code
+function gateConfirm(email,opt={}){
+  const code=h('input',{inputmode:'numeric',autocomplete:'one-time-code',maxlength:'8',placeholder:'Code from the email','aria-label':'Code from the email',style:'letter-spacing:.12em'});
+  const err=h('div',{class:'err',role:'alert',style:'min-height:20px;margin:6px 0'}),note=h('p',{class:'gmute'},'Enter the code we sent to ',h('b',{},email),'. It works for 5 minutes. Check your spam folder too.');
+  const go_=h('button',{type:'submit',class:'addbtn',style:'width:100%'},'Confirm');
+  let t=null;const wait=()=>{let n=30;again.disabled=true;clearInterval(t);const tick=()=>{again.textContent=n>0?'Send a new code ('+n+')':'Send a new code';if(n--<=0){clearInterval(t);again.disabled=false}};tick();t=setInterval(tick,1000)};
+  const send=async()=>{err.textContent='';wait();try{await backend.sendCode(email)}catch(e){clearInterval(t);again.disabled=false;again.textContent='Send a new code';err.textContent=authMsg(e)}};
+  const again=gLink('Send a new code',send);
+  const form=h('form',{class:'gform',onsubmit:async ev=>{
+    ev.preventDefault();err.textContent='';const c=code.value.replace(/\D/g,'');
+    if(c.length<4){err.textContent='Enter the code from the email.';return}
+    go_.disabled=true;go_.textContent='Checking\u2026';
+    try{await backend.confirmEmail(email,c,opt.pw);clearInterval(t);if(opt.later){hideGate();renderAccount()}toast('Your email is confirmed')}
+    catch(e){err.textContent=authMsg(e);go_.disabled=false;go_.textContent='Confirm'}
+  }},code,err,go_);
+  const other=async()=>{clearInterval(t);if(authUser)await backend.undoSignUp();gateAuth('up')};
+  showGate(h('h2',{},'Confirm your email'),note,form,again,opt.later?gLink('Not now',()=>{clearInterval(t);hideGate()}):gLink('Use a different email',other),
+    opt.later?h('p',{class:'gmute',style:'font-size:12px'},'Not your address? Write to '+SUPPORT+' and we will help.'):authUser?gLink('Sign out',()=>backend.signOut()):gLink('Back to sign in',()=>gateAuth('in')));
+  if(justSent===email.toLowerCase())wait();else send();
+  justSent='';
+}
 function gateReset(token,signedIn){
   const on=()=>location.replace(location.pathname);
   const pw=h('input',{type:'password',placeholder:'New password (8+ characters)',autocomplete:'new-password'});
@@ -1289,6 +1321,7 @@ function renderAccount(){
     h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Nobody can get in without it, so share it only with people you trust.'),
     whoBox(activeHid)||(on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null),
     h('div',{style:'font-size:14px;margin-top:12px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
+    unconfirmed(authUser)?h('div',{class:'notice',style:'margin-top:10px'},'This email isn\u2019t confirmed yet. Confirm it so you can always get back in. ',h('button',{type:'button',class:'link',onclick:()=>{$('settings').hidden=true;gateConfirm(authUser.email,{later:true})}},'Confirm my email')):null,
     h('div',{class:'gact',style:'margin-top:10px'},
       gBtn('Enter someone\u2019s code',gateWelcome,'txtb'),
       isShared()?gBtn('Bring in my own expenses',async e=>{const b=e.currentTarget;b.disabled=true;try{const n=await bringMine();toast(n?'Added from your own budget':'Everything is already here')}catch(x){fail()}b.disabled=false},'txtb'):null,
@@ -1357,7 +1390,7 @@ function renderRank(st){
     h('div',{class:'nwline tot'},h('span',{},'Your net worth'),h('b',{style:'color:var(--'+(st.nw>=0?'ok':'bad')+')'},money0(st.nw))),
     h('button',{type:'button',class:'txtb gwide',style:'margin-top:12px',onclick:()=>flowOpen('rank','assets')},'Update asset values')]
    :[h('span',{style:'color:var(--mute)'},'Enter your age, then add assets in the Assets section to see your net worth and ranking.')]));}
-  renderAssets();
+  renderShareNW();renderAssets();
   const rk=$('rk-rank');
   if(!st.hasNW||!(P.age>=18)){rk.replaceChildren(h('div',{class:'lbl'},'Your ranking'),h('div',{class:'hint'},'Add your age (18 or older), assets and debts above. Your rank compares you with US families in your age group and with all US families.'));}
   else{
@@ -1529,7 +1562,9 @@ function exportCSV(){
   });
   download('sown-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
-function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
+/* a backup never carries what someone else kept to themselves, even if an older version of the app left it in the budget */
+const exportState=()=>({...state,cfg:{...state.cfg,people:people().map(p=>{if(p.id===myPerson().id)return p;const o={...p};PNW.forEach(k=>delete o[k]);return o})}});
+function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...exportState(),...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -1598,7 +1633,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{fieldSettle()}catch(e){console.error(e)}try{if(offerInvite()||offerCopy()||offerPhone()||offerIncome())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{fieldSettle()}catch(e){console.error(e)}try{if(offerInvite()||offerCopy()||offerPhone()||offerIncome())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();syncNW();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
@@ -2032,11 +2067,13 @@ async function init(){
   if(backend.onSync)backend.onSync(setStatus);
   backend.onAuth(u=>{
     const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
-    if(!u){
+    if(!u){held=false;
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
       if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew||phoneWaiting()?'up':'in');startNew=false}
-    }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}if(!was||was.uid!==u.uid)startHouseholds()}
+    }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}
+      if(mustConfirm(u)){if(!held){held=true;gateConfirm(u.email)}}
+      else if(held||!was||was.uid!==u.uid){held=false;startHouseholds()}}
   });
 }
 renderLayoutCard();
