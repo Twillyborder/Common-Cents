@@ -807,18 +807,26 @@ function closeSettings(){syncFields();$('settings').hidden=true}
 $('gear').onclick=openSettings;$('close').onclick=closeSettings;$('done').onclick=closeSettings;
 
 /* ---------- settings sections ---------- */
+/* drawn, where no emoji says it: the split in the buckets' own colors, two people sharing, an envelope, a file to download */
+const drawn=b=>()=>{const t=document.createElement('template');t.innerHTML='<svg class="planico" viewBox="0 0 32 32" aria-hidden="true">'+b+'</svg>';return t.content.firstChild};
+const SI={
+  split:drawn('<path d="M16 16L16.00 3.50A12.5 12.5 0 0 1 16.00 28.50Z" style="fill:var(--fixed)"/><path d="M16 16L16.00 28.50A12.5 12.5 0 0 1 4.11 12.14Z" style="fill:var(--spend)"/><path d="M16 16L4.11 12.14A12.5 12.5 0 0 1 8.65 5.89Z" style="fill:var(--save)"/><path d="M16 16L8.65 5.89A12.5 12.5 0 0 1 16.00 3.50Z" style="fill:var(--inv)"/><g stroke="#fff" stroke-width="1.5"><path d="M16 16L16.00 3.50"/><path d="M16 16L16.00 28.50"/><path d="M16 16L4.11 12.14"/><path d="M16 16L8.65 5.89"/></g>'),
+  fair:drawn('<circle cx="8.4" cy="6.8" r="4.1" fill="#4a7fe0"/><path d="M2.2 17.6C2.2 13.6 5.0 12 8.4 12S14.600000000000001 13.6 14.600000000000001 17.6Z" fill="#4a7fe0"/><circle cx="23.6" cy="6.8" r="4.1" fill="#e58a3a"/><path d="M17.400000000000002 17.6C17.400000000000002 13.6 20.200000000000003 12 23.6 12S29.8 13.6 29.8 17.6Z" fill="#e58a3a"/><path d="M16 13.8A7.6 7.6 0 0 0 16 29Z" fill="#4a7fe0"/><path d="M16 13.8A7.6 7.6 0 0 1 16 29Z" fill="#e58a3a"/><circle cx="16" cy="21.4" r="7.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M16 13.8V29" stroke="#fff" stroke-width="1.6"/>'),
+  budgets:drawn('<rect x="7.5" y="3" width="17" height="14" rx="1.8" fill="#4bb56f"/><circle cx="16" cy="9" r="3.1" fill="#dff5e5"/><path d="M2.5 12.6L16 21.6 29.5 12.6V26.6A2.4 2.4 0 0 1 27.1 29H4.9A2.4 2.4 0 0 1 2.5 26.6Z" fill="#f2b84b"/><path d="M3.3 28.3L12.6 19.4M28.7 28.3L19.4 19.4" stroke="#c98a1e" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M2.5 12.6L16 21.6 29.5 12.6" stroke="#c98a1e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>'),
+  data:drawn('<path d="M7 2.5H18.5L25.5 9.5V26A2.5 2.5 0 0 1 23 28.5H7A2.5 2.5 0 0 1 4.5 26V5A2.5 2.5 0 0 1 7 2.5Z" fill="#fff" stroke="#8b9bb0" stroke-width="1.4"/><path d="M18.5 2.5V7.6A1.9 1.9 0 0 0 20.4 9.5H25.5Z" fill="#c9d4e3" stroke="#8b9bb0" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.5 12.5H17M8.5 16.5H14" stroke="#a9b6c8" stroke-width="1.8" stroke-linecap="round"/><circle cx="22.6" cy="22.6" r="7.2" fill="#22a55a" stroke="#fff" stroke-width="1.5"/><path d="M22.6 18.6V26M19.5 23.2L22.6 26.3 25.7 23.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+};
 const SECS=[
-  {k:'split',g:'Your budget',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]},
+  {k:'split',g:'Your budget',ic:SI.split,n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]},
   {k:'people',g:'Your budget',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
   {k:'account',g:'Your budget',ic:'🤝',n:'Share',el:()=>$('acct')},
-  {k:'fair',g:'Your budget',ic:'🍕',n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
-  {k:'budgets',g:'Your budget',ic:'👛',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
+  {k:'fair',g:'Your budget',ic:SI.fair,n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
+  {k:'budgets',g:'Your budget',ic:SI.budgets,n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
   {k:'remind',g:'Reminders and look',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'instant',g:'Reminders and look',ic:'🔔',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
   {k:'look',g:'Reminders and look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
   {k:'help',g:'Help and data',ic:'🛟',n:'Help',el:()=>$('helpcard')},
   {k:'safe',g:'Help and data',ic:'🔐',n:'Privacy & security',el:()=>$('safecard')},
-  {k:'data',g:'Help and data',ic:'📦',n:'Export',el:()=>$('datacard')},
+  {k:'data',g:'Help and data',ic:SI.data,n:'Export',el:()=>$('datacard')},
   {k:'premium',g:'Help and data',ic:'💎',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()}
 ];
 const secEls=s=>[].concat(s.el()||[]).filter(Boolean);
@@ -830,7 +838,7 @@ const secOn=s=>secEls(s).length>0&&(!s.ok||s.ok());
   sh.after(hub);hub.after(back);
 })();
 function renderSetHub(){
-  let g='';$('sethub').replaceChildren(...SECS.filter(secOn).flatMap(s=>[...(s.g===g?[]:[h('div',{class:'lbl set-g'},g=s.g)]),h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))]));
+  let g='';$('sethub').replaceChildren(...SECS.filter(secOn).flatMap(s=>[...(s.g===g?[]:[h('div',{class:'lbl set-g'},g=s.g)]),h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},typeof s.ic==='function'?s.ic():s.ic),h('span',{},s.n))]));
 }
 function setSec(k){
   const st=$('settings'),sec=SECS.find(s=>s.k===k&&secOn(s));
