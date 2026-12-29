@@ -34,7 +34,7 @@ Budget > Overview shows how many days in a row you've gone without an extra purc
 
 ## Weekly check-in
 
-Every Sunday, and through Monday if it isn't dismissed, a card on Overview compares the week's extra spending with the week before. Weeks run Monday to Sunday.
+Every Sunday, and through Monday if it isn't dismissed, a card on Overview compares the week's extra spending with the week before. Weeks run Monday to Sunday. While it shows, it replaces the streak card and includes the streak.
 
 ## What's in each bucket
 

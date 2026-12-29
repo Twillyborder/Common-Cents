@@ -391,3 +391,4 @@ body.game .nav #t-cal::before{content:none}
 .g.tap{cursor:pointer}.bk-open{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}.bk-open .n{display:block}
 .bk-del{grid-column:1/-1;justify-self:center;color:var(--bad);font-size:14px;padding:10px 12px}
 .streak.week{cursor:default;border-color:var(--acc)}.week .lbl{margin-bottom:2px}
+.wk-st{font-size:13px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}

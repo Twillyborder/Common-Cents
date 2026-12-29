@@ -1,4 +1,5 @@
-/* Weekly check-in: a short card on Overview each Sunday, kept through Monday, comparing extra spending with the week before.
+/* While it shows, it stands in for the streak card and carries the streak as one line, so there is one card about extras at a time.
+   Weekly check-in: a short card on Overview each Sunday, kept through Monday, comparing extra spending with the week before.
    Weeks run Monday to Sunday. Worked out from logged expenses; only "dismissed" is remembered, on this device. */
 const wkSeenKey=()=>'cc-weekseen:'+(typeof activeHid!=='undefined'&&activeHid?activeHid:'local');
 const dayBack=(d,n)=>ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-n));
@@ -30,10 +31,12 @@ function renderWeek(){
   const now=new Date(),W=weekSpan(now);let seen=null;try{seen=localStorage.getItem(wkSeenKey())}catch(e){}
   const any=Object.values(state.expenses).some(e=>e.date&&W&&e.date<=W.end&&inScope(e,scope));
   box.hidden=!W||!any||seen===W.end;if(box.hidden){box.replaceChildren();return}
+  const S=streakData(scope,ymd(now)),dn=x=>x+(x===1?' day':' days');if($('streak'))$('streak').hidden=true;
   const D=weekData(scope,W),[t,s]=weekWords(D,now.getDay());
   box.replaceChildren(h('span',{class:'st-ic','aria-hidden':'true'},'\ud83d\udcc5'),
     h('div',{class:'st-t'},h('div',{class:'lbl'},'Weekly check-in'),h('b',{},t),h('div',{class:'hint'},s),
+      S?h('div',{class:'wk-st'},'\ud83c\udf31 '+(S.cur?dn(S.cur)+' with no extra spending':'Fresh start tomorrow')+' \u00b7 best '+dn(S.best)):null,
       D.logged?(D.n?h('button',{type:'button',class:'link st-all',onclick:()=>openBucket('week')},'See what they were'):null)
         :h('button',{type:'button',class:'link st-all',onclick:()=>flowOpen('budget','add')},'Add an expense')),
-    h('button',{type:'button',class:'ib','aria-label':'Dismiss this check-in',onclick:()=>{try{localStorage.setItem(wkSeenKey(),W.end)}catch(e){}box.hidden=true}},'\u2715'));
+    h('button',{type:'button',class:'ib','aria-label':'Dismiss this check-in',onclick:()=>{try{localStorage.setItem(wkSeenKey(),W.end)}catch(e){}render()}},'\u2715'));
 }
