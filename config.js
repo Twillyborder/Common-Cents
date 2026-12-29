@@ -9,7 +9,7 @@ window.COMMON_CENTS_CONFIG={
     apiUrl:"https://ep-square-mud-bmbv5xok.apirest.c-18.us-east-1.aws.neon.tech/neondb/rest/v1"
   },
   /* Confirming emails. Empty = off. To turn it on, follow "Confirming emails" in server/SETUP.md, then put today's date here, like "2027-01-05". */
-  confirmEmail:"",
+  confirmEmail:"2026-12-29",
   /* Premium. While functionUrl is empty, Premium, bank linking and the banner stay hidden. See server/SETUP.md. */
   /* marketPrices and homeValues: set to true once the server has those keys. */
   premium:{functionUrl:"",instantUrl:"https://br-hidden-sunset-bmbpaydy-alerts.compute.c-18.us-east-1.aws.neon.tech",price:"$7.99",marketPrices:false,homeValues:false}
