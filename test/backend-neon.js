@@ -342,7 +342,7 @@ export async function createBackend(cfg){
     async memberCount(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.length},
     async members(hid){const r=await api('/members?household_id=eq.'+q(hid)+'&select=user_id&order=joined_at');if(!Array.isArray(r)||!r.length)throw new Error('Could not check who is in this budget.');return r.map(x=>x.user_id)},
     async newCode(hid){const c=await api('/rpc/reset_code',{method:'POST',body:JSON.stringify({hid})});reloadHouses();return c},
-    async removeMember(hid,uid){const c=await api('/rpc/remove_member',{method:'POST',body:JSON.stringify({hid,uid})});reloadHouses();return c},
+    async removeMember(hid,uid){const c=await api('/rpc/remove_member_copy',{method:'POST',body:JSON.stringify({hid,uid})});reloadHouses();return c},
     /* signs in again with the current password first, so an unlocked phone is not enough, then keeps only this device signed in */
     async changePassword(was,now){
       await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email:user.email,password:was})});

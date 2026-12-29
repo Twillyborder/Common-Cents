@@ -124,9 +124,11 @@ function income(sc){const P=people();return sc==='all'?P.reduce((t,p)=>t+(p.inco
 function budgetOf(g,sc){return Math.round(income(sc)*pct(g)/100)}
 const splitIds=e=>Array.isArray(e.split)&&e.split.length?e.split:people().map(p=>p.id);
 /* cents of this expense that count toward scope sc (shared expenses use the split they were logged with) */
+/* what counts: your part of something once shared with a person who is no longer here, or the whole price */
+const part=e=>Number.isFinite(e.mine)?e.mine:e.cents;
 function amt(e,sc){
-  if(sc==='all'||(solo()&&person(sc)))return e.cents;   // a budget with one person always shows everything in it
-  if(e.who!=='shared')return(e.who||'a')===sc?e.cents:0;
+  if(sc==='all'||(solo()&&person(sc)))return part(e);   // a budget with one person always shows everything in it
+  if(e.who!=='shared')return(e.who||'a')===sc?part(e):0;
   let ids=splitIds(e).filter(person);if(!ids.length)ids=people().map(p=>p.id);
   const i=ids.indexOf(sc);
   if(i<0)return 0;
@@ -314,10 +316,10 @@ function renderList(list){
       GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===grp(e))op.selected=true;return op}));
     out.push(h('div',{class:'ex'},
       h('div',{class:'bar4',style:'background:'+g.c}),
-      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(billOn(e)?' · repeats':''))),
+      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(part(e)!==e.cents?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(billOn(e)?' · repeats':''))),
       h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),sel,
         h('button',{type:'button',class:'x',onclick:()=>{blurNow();editingExp=e.id;render()}},'Edit'),
-        h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(e.cents),()=>deleteExpense(e.id))},'Delete'))));
+        h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(part(e)),()=>deleteExpense(e.id))},'Delete'))));
   });
   $('list').replaceChildren(...out);
 }
@@ -513,7 +515,7 @@ $('people-list').addEventListener('change',e=>{
 /* ---------- edit an expense ---------- */
 function editRow(e){
   const nmI=h('input',{class:'full',value:e.name,maxlength:'80','aria-label':'Expense name'});
-  const amI=h('input',{value:(e.cents/100).toFixed(2),inputmode:'decimal','aria-label':'Amount'});
+  const amI=h('input',{value:(part(e)/100).toFixed(2),inputmode:'decimal','aria-label':'Amount'});
   const dI=h('input',{type:'date',value:e.date,'aria-label':'Date'});
   const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===grp(e))op.selected=true;return op}));
@@ -527,6 +529,7 @@ function editRow(e){
     if(isNaN(c)||c<=0){er.textContent=unclear(amI.value)?UNCLEAR:'Enter an amount greater than 0.';return}
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
+    if(e.mine!==undefined){if(c===part(e)&&n.who!=='shared')n.cents=e.cents;else delete n.mine}   // untouched: keep the full price it came with
     const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;setGroup(n,gS.value);gp.put(n);
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
@@ -1248,8 +1251,10 @@ function startHouseholds(){
   if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
   unsubHouses=backend.myHouseholds(authUser.uid,list=>{
       const lost=activeHid&&list.length&&list.some(x=>x.owner===authUser.uid)&&!list.some(x=>x.id===activeHid)&&houseList.some(x=>x.id===activeHid&&x.owner!==authUser.uid)&&!leaving?houseNamed(activeHid):'';
+      const fresh=lost?list.find(x=>x.owner===authUser.uid&&!x.personal&&!houseList.some(y=>y.id===x.id)):null;   // the copy made when they were taken off
       houseList=list;
-      if(lost)setTimeout(()=>toast('You no longer have access to \u201c'+lost+'\u201d. This is your own budget.'),900);
+      if(fresh)pendingHid=fresh.id;
+      else if(lost)setTimeout(()=>toast('You no longer have access to \u201c'+lost+'\u201d. This is your own budget.'),900);
       const j=takeJoin();
       if(j){
         const have=list.find(x=>(x.code||x.id)===j);
@@ -1538,7 +1543,7 @@ function quickList(){
   const cutoff=ymd(new Date(Date.now()-90*864e5)),map={};
   Object.values(state.expenses).filter(e=>e.date>=cutoff&&!e.bill).forEach(e=>{
     const k=e.name.toLowerCase()+'|'+e.group,o=map[k]||(map[k]={name:e.name,group:e.group,who:e.who,tag:e.tag,n:0,last:-1,cents:0});
-    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need;o.goal=e.goal}
+    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=part(e);o.who=e.who;o.tag=e.tag;o.need=e.need;o.goal=e.goal}
   });
   return Object.values(map).filter(o=>o.n>=2&&!qkPlain(o.name)).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
 }
@@ -1574,7 +1579,7 @@ function exportCSV(){
   const rows=[['Date','Name','Amount','Group','Paid by','Tag','Recurring']];
   Object.values(state.expenses).sort((a,b)=>(a.date||'')<(b.date||'')?-1:1).forEach(e=>{
     const g=GROUPS.find(x=>x.k===grp(e));
-    rows.push([e.date,e.name,(e.cents/100).toFixed(2),g?g.n:e.group,e.who==='shared'?'Together':((person(e.who)||{}).name||''),e.tag||'',e.bill?'yes':'']);
+    rows.push([e.date,e.name,(part(e)/100).toFixed(2),g?g.n:e.group,e.who==='shared'?'Together':((person(e.who)||{}).name||''),e.tag||'',e.bill?'yes':'']);
   });
   download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
@@ -1647,7 +1652,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerPhone())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerCopy()||offerPhone())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();

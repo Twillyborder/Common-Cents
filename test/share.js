@@ -331,8 +331,8 @@ async function removePerson(id){
   const own=PCOLS.map(([k,c])=>[k,Object.values(state[c]).filter(d=>(d.who||'a')===id).length]),nb=bills().filter(b=>b.who===id).length;
   const has=[...own.filter(x=>x[1]).map(([k,n])=>plural(n,k)),...(nb?[plural(nb,'repeating expense')]:[])],to=nm(you)==='Me'?'your name':nm(you);
   let del=false;const pick=(v,t,s)=>{const r=h('input',{type:'radio',name:'rm-what',onchange:()=>{del=v}});r.checked=v===del;return h('label',{class:'pswitch'},r,h('span',{},h('b',{},t),h('small',{},s)))};
-  const extra=has.length?h('div',{role:'radiogroup','aria-label':'What to do with what '+p.name+' logged'},pick(false,'Keep them, under '+to,'Your totals stay the same.'),pick(true,'Delete them','Takes them out of past months too.')):null;
-  askSheet('Remove '+p.name+'?',[...(uid?[p.name+' will lose access to \u201c'+houseNamed(hid)+'\u201d right away, and your code will change.']:[]),
+  const extra=has.length?h('div',{role:'radiogroup','aria-label':'What to do with what '+p.name+' logged'},pick(false,'Keep them, under '+to,'Your totals stay the same.'),pick(true,'Delete them','Takes them out of past months too.'+(uid?' '+p.name+' still has a copy.':''))):null;
+  askSheet('Remove '+p.name+'?',[...(uid?[p.name+' will lose access to \u201c'+houseNamed(hid)+'\u201d right away, and your code will change.',p.name+' gets a private copy of everything they logged and everything you shared. Nothing that only you logged is in it.']:[]),
     ...(has.length?[p.name+' has '+listOf(has)+' here. What should happen to them?']:[]),
     ...(p.income>0?['Their income of '+fmt(p.income)+' a month comes off this budget.']:[]),'Anything you logged together stays.'],'Remove',async()=>{
     if(uid)await backend.removeMember(hid,uid);
@@ -361,4 +361,15 @@ async function putMany(l){
   if(dbm)await backend.addAll(activeHid,l);
   l.forEach(x=>{state[PCOLS.find(c=>c[0]===x.kind)[1]][x.id]=x.data});
   if(!dbm)localSave();
+}
+
+/* the first thing someone sees in the copy they got when they were taken off a shared budget */
+function offerCopy(){
+  const x=state.cfg.handed;if(!x||!backend||localOnly()||!authUser||!$('gate').hidden)return false;
+  const L=Object.values(state.expenses),n=[...(people()[0].income>0?['your income']:[]),...[[L.length,'expense'],[Object.keys(state.goals).length,'goal'],[Object.keys(state.payoffs).length,'payoff'],[bills().length,'repeating expense']].filter(q=>q[0]).map(q=>plural(...q))];
+  showGate(h('h2',{},'You have your own copy'),h('p',{class:'gmute'},'You\u2019re no longer in \u201c'+x.name+'\u201d.'+(n.length?' This new budget has '+listOf(n)+' from it.':' This is a new budget of your own.')+' Only you can see it.'),
+    L.some(e=>e.mine!==undefined)?h('p',{class:'gmute'},'For things you shared, only your part counts in your totals.'):null,
+    bills().some(b=>b.off)?h('p',{class:'gmute'},'Repeating expenses you shared are switched off. You can turn on any you still pay under Fixed costs.'):null,
+    gBtn('Open my budget',()=>{hideGate();setCfg({handed:null})}));
+  return true;
 }
