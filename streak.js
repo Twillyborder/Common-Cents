@@ -41,10 +41,10 @@ function bkRow(e,g){
 }
 function drawBucket(){
   if(!bkOv||(editingExp&&typingIn(bkOv)))return;
-  const key=ym(view),only=bkMode==='extras',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
-  const list=monthData(key,scope).list.filter(e=>e.group===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
-  const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+' in '+repName(key),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
-  if(!list.length){body.replaceChildren(h('div',{class:'empty'},(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'));return}
+  const key=ym(view),W=bkMode==='week'?weekSpan(new Date()):null,only=bkMode==='extras'||bkMode==='week',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
+  const list=(W?weekExtras(scope,W.start,W.end):monthData(key,scope).list).filter(e=>e.group===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
+  const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+(W?', '+dayLabel(W.start)+' to '+dayLabel(W.end):' in '+repName(key)),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
+  if(!list.length){body.replaceChildren(h('div',{class:'empty'},W?'No extra spending that week':(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'));return}
   const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
   body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),
     ...(bkMode==='spend'?[...part('Extras',list.filter(isExtra)),...part('Essentials and bills',list.filter(e=>!isExtra(e)))]:list.map(e=>bkRow(e,g))),
@@ -52,7 +52,7 @@ function drawBucket(){
 }
 function openBucket(mode){
   closeBucket();blurNow();editingExp=null;bkMode=mode;
-  const t=mode==='extras'?'Extra spending':GROUPS.find(g=>g.k===mode).n;
+  const t=mode==='extras'?'Extra spending':mode==='week'?'Extras for the week':GROUPS.find(g=>g.k===mode).n;
   bkOv=h('div',{class:'ov',style:'z-index:30',role:'dialog','aria-label':t,onclick:e=>{if(e.target===bkOv)closeBucket()}},
     h('div',{class:'sheet'},h('div',{class:'sh'},h('h2',{},t),h('button',{class:'ib',type:'button','aria-label':'Close',onclick:closeBucket},'\u2715')),h('div',{class:'ex-body'})));
   document.body.append(bkOv);addEventListener('keydown',bkKey);drawBucket();
