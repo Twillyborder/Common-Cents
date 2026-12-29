@@ -71,6 +71,7 @@ Enter age, assets and debts to see where your net worth ranks among US families 
 ## Assets and credit score
 
 - Rank > Assets: track what accounts, retirement plans, stocks, crypto, a home and vehicles are worth. Values are typed in, and old ones are flagged.
+- Rank > Net worth: age, assets and net worth are private, kept in your own budget in a record only you can open (`cfg/cash-nw`). In a shared budget, **Show my net worth** shares totals there, off unless you turn it on. Older versions kept them in the budget's settings; the app moves them the first time you open it.
 - Rank > Credit: type in a credit score from any free app and see it over time. Scores are kept in your own private budget, never in a shared one.
 
 ## Instant alerts

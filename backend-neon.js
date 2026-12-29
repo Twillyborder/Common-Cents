@@ -33,7 +33,7 @@ export async function createBackend(cfg){
   const saveCache=()=>{clearTimeout(cacheT);cacheT=setTimeout(()=>{if(cache)try{localStorage.setItem(CKEY,JSON.stringify(cache))}catch(e){try{localStorage.removeItem(CKEY)}catch(x){}}},300)};
   const dropCache=()=>{clearTimeout(cacheT);cache=null;try{localStorage.removeItem(CKEY)}catch(e){}};
   const cacheFor=u=>{if(!cache||cache.user.uid!==u.uid)cache={user:u,houses:null,rows:{}};else cache.user=u;saveCache()};
-  const toUser=u=>u?{uid:u.id,email:u.email||'',name:u.name||(u.email||'').split('@')[0]||'You'}:null;
+  const toUser=u=>u?{uid:u.id,email:u.email||'',name:u.name||(u.email||'').split('@')[0]||'You',ok:!!u.emailVerified,since:u.createdAt||''}:null;
   function parseExp(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000}catch(e){return Date.now()+10*60*1000}}
 
   /* no request may hang forever: after the limit it fails, and the caller tries again */
@@ -266,7 +266,7 @@ export async function createBackend(cfg){
 
   if(cache){
     user=cache.user;     // open with the saved budget and confirm the sign-in behind it
-    checking=loadSession().then(()=>{checking=null;if(!user||user.uid!==(shown&&shown.uid)){shown=user;emit()}});
+    checking=loadSession().then(()=>{checking=null;if(!user||user.uid!==(shown&&shown.uid)||user.ok!==shown.ok){shown=user;emit()}});
   }else if(bearer)await loadSession();
   else{ // nobody has signed in on this phone: show the sign-in screen now, and wake the server while they type
     authFetch('/get-session',{},true).then(({j,headers})=>{
@@ -298,6 +298,17 @@ export async function createBackend(cfg){
       if(!user)throw new Error('Your account was made. Sign in to continue.');
       shown=user;emit();
     },
+    /* a short code sent to the email address proves it is really theirs */
+    async sendCode(email){await authFetch('/email-otp/send-verification-otp',{method:'POST',body:JSON.stringify({email,type:'email-verification'})})},
+    async confirmEmail(email,otp,pw){
+      await authFetch('/email-otp/verify-email',{method:'POST',body:JSON.stringify({email,otp})});
+      jwt=null;await loadSession();
+      if(!user&&pw){await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email,password:pw})});await loadSession()}
+      if(!user)throw new Error('Your email is confirmed. Sign in to continue.');
+      user.ok=true;cacheFor(user);shown=user;emit();
+    },
+    /* wrong address at sign-up: take back the account that was just made, never one that has a budget. Nothing saved on this phone is touched. */
+    async undoSignUp(){if(user&&user.ok===false)try{if(!(await api('/households?select=id')).length)await api('/rpc/delete_account',{method:'POST',body:'{}'})}catch(e){}await this.signOut()},
     async signInGoogle(){throw new Error('Google sign-in is not turned on.')},
     async resetPassword(email){
       const redirectTo=location.origin+location.pathname+'?reset=1';
@@ -351,8 +362,9 @@ export async function createBackend(cfg){
     },
     async signOutOthers(){await authFetch('/revoke-other-sessions',{method:'POST',body:'{}'})},
     /* asks for the password again, so nobody holding an unlocked phone can do this */
-    async deleteAccount(pw){
+    async deleteAccount(pw,before){
       const was=user;await authFetch('/sign-in/email',{method:'POST',body:JSON.stringify({email:was.email,password:pw})});await newJwt();
+      if(before)await before();
       await api('/rpc/delete_account',{method:'POST',body:'{}'});
       Object.values(pollers).forEach(p=>{clearInterval(p.timer);p.q.clear()});Object.keys(pollers).forEach(k=>delete pollers[k]);
       user=null;jwt=null;bearer=null;dropCache();

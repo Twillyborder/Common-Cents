@@ -3,7 +3,7 @@
    - Leaving saves a copy to your own budget first. A budget others are using can't be deleted.
    - Cash and credit scores live in your own budget, which only you can open that part of.
    - Tab order and the look of the app are per person. */
-const NWF=['age','assets','assetList','nwHist','credit','field'],KINDS=['expense','goal','payoff'];
+const NWF=['age','assets','assetList','nwHist','credit','field','nws'],KINDS=['expense','goal','payoff'];
 const homeOf=()=>{const x=authUser&&houseList.find(x=>x.personal&&x.owner===authUser.uid);return x?x.id:''};
 /* true when the open budget belongs to someone else, or was made separately */
 const isShared=()=>!!authUser&&!!activeHid&&!!homeOf()&&homeOf()!==activeHid;
@@ -15,32 +15,93 @@ const listOf=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.lengt
 const store=(k,v)=>{try{if(v===undefined){const s=localStorage.getItem(k);return s?JSON.parse(s):null}if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v))}catch(e){}return null};
 const noNW=p=>{const o={...p};NWF.forEach(f=>delete o[f]);return o};
 
-/* ---------- private net worth, whichever budget is open ---------- */
-const MINE={hid:'',unsub:null,ready:false,cfg:null,pid:''};
+/* ---------- net worth: private unless you share it ---------- */
+/* Age, assets, net worth history and your field live in one record of your own budget ("cash-nw"). The database gives cash- records to the
+   budget's owner only, so the people you budget with never receive them, not even in a backup. Sharing puts person.nws, a summary, in the open budget. */
+const PNW=['age','assets','assetList','nwHist','field'];
+const MINE={hid:'',data:null,has:false,ready:false,sure:false,unsub:null,cfg:null,cfgHid:'',cfgUnsub:null,busy:false};
+/* true with an account: false for sample data and budgets kept on this device */
+const nwPrivate=()=>!!authUser&&!!backend&&!DEMO&&!localOnly()&&!!homeOf();
+const pickNW=p=>{const o={};PNW.forEach(k=>{if(p&&p[k]!==undefined&&p[k]!==null)o[k]=p[k]});return o};
+const hasNW=p=>!!p&&PNW.some(k=>p[k]!==undefined&&p[k]!==null);
+/* what an older version of the app left in a budget's settings. Empty values never replace real ones. */
+const oldNW=p=>{const o=pickNW(p);Object.keys(o).forEach(k=>{if(!o[k]||(Array.isArray(o[k])&&!o[k].length))delete o[k]});return o};
+const minePerson=c=>{const l=c&&(c.links||{})[authUser.uid];return l&&Array.isArray(c.people)?c.people.find(p=>p.id===l)||null:null};
 function watchMine(){
-  const k=isShared()?homeOf():'';
-  if(k===MINE.hid)return;
-  if(MINE.unsub)MINE.unsub();
-  Object.assign(MINE,{hid:k,unsub:null,ready:false,cfg:null,pid:''});
-  if(!k)return;
-  MINE.unsub=backend.db(k).doc('budgetcfg/main').onSnapshot(s=>{
-    if(MINE.hid!==k||!s.exists)return;
-    const c=s.data(),l=c.links&&c.links[authUser.uid],P=Array.isArray(c.people)?c.people:[];
-    MINE.cfg=c;MINE.pid=P.some(p=>p.id===l)?l:(P[0]||{}).id;MINE.ready=!!MINE.pid;render();
-  });
+  const k=nwPrivate()?homeOf():'',ck=k&&activeHid&&activeHid!==k?k:'';
+  if(k!==MINE.hid){
+    if(MINE.unsub)MINE.unsub();
+    Object.assign(MINE,{hid:k,data:null,has:false,ready:false,sure:false,unsub:null});
+    if(k)MINE.unsub=backend.db(k).doc('cash/nw').onSnapshot(s=>{
+      if(MINE.hid!==k||(!s.exists&&s.fromCache))return;
+      MINE.data=s.exists?s.data():{};MINE.has=s.exists;MINE.ready=true;MINE.sure=!s.fromCache;render();
+    });
+  }
+  if(ck!==MINE.cfgHid){                       // your own budget's settings, while another budget is open
+    if(MINE.cfgUnsub)MINE.cfgUnsub();
+    Object.assign(MINE,{cfgHid:ck,cfg:null,cfgUnsub:null});
+    if(ck)MINE.cfgUnsub=backend.db(ck).doc('budgetcfg/main').onSnapshot(s=>{if(MINE.cfgHid!==ck||!s.exists||s.fromCache)return;MINE.cfg=s.data();moveNW()});
+  }
+  moveNW();
 }
-/* true while the net worth shown comes from your private budget and nobody else can see it */
-function nwPrivate(){const P=myPerson();return isShared()&&!!P&&!(P.age||P.assets>0||(P.assetList||[]).length)}
 function nwPerson(){
   const P=myPerson();if(!P||!nwPrivate())return P;
-  const q=MINE.ready?MINE.cfg.people.find(p=>p.id===MINE.pid)||{}:{},o=noNW(P);
-  NWF.forEach(f=>{if(q[f]!==undefined)o[f]=q[f]});return o;
+  const o={...P};PNW.forEach(k=>delete o[k]);
+  return{...o,...oldNW(MINE.cfg&&minePerson(MINE.cfg)),...oldNW(P),...pickNW(MINE.data)};
 }
 function saveNW(n){
   if(!nwPrivate()){setCfg({people:people().map(p=>p.id===n.id?n:p)});return}
   if(!MINE.ready){loadingNote();return}
-  const f={};NWF.forEach(k=>{if(n[k]!==undefined)f[k]=n[k]});
-  Promise.resolve(backend.db(MINE.hid).doc('budgetcfg/main').update({people:MINE.cfg.people.map(p=>p.id===MINE.pid?{...p,...f}:p)})).catch(fail);
+  const d=pickNW(n),doc=backend.db(MINE.hid).doc('cash/nw'),had=MINE.has;
+  MINE.data=d;MINE.has=true;
+  Promise.resolve(had?doc.update(d):doc.set(d)).catch(fail);
+  render();syncNW();
+}
+/* Move what older versions kept in the settings into the private record, then clear it there. Nothing is cleared until the private copy is on the server. */
+async function moveNW(){
+  if(MINE.busy||!nwPrivate()||!MINE.sure||!activeHid||!cfgReady||dbm.stale()||backend.db(MINE.hid).stale())return;
+  const hid=activeHid,home=MINE.hid,here=minePerson(state.cfg),there=hid===home?null:minePerson(MINE.cfg);
+  if(!hasNW(here)&&!hasNW(there))return;
+  if(hid!==home&&!MINE.cfg)return;            // both places must be known first
+  MINE.busy=true;
+  try{
+    const old={...oldNW(there),...oldNW(here)},now=pickNW(MINE.data),all={...old,...now};
+    if(Object.keys(all).length>Object.keys(now).length){MINE.data=all;const doc=backend.db(home).doc('cash/nw');await(MINE.has?doc.update(all):doc.set(all));MINE.has=true}
+    if(backend.pending()||activeHid!==hid||MINE.hid!==home)return;   // not on the server yet: try again later
+    const saved=(await backend.readAll(home))['cfg/cash-nw'];
+    if(!saved&&Object.keys(all).length)return;
+    if(activeHid!==hid||MINE.hid!==home)return;
+    const wipe=(P,id)=>P.map(p=>{if(p.id!==id)return p;const n={...p};PNW.forEach(k=>{if(k in n)n[k]=null});return n});   // null, because the server keeps anything left out
+    const h2=minePerson(state.cfg);
+    if(hasNW(h2))setCfg({people:wipe(people(),h2.id)});
+    if(hasNW(there))await backend.db(home).doc('budgetcfg/main').update({people:wipe(MINE.cfg.people,there.id)});
+  }catch(e){console.error('net worth',e.message)}finally{setTimeout(()=>{MINE.busy=false},3000)}
+}
+/* ---------- sharing it, one budget at a time ---------- */
+const sharingNW=()=>nwPrivate()&&!!(myPerson()||{}).nws;
+/* totals only: no account names, holdings or history */
+const nwSum=P=>{const by={};assetList(P).forEach(a=>{const k=typeOf(a).k;by[k]=cents2((by[k]||0)+(+a.amt||0))});return{age:+P.age||0,a:cents2(assetsOf(P)),d:cents2(debtsOf(P)),by}};
+const readSum=x=>x&&typeof x==='object'&&Number.isFinite(x.a)&&Number.isFinite(x.d)?{age:Number.isFinite(x.age)?x.age:0,a:x.a,d:x.d,by:x.by&&typeof x.by==='object'?x.by:{}}:null;
+const putSum=v=>setCfg({people:people().map(p=>p.id===myPerson().id?{...p,nws:v}:p)});
+function syncNW(){
+  if(nwPrivate()&&solo()&&myPerson().nws&&!stillLoading()&&!dbm.stale()){putSum(null);return}   // nobody to show it to: whoever joins next starts without it
+  if(solo()||!sharingNW()||!MINE.sure||stillLoading()||dbm.stale())return;
+  const now=nwSum(nwPerson()),was=readSum(myPerson().nws);
+  if(!was||['age','a','d'].some(k=>now[k]!==was[k])||ATYPES.some(t=>(now.by[t.k]||0)!==(+was.by[t.k]||0)))putSum(now);
+}
+function renderShareNW(){
+  let box=$('rk-share');if(!box){box=h('div',{id:'rk-share'});$('rk-nw').after(box)}
+  if(!nwPrivate()||!MINE.ready||solo()){box.replaceChildren(...(nwPrivate()?[h('div',{class:'hint',style:'margin-top:12px'},'Only you can see your age, assets and net worth.')]:[]));return}
+  if(typingIn(box))return;
+  const on=sharingNW(),who=othersIn(),i=h('input',{type:'checkbox',role:'switch',class:'sw',id:'nw-share',onchange:e=>{const v=e.target.checked;putSum(v?nwSum(nwPerson()):null);toast(v?who+' can now see your net worth':'Your net worth is private again')}});i.checked=on;
+  box.replaceChildren(h('label',{class:'swrow',style:'margin-top:14px;padding-top:12px;border-top:1px solid var(--line)'},h('span',{},h('b',{},'Show my net worth to '+who),
+    h('small',{},on?'Everyone in this budget can see your age, what you own by type, what you owe and your net worth. Account names stay private.':'Off: only you can see your age, assets and net worth.')),i));
+}
+/* stop showing your own numbers before you leave a budget or delete your account */
+async function unshareIn(hid){
+  const doc=backend.db(hid).doc('budgetcfg/main'),s=await doc.get();if(!s.exists)return;
+  const c=s.data(),p=minePerson(c);if(!p||!(p.nws||p.fs||p.credit||hasNW(p)))return;
+  await doc.update({people:c.people.map(x=>{if(x.id!==p.id)return x;const n={...x};[...PNW,'nws','fs','credit'].forEach(k=>{if(k in n)n[k]=null});return n})});
 }
 
 /* ---------- the Rank page belongs to one person at a time ---------- */
@@ -57,11 +118,19 @@ function renderOther(){
     box.replaceChildren(h('div',{class:'lbl'},o.name+'\u2019s credit score'),h('div',{class:'crtop'},h('b',{},String(c.s)),h('span',{},h('b',{},bd[1]),h('small',{},bd[0]+' to '+bd[2]+' on the FICO scale'))),
       h('div',{class:'crbar',role:'img','aria-label':c.s+' on a scale from 300 to 850'},h('i',{style:'left:'+Math.min(98,Math.max(2,(c.s-300)/5.5))+'%'})),h('div',{class:'rkscale'},h('span',{},'300'),h('span',{},'850')),
       h('div',{class:'hint'},c.b+' \u00b7 '+creditDay(c.d)),h('div',{class:'hint'},o.name+' chose to show this here. Only '+o.name+' can change it.'),mine);return}
+  const w=!cr&&readSum(o.nws);
+  if(w){
+    const nw=w.a-w.d,rank=w.age>=18&&(w.a||w.d)?topLabel(pctOf(nw,NW[ageKey(w.age)])):'';
+    box.replaceChildren(h('div',{class:'lbl'},o.name+'\u2019s net worth'),h('div',{class:'astotal'},money0(nw)),h('div',{class:'rknw'},
+      ...ATYPES.filter(t=>+w.by[t.k]>0).map(t=>h('div',{class:'nwline sub'},h('span',{},t.n),h('span',{},money0(+w.by[t.k])))),
+      h('div',{class:'nwline'},h('span',{},'Assets'),h('b',{},money0(w.a))),h('div',{class:'nwline'},h('span',{},'Owed'),h('b',{},'\u2212'+money0(w.d))),
+      w.age?h('div',{class:'nwline'},h('span',{},'Age'),h('b',{},String(w.age))):null,rank?h('div',{class:'nwline'},h('span',{},'Among US families that age'),h('b',{},rank)):null),
+      h('div',{class:'hint'},o.name+' chose to show this here. Only '+o.name+' can change it.'),mine);return}
   const what=cr?'credit score':'net worth';
   box.replaceChildren(h('div',{class:'phero'},o.name+'\u2019s '+(flowSec.rank?what:'numbers')+(flowSec.rank?' is':' are')+' private'),
     h('div',{class:'gmute'},!joined?o.name+' hasn\u2019t joined with an account yet. After joining with your code, '+o.name+' can keep their own numbers.'
       :cr?o.name+' sees it on their own phone. To show it here, '+o.name+' can open Credit there and turn on \u201cShow my score to '+myPerson().name+'.\u201d'
-      :o.name+' sees '+(flowSec.rank?'it':'them')+' on their own phone.'),mine);
+      :o.name+' sees '+(flowSec.rank?'it':'them')+' on their own phone. To show it here, '+o.name+' can open Net worth there and turn on \u201cShow my net worth.\u201d'),mine);
 }
 
 /* ---------- copying between budgets ---------- */
@@ -180,6 +249,7 @@ async function leaveSheet(x0){
       if(del&&await backend.memberCount(x.id)>1){close();leaveSheet(x0);toast('Someone just joined this budget');return}
       if(copy&&keep.checked)await runCopy(x.id,homeOf(),{newer:true});
       leaving=true;setTimeout(()=>{leaving=false},20000);
+      if(!del)await unshareIn(x.id);
       if(del)await backend.deleteHousehold(x.id);else await backend.leaveHousehold(authUser.uid,x.id);
       if(x.id===activeHid){$('settings').hidden=true;if(homeOf()&&homeOf()!==x.id){try{localStorage.setItem('cc-hid',homeOf())}catch(e){}switchTo(homeOf())}else{try{localStorage.removeItem('cc-hid')}catch(e){}}}
       close();toast((del?'Deleted ':'You left ')+x.name+(copy&&keep.checked?'. A copy is in your own budget.':''));
@@ -251,7 +321,7 @@ function askDelete(){
   askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added and your first name on them.']:[]),'Delete forever',async()=>{
     if(!sure.checked)throw new Error('Tick the box first.');
     if(!pw.value)throw new Error('Enter your password.');
-    await backend.deleteAccount(pw.value);$('settings').hidden=true;toast('Your account was deleted');
+    await backend.deleteAccount(pw.value,async()=>{for(const x of houseList)if(x.count>1)await unshareIn(x.id)});$('settings').hidden=true;toast('Your account was deleted');
   },h('div',{},h('label',{class:'pswitch'},sure,h('span',{},h('b',{},'I understand this is permanent'))),pw));
 }
 
@@ -277,12 +347,13 @@ const phoneReady=()=>!DEMO&&!!backend&&!localOnly()&&!!authUser&&!!activeHid&&!!
 async function bringPhone(){
   const S=phoneData(),to=homeOf(),D=await backend.readAll(to),sc=S.rows['cfg/main'],dc=D['cfg/main'],plan=planCopy(S.rows,D,{}),patch=plan.patch;
   const me_=mineIn(dc),src=sc.people.find(p=>p.id===mineIn(sc))||{},all=patch.people||dc.people;
-  patch.people=all.map(p=>{if(p.id!==me_)return p;const o={...p};NWF.forEach(f=>{if(src[f]!==undefined&&(o[f]===undefined||o[f]===0||Array.isArray(o[f])&&!o[f].length))o[f]=src[f]});return o});
+  patch.people=all.map(p=>{if(p.id!==me_)return p;return p});
   // just you in it: nothing is "together" any more
   if(all.length===1){plan.docs.forEach(x=>alone(x.data,me_));(patch.bills||[]).forEach(b=>alone(b,me_))}
   if(!split(D).length&&!dc.people.some(p=>p.income>0))GROUPS.forEach(g=>{patch[g.f]=sc[g.f]});   // a brand new budget also takes the split
   patch.onboarded=true;
-  const docs=[...plan.docs,...S.cash.map(e=>({kind:'cfg',id:'cash-'+e.id,data:e}))],scores=S.scores.length&&!((D['cfg/credit']||{}).list||[]).length;
+  const had=D['cfg/cash-nw']||{},nw={...oldNW(src),...oldNW(dc.people.find(p=>p.id===me_)),...oldNW(had)};   // your net worth goes to your private record
+  const docs=[...plan.docs,...(Object.keys(nw).length?[{kind:'cfg',id:'cash-nw',data:nw}]:[]),...S.cash.map(e=>({kind:'cfg',id:'cash-'+e.id,data:e}))],scores=S.scores.length&&!((D['cfg/credit']||{}).list||[]).length;
   if(scores)docs.push({kind:'cfg',id:'credit',data:S.cr});
   if(docs.length)await backend.addAll(to,docs);
   await backend.db(to).doc('budgetcfg/main').update(patch);
