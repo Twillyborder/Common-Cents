@@ -433,3 +433,4 @@ input.sw{background:var(--mute)!important;border:0!important;box-shadow:none!imp
 .gl{display:flex;gap:12px;align-items:center}.gl.on-card{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.gl-p{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ok) 14%,transparent);font-size:20px;line-height:1}.gl-p.s2{font-size:25px}.gl-p.s3{font-size:30px}
 .gl-t{flex:1;min-width:0}.gl-h{display:flex;justify-content:space-between;gap:8px;font-size:15px}.gl-h b{overflow-wrap:anywhere}.gl-h span{color:var(--mute);font-weight:650;white-space:nowrap}.gl .bar{margin:5px 0 4px}.gl small{color:var(--mute);font-size:12px}.gl.ex{display:flex}
 .qk-b:nth-child(n){grid-column:span 3}
+.pi .dialico{width:1.35em;height:1.35em;color:var(--ink)}

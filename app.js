@@ -918,6 +918,8 @@ const plusIcon=()=>svgIcon('plusico',['path',{d:'M16 5v22M5 16h22'}]);
 /* today's month and day, from the clock and time zone of the person's device */
 const calIcon=()=>{const t=new Date();return svgIcon('calico',['rect',{x:2,y:2,width:28,height:28,rx:6,class:'pg'}],['path',{d:'M2 12V8a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v4z',class:'hd'}],
   ['text',{x:16,y:10,class:'mo'},MONTHS[t.getMonth()].slice(0,3).toUpperCase()],['text',{x:16,y:26.5,class:'dy'},t.getDate()])};
+/* a credit score dial, red to green, with the needle in the good end */
+const creditIcon=()=>svgIcon('dialico',['path',{d:'M4.50 20.00A11.5 11.5 0 0 1 7.32 12.46',stroke:'#e5484d','stroke-width':5,fill:'none'}],['path',{d:'M8.01 11.73A11.5 11.5 0 0 1 15.40 8.52',stroke:'#f59e0b','stroke-width':5,fill:'none'}],['path',{d:'M16.60 8.52A11.5 11.5 0 0 1 23.99 11.73',stroke:'#facc15','stroke-width':5,fill:'none'}],['path',{d:'M24.68 12.46A11.5 11.5 0 0 1 27.50 20.00',stroke:'#22a55a','stroke-width':5,fill:'none'}],['path',{d:'M16 20L23.09 14.46',stroke:'currentColor','stroke-width':2.6,'stroke-linecap':'round',fill:'none'}],['circle',{cx:16,cy:20,r:2.6,fill:'currentColor'}]);
 let iconDay=ymd(new Date());
 $('t-cal').prepend(calIcon());
 function checkDay(){const d=ymd(new Date());if(d===iconDay)return;iconDay=d;document.querySelectorAll('.calico').forEach(e=>e.replaceWith(calIcon()))}
@@ -1906,7 +1908,7 @@ const FLOW={
     {k:'networth',ic:'🏦',n:'Net worth',els:()=>[$('rk-nums')]},
     {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]},
     {k:'ranking',ic:'🏅',n:'Ranking',els:()=>[$('rk-rank')]},
-    {k:'credit',ic:'💯',n:'Credit',els:()=>[$('creditcard')]}]}
+    {k:'credit',ic:creditIcon,n:'Credit',els:()=>[$('creditcard')]}]}
 };
 const flowSec={budget:'overview',calendar:null,rank:null};
 const flowEls=f=>[].concat(f()||[]).filter(Boolean);
