@@ -58,7 +58,7 @@ The next goal shows inside the Savings bucket as a plant that grows with it. Sav
 
 ## Your field
 
-Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. It replaced the badges on Rank.
+Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. It replaced the badges, levels and XP.
 
 ## Your month as a story
 
@@ -66,7 +66,7 @@ At the start of each month, last month plays as a short story: tap or swipe thro
 
 ## Rank tab
 
-Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.
+Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches the tab icons on or off.
 
 ## Assets and credit score
 

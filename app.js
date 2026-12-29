@@ -1328,28 +1328,8 @@ const money0=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US')
 const myPerson=()=>person(me)||people()[0];
 
 function gameStats(){
-  const P=nwPerson(),pid=P.id;
-  const exps=Object.values(state.expenses).length;
-  const now=new Date();
-  const keyAt=off=>ym(new Date(now.getFullYear(),now.getMonth()-off,1));
-  const sc=solo()?pid:(person(pid)?pid:'all');
-  let metMonths=0;
-  for(let i=0;i<36;i++)if(monthStatus(keyAt(i),sc)==='met')metMonths++;
-  let streak=0;const cur=monthStatus(keyAt(0),sc);
-  if(cur!=='over'){
-    if(cur==='met')streak++;
-    for(let i=1;i<36;i++){if(monthStatus(keyAt(i),sc)==='met')streak++;else break}
-  }
-  const goalsDone=Object.values(state.goals).filter(goalDone).length;
-  const payDone=Object.values(state.payoffs).filter(p=>p.total>0&&leftOf(p)<=0).length;
-  const hasNW=!!(P.age&&(assetsOf(P)||debtsOf(P)));
-  const nw=assetsOf(P)-debtsOf(P);
-  let pAge=null;if(hasNW&&P.age>=18)pAge=pctOf(nw,NW[ageKey(P.age)]);
-  const xp=5*Math.min(exps,200)+100*metMonths+40*goalsDone+60*payDone+(hasNW?25:0)+10*streak;
-  const lvl=Math.floor(Math.sqrt(xp/25))+1,lo=25*(lvl-1)**2,hi=25*lvl*lvl;
-  const titles=[[1,'Penny Saver'],[2,'Coin Collector'],[3,'Budget Builder'],[5,'Cash Captain'],[8,'Wealth Wizard'],[12,'Money Master']];
-  const title=titles.filter(t=>lvl>=t[0]).pop()[1];
-  return{xp,lvl,lo,hi,title,streak,hasNW,nw,pAge,P,exps};
+  const P=nwPerson(),hasNW=!!(P.age&&(assetsOf(P)||debtsOf(P))),nw=assetsOf(P)-debtsOf(P);
+  return{hasNW,nw,pAge:hasNW&&P.age>=18?pctOf(nw,NW[ageKey(P.age)]):null,P};
 }
 function getLayout(){try{return localStorage.getItem('cc-layout')||'game'}catch(e){return'game'}}
 function setLayout(v){try{localStorage.setItem('cc-layout',v)}catch(e){}renderGame();renderLayoutCard()}
@@ -1357,31 +1337,17 @@ function renderLayoutCard(){
   const cur=getLayout(),opt=(v,t,d)=>h('button',{type:'button',class:'gpick',style:v===cur?'border-color:var(--ok)':'',onclick:()=>setLayout(v)},
     h('b',{},t+(v===cur?' \u2713':'')),h('span',{class:'gmute'},d));
   $('layoutcard').replaceChildren(h('div',{class:'lbl',style:'margin-bottom:8px'},'Layout'),
-    opt('game','Game mode','Level, streak and tab icons'),opt('classic','Classic','Plain tabs, no game bar'),
+    opt('game','Icons','Pictures on the tabs'),opt('classic','Classic','Words only'),
     h('button',{type:'button',class:'txtb',style:'margin-top:10px;width:100%',onclick:openLooks},'\ud83c\udfa8 Choose a look (colors & layout)'));
 }
 function renderGame(){
-  const game=getLayout()==='game';
-  document.body.classList.toggle('game',game);
-  const st=gameStats(),strip=$('xpstrip');
-  strip.hidden=!game||page==='rank'||page==='cash';
-  if(game){
-    const pc=Math.round((st.xp-st.lo)/(st.hi-st.lo)*100);
-    strip.replaceChildren(h('span',{class:'lv'},'Lv '+st.lvl+' \u00b7 '+st.title),h('span',{class:'bar'},h('i',{style:'width:'+pc+'%'})),
-      h('span',{},st.streak>0?'\ud83d\udd25 '+st.streak:'\u2728 '+st.xp+' XP'));
-  }
-  renderRank(st);
+  document.body.classList.toggle('game',getLayout()==='game');
+  renderRank(gameStats());
 }
 const lastFocus=()=>document.activeElement&&document.activeElement.id;
 function renderRank(st){
   if($('p-rank').hidden&&!st)return;
-  const P=st.P,pc=Math.round((st.xp-st.lo)/(st.hi-st.lo)*100);
-  $('rk-level').replaceChildren(
-    h('div',{class:'lvbig'},h('div',{class:'lvbadge'},String(st.lvl)),
-      h('div',{},h('div',{style:'font-size:18px;font-weight:800'},st.title),
-        h('div',{style:'color:var(--mute);font-size:13px'},st.xp+' XP \u00b7 '+(st.hi-st.xp)+' to level '+(st.lvl+1)))),
-    h('div',{class:'xpbar'},h('i',{style:'width:'+pc+'%'})),
-    h('div',{class:'hint',style:'margin:0'},'Earn XP by logging expenses, staying within budget, reaching goals and paying off debts. '+(st.streak>0?'\ud83d\udd25 '+st.streak+'-month streak.':'Finish a month within budget to start a streak.')));
+  const P=st.P;
   const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
   set('rk-age',P.age||'');
   {const A=assetsOf(P),Po=payoffsOwed(P);
@@ -1614,11 +1580,11 @@ function openWizard(){
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const [a,b,c,d]=chosen.split;setCfg({pFixed:a,pSpend:b,pSave:c,pInvest:d});s2()}},'Next'),skip)};
   const s2=()=>{step=2;const n=h('input',{placeholder:'What did you buy? (e.g. Coffee)',maxlength:'80','aria-label':'Expense name'}),a=h('input',{inputmode:'decimal',placeholder:'Amount $0.00','aria-label':'Amount'});
     const g=h('select',{'aria-label':'Group'},GROUPS.map(x=>h('option',{value:x.k},x.n)));g.value='spend';const er=h('div',{class:'err'});
-    shell(h('h2',{},'Log your first expense'),h('p',{},'This is what you will do day to day. Try one now to earn your first XP.'),n,a,g,er,
+    shell(h('h2',{},'Log your first expense'),h('p',{},'This is what you will do day to day. Try one now.'),n,a,g,er,
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(a.value);if(isNaN(c)||c<=0){er.textContent=unclear(a.value)?UNCLEAR:'Enter an amount greater than 0.';return}
         const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(n.value.trim()||'Expense').slice(0,80),cents:c,group:g.value,who:P.id,date:ymd(new Date()),created:Date.now()};
         view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);addExpense(e);s3()}},'Add expense'),skip)};
-  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'You earned your first XP. Add expenses as you spend, switch on \u201cRepeats every month\u201d for bills, and watch your level grow.'),
+  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'Add expenses as you spend, and switch on \u201cRepeats every month\u201d for bills. When you\u2019re ready, open Plan and set up your field.'),
     h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:finish},'Start budgeting'))};
   wizOv=h('div',{class:'ov',style:'z-index:45',role:'dialog','aria-label':'Welcome'},h('div',{class:'sheet wiz'}));
   document.body.append(wizOv);s0();
@@ -1923,7 +1889,6 @@ const FLOW={
     {k:'expenses',ic:'🧾',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
     {k:'reports',ic:'📝',n:'Reports',els:()=>[$('replist')]}]},
   rank:{main:'p-rank',secs:[
-    {k:'progress',ic:'🌱',n:'Progress',els:()=>[$('rk-level')]},
     {k:'assets',ic:'🏡',n:'Assets',els:()=>[$('rk-assetcard')]},
     {k:'networth',ic:'🏦',n:'Net worth',els:()=>[$('rk-nums')]},
     {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]},
@@ -2039,6 +2004,7 @@ setInterval(()=>{try{renderNudge()}catch(e){}},60000);
 
 /* plan tabs */
 document.querySelectorAll('.plantabs button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+$('fieldcard').onclick=()=>go('field');   // the site's security rules block onclick written in the page itself
 $('t-plan').onclick=()=>go('plan');
 
 /* ---------- start ---------- */

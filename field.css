@@ -1,7 +1,7 @@
 /* Your field. The scene keeps its own colors in every look and in dark mode, so its labels do too. */
 #p-plan .hub{grid-template-columns:repeat(3,1fr)}
 .plantabs.four{grid-template-columns:repeat(4,1fr)}
-body.fieldpg #seg,body.fieldpg #xpstrip{display:none!important}
+body.fieldpg #seg{display:none!important}
 .fd-h{margin:0;font-size:24px;line-height:1.15;letter-spacing:-.02em}
 .fd-p{margin:4px 0 0;color:var(--mute);font-size:15px;line-height:1.4}p.fd-p{margin-bottom:14px}
 .fd-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}

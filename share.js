@@ -57,7 +57,7 @@ function renderOther(){
     box.replaceChildren(h('div',{class:'lbl'},o.name+'\u2019s credit score'),h('div',{class:'crtop'},h('b',{},String(c.s)),h('span',{},h('b',{},bd[1]),h('small',{},bd[0]+' to '+bd[2]+' on the FICO scale'))),
       h('div',{class:'crbar',role:'img','aria-label':c.s+' on a scale from 300 to 850'},h('i',{style:'left:'+Math.min(98,Math.max(2,(c.s-300)/5.5))+'%'})),h('div',{class:'rkscale'},h('span',{},'300'),h('span',{},'850')),
       h('div',{class:'hint'},c.b+' \u00b7 '+creditDay(c.d)),h('div',{class:'hint'},o.name+' chose to show this here. Only '+o.name+' can change it.'),mine);return}
-  const what=cr?'credit score':flowSec.rank==='progress'?'progress':'net worth';
+  const what=cr?'credit score':'net worth';
   box.replaceChildren(h('div',{class:'phero'},o.name+'\u2019s '+(flowSec.rank?what:'numbers')+(flowSec.rank?' is':' are')+' private'),
     h('div',{class:'gmute'},!joined?o.name+' hasn\u2019t joined with an account yet. After joining with your code, '+o.name+' can keep their own numbers.'
       :cr?o.name+' sees it on their own phone. To show it here, '+o.name+' can open Credit there and turn on \u201cShow my score to '+myPerson().name+'.\u201d'
