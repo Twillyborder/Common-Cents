@@ -3,7 +3,7 @@
    - Leaving saves a copy to your own budget first. A budget others are using can't be deleted.
    - Cash and credit scores live in your own budget, which only you can open that part of.
    - Tab order and the look of the app are per person. */
-const NWF=['age','assets','assetList','nwHist','credit'],KINDS=['expense','goal','payoff'];
+const NWF=['age','assets','assetList','nwHist','credit','field'],KINDS=['expense','goal','payoff'];
 const homeOf=()=>{const x=authUser&&houseList.find(x=>x.personal&&x.owner===authUser.uid);return x?x.id:''};
 /* true when the open budget belongs to someone else, or was made separately */
 const isShared=()=>!!authUser&&!!activeHid&&!!homeOf()&&homeOf()!==activeHid;

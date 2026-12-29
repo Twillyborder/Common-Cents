@@ -1,0 +1,174 @@
+/* Your field: the money steps from a first $1,000 to retirement, drawn as land that turns green as you finish them.
+   What is stored: nwPerson().field = {start, done:{step: day}, debtFirst}. It sits beside net worth, so in a shared budget it stays in your own
+   private one. Progress is never stored: debts come from Payoffs, emergency savings from the goal with "emergency" or "rainy day" in its name. */
+const FSTEPS={
+  first:{n:'First $1,000 saved',s:'A starter emergency fund',t:'A small cushion, so a flat tire doesn\u2019t end up on a credit card.'},
+  match:{n:'Get the full match',s:'All of what your employer adds',t:'If your job adds money to your retirement account when you do, put in enough to get all of it. If your job doesn\u2019t offer one, mark this done and move on.'},
+  debt:{n:'Clear your debt',s:'Everything but the house',t:'Cards, car loans, student loans and anything else you owe, apart from a mortgage. Each one on Payoffs gets its own row.'},
+  full:{n:'Full emergency fund',s:'3 to 6 months of bills',t:'Enough to cover the bills for a few months if your income stopped.'},
+  roth:{n:'Max your Roth IRA',s:'Fill it for the year',t:'Put in as much as the IRS allows for the year. The limit changes most years, and there are income rules, so check irs.gov.'},
+  k401:{n:'Max your 401(k)',s:'Go past the match',t:'Raise what you put in until you reach the yearly limit. The limit is on irs.gov and changes most years.'},
+  beyond:{n:'Invest beyond that',s:'Other accounts',t:'A regular investing account, or any other place you\u2019re growing money for later.'},
+  harvest:{n:'Harvest',s:'Retire on your terms',t:'The end of the path. Mark it done the day you retire.'}
+};
+const FFUND=100000;   // the starter fund, in cents
+const fOrder=F=>F&&F.debtFirst?['first','debt','match','full','roth','k401','beyond','harvest']:['first','match','debt','full','roth','k401','beyond','harvest'];
+const fReady=()=>!stillLoading()&&(!nwPrivate()||MINE.ready);
+const isHouseLoan=p=>/mortgage|home loan|house/i.test(p.name||'');
+const fDebts=P=>Object.values(state.payoffs).filter(p=>p.total>0&&!isHouseLoan(p)&&(solo()||p.who===P.id||p.who==='shared')).sort((a,b)=>(a.created||0)-(b.created||0));
+const fFundGoal=P=>Object.values(state.goals).filter(g=>/emergency|rainy/i.test(g.name||'')&&(solo()||g.who===P.id||g.who==='shared')).sort((a,b)=>gSaved(b)-gSaved(a))[0]||null;
+/* what the full fund should reach: the goal's own target when it is a real one, else three months of the fixed costs budget */
+function fFullTarget(g){const m=budgetOf(GROUPS[0],solo()?'all':myPerson().id)*3;return g&&g.target>FFUND?g.target:Math.max(m,FFUND*3)}
+const fCap=v=>Math.max(0,Math.min(100,v));
+function fieldData(){
+  const P=nwPerson(),F=P&&P.field||null,done=(F&&F.done)||{},debts=P?fDebts(P):[],g=P?fFundGoal(P):null,saved=g?gSaved(g):0;
+  const D=debts.map(p=>{const left=leftOf(p);return{name:p.name,left,total:p.total,pc:left<=0?100:Math.min(99,fCap((p.total-left)/p.total*100)),id:p.id}});
+  const owed=D.reduce((s,d)=>s+d.left,0),tot=D.reduce((s,d)=>s+d.total,0),full=fFullTarget(g);
+  const S={};Object.keys(FSTEPS).forEach(k=>{S[k]={k,...FSTEPS[k],done:!!done[k],pc:done[k]?100:0}});
+  if(!S.first.done&&g){S.first.pc=fCap(saved/FFUND*100);S.first.done=saved>=FFUND}
+  if(!S.full.done&&g&&S.first.done){S.full.pc=fCap(saved/full*100);S.full.done=saved>=full}
+  if(D.length){S.debt.done=owed<=0;S.debt.pc=owed<=0?100:Math.min(99,fCap((tot-owed)/tot*100))}   // Payoffs always has the last word
+  const L=fOrder(F).map(k=>S[k]),cur=L.find(s=>!s.done)||null;
+  return{P,F,S,L,cur,i:cur?L.indexOf(cur):L.length,D,owed,tot,g,saved,full,n:L.filter(s=>s.done).length};
+}
+function fStatus(d,s){
+  if(s.done)return'Done';
+  if(s.k==='debt'&&d.D.length)return fmtD(d.owed/100)+' left of '+fmtD(d.tot/100);
+  if(s.k==='first'&&d.g)return fmtD(d.saved/100)+' of $1,000';
+  if(s.k==='full'&&d.g&&d.S.first.done)return fmtD(d.saved/100)+' of '+fmtD(d.full/100);
+  return s.s;
+}
+function saveField(f){const P=nwPerson();saveNW({...P,field:{...(P.field||{start:ymd(new Date()),done:{}}),...f}})}
+function markStep(k,on){
+  const was=(nwPerson().field||{}).done||{},done={...was};if(on)done[k]=ymd(new Date());else done[k]=null;
+  saveField({done});closeStep();
+  toast(on?(k==='harvest'?'Happy harvest. You made it.':FSTEPS[k].n+' is fully grown'):FSTEPS[k].n+' is back to growing',()=>saveField({done:{...done,[k]:was[k]||null}}));
+}
+/* once a step finishes by itself it is written down, so taking money out later never undoes it */
+function fieldSettle(){
+  if(!fReady()||(state.cfg.personal&&state.cfg.sharedTo&&houseList.some(x=>x.id===state.cfg.sharedTo.id)))return;   // the shared budget has the current numbers
+  const d=fieldData();if(!d.F)return;
+  const add=d.L.filter(s=>s.done&&!(d.F.done||{})[s.k]);
+  if(add.length)saveField({done:{...d.F.done,...Object.fromEntries(add.map(s=>[s.k,ymd(new Date())]))}});
+}
+
+/* ---------- drawing. Only numbers go into these strings; anything a person typed is added as text. ---------- */
+const fSeason=m=>m<2||m===11?'winter':m<5?'spring':m<8?'summer':'fall';
+const FC={
+  spring:{sky:'#cfe7ee',hill:'#8fcf9b',soil:['#b5865f','#a37550'],plot:['#a37a52','#93694a'],crop:['#3a9e62','#2f8a54','#8fd6a0'],sun:'#f6c566'},
+  summer:{sky:'#a9dcf2',hill:'#5fae78',soil:['#c39670','#b1845e'],plot:['#a37a52','#93694a'],crop:['#1f7a55','#176646','#4faa73'],sun:'#ffd34d'},
+  fall:{sky:'#f3dcc0',hill:'#c98a45',soil:['#a87650','#966642'],plot:['#94683f','#835a36'],crop:['#6f8a3c','#5f7831','#d9a441'],sun:'#f0a04b'},
+  winter:{sky:'#c9d6e6',hill:'#e8eff5',soil:['#dfe7ee','#cbd6e0'],plot:['#b79c84','#a68a71'],crop:['#3f7d68','#346a58','#dcebe8'],sun:'#f7ecd0'}
+};
+const fLeaf='<path d="M10 13C10 7 6 4 2 4C2 9 5 12 10 13ZM10 13C10 7 14 4 18 4C18 9 15 12 10 13Z" fill="';
+const fDefs=(id,c)=>'<defs><pattern id="'+id+'s" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(66)"><rect width="16" height="16" fill="'+c.soil[0]+'"/><rect width="16" height="6" fill="'+c.soil[1]+'"/></pattern>'
+  +'<pattern id="'+id+'c" width="20" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><rect width="20" height="18" fill="'+c.crop[0]+'"/><rect y="13" width="20" height="5" fill="'+c.crop[1]+'"/>'+fLeaf+c.crop[2]+'"/></pattern>'
+  +'<pattern id="'+id+'w" width="12" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><rect width="12" height="20" fill="#efbf57"/><path d="M6 20V5" stroke="#cf9731" stroke-width="2"/><ellipse cx="6" cy="6" rx="2.6" ry="5" fill="#fbdc8e"/></pattern></defs>';
+const fBarn=(x,y,k,season)=>'<g transform="translate('+x+' '+y+') scale('+k+')"><path d="M-37 0V-38L0-66L37-38V0Z" fill="#b8402f"/><path d="M-45-34L0-70L45-34" fill="none" stroke="#fff" stroke-width="'+(season==='winter'?11:7)+'" stroke-linecap="round" stroke-linejoin="round"/><rect x="-10" y="-28" width="20" height="28" fill="'+(season==='winter'?'#ffd34d':'#fff')+'"/></g>';
+/* 0 seed, 1 sprout, 2 grown */
+function fPlant(season,x,y,stage){
+  const g='<g transform="translate('+x+' '+y+')">';
+  if(!stage)return g+'<ellipse rx="12" ry="5" cy="4" fill="#7a5438"/><ellipse rx="4" ry="6" cy="-1" fill="#f6c566"/></g>';
+  if(stage===1)return g+'<path d="M0 4V-10" stroke="#2f8f5b" stroke-width="4" stroke-linecap="round"/><path d="M0-8C0-17-6-21-14-21C-14-12-9-8 0-8ZM0-8C0-17 6-21 14-21C14-12 9-8 0-8Z" fill="#7ed08a"/></g>';
+  if(season==='winter')return g+'<path d="M0 6V-4" stroke="#6b4a30" stroke-width="5"/><path d="M-16-3L0-24L16-3ZM-13-16L0-36L13-16Z" fill="#1f6b4c"/><path d="M-7-26L0-37L7-26L2-28L-2-25ZM-13-7L-8-14L-3-8ZM5-9L9-13L13-7Z" fill="#fff"/></g>';
+  const leaf={spring:'#6cc27c',summer:'#1f7a55',fall:'#d9782d'}[season],dot=season==='spring'?'#ffd3e0':'#f6c566';
+  return g+'<path d="M0 6V-10" stroke="#6b4a30" stroke-width="5" stroke-linecap="round"/><circle cy="-21" r="16" fill="'+leaf+'"/><circle cx="-6" cy="-25" r="3.6" fill="'+dot+'"/><circle cx="6" cy="-19" r="3.6" fill="'+dot+'"/><circle cx="2" cy="-30" r="3.6" fill="'+dot+'"/></g>';
+}
+const fStage=(pc,i)=>pc>=(i+1)*20?2:pc>i*20?1:0;
+function fWeather(season){
+  if(season==='spring')return'<g fill="#fff"><ellipse cx="96" cy="50" rx="46" ry="17"/><circle cx="82" cy="38" r="18"/><circle cx="110" cy="36" r="22"/></g><g stroke="#5b9fc0" stroke-width="3" stroke-linecap="round">'+[0,1,2,3,4].map(i=>'<path d="M'+(62+i*17)+' '+(78+i%2*12)+'l-4 12"/>').join('')+'</g>';
+  if(season==='fall')return[[30,40],[92,22],[140,66],[178,30],[250,24],[60,96],[118,120],[296,108],[352,140],[20,180],[330,190]].map(([x,y],i)=>'<path transform="translate('+x+' '+y+') rotate('+(i*47%180)+')" d="M-7 0C-3-6 4-6 8 0C4 6-3 6-7 0Z" fill="'+['#d9782d','#c2542b','#b8791f'][i%3]+'"/>').join('');
+  if(season==='winter'){let o='';for(let i=0;i<46;i++)o+='<circle cx="'+(i*83%380+5)+'" cy="'+(i*131%230+8)+'" r="'+(2.5+i%3*.6)+'"/>';return'<g fill="#fff">'+o+'</g>'}
+  return'';
+}
+const fSvg=(vh,inner)=>{const t=document.createElement('template');t.innerHTML='<svg class="fd-svg" viewBox="0 0 390 '+vh+'" aria-hidden="true">'+inner+'</svg>';return t.content.firstChild};
+const fPos=(x,y,w,vh)=>'left:'+(x/3.9).toFixed(2)+'%;top:'+(y/vh*100).toFixed(2)+'%;width:'+(w/3.9).toFixed(2)+'%';
+
+/* the close-up: the step you're on, one row for each debt or fund */
+const fRows=d=>!d.cur?[]:d.cur.k==='debt'&&d.D.length?(d.D.length<=4?d.D:[...d.D].sort((a,b)=>(a.left<=0)-(b.left<=0)).slice(0,4)).map(x=>({n:x.name,s:x.left<=0?'Paid off':fmtD(x.left/100)+' left',pc:x.pc}))
+  :[{n:d.cur.k==='first'||d.cur.k==='full'?(d.g?d.g.name:'Emergency fund'):d.cur.n,s:Math.floor(d.cur.pc)+'% grown',pc:d.cur.pc}];
+function fieldScene(d,season){
+  const c=FC[season],H=560,rows=fRows(d),next=d.L[d.i+1],prev=d.i>0,gap=rows.length>3?56:70,y0=rows.length>3?318:rows.length===3?322:rows.length===2?346:384;
+  const ys=rows.map((_,i)=>y0+i*gap),harvest=!d.cur||d.cur.k==='harvest';
+  const svg=fSvg(H,fDefs('fc',c)+'<rect width="390" height="220" fill="'+c.sky+'"/><circle cx="326" cy="54" r="29" fill="'+c.sun+'"/><path d="M0 132C70 92 140 98 210 126C280 100 340 98 390 120V230H0Z" fill="'+c.hill+'"/>'+fBarn(230,150,1,season)
+    +'<path d="M0 160C100 140 260 146 390 156V300H0Z" fill="url(#fc'+(harvest||(next&&next.k==='harvest')?'w':next&&next.done?'c':'s')+')"/><path d="M0 270C120 248 270 284 390 262V540H0Z" fill="'+(harvest?'url(#fcw)':c.plot[0])+'"/>'
+    +(harvest?'':'<g stroke="'+c.plot[1]+'" stroke-width="15" stroke-linecap="round">'+ys.map(y=>'<path d="M176 '+(y+12)+'H374"/>').join('')+'</g>')
+    +'<path d="M0 514C120 532 270 498 390 516V'+H+'H0Z" fill="'+(prev?'url(#fcc)':c.hill)+'"/>'
+    +'<path d="M34 600V400C34 300 34 290 90 236C140 196 214 196 230 152" fill="none" stroke="#e6d3b3" stroke-width="16" stroke-linecap="round" stroke-dasharray="1 24"/><path d="M34 600V470" fill="none" stroke="#fff6df" stroke-width="22" stroke-linecap="round"/>'
+    +(harvest?'':rows.map((r,j)=>[0,1,2,3,4].map(i=>fPlant(season,190+i*42,ys[j]+6,fStage(r.pc,i))).join('')).join(''))+fWeather(season)
+    +'<circle cx="34" cy="470" r="15" fill="#f6c566" stroke="#fff" stroke-width="4"/>');
+  return h('div',{class:'fd-scene',style:'aspect-ratio:390/'+H},svg,
+    next?h('div',{class:'fd-tag',style:'left:30%;top:'+(192/H*100)+'%'},'Next: '+next.n.charAt(0).toLowerCase()+next.n.slice(1)):null,
+    harvest?h('button',{type:'button',class:'fd-lab',style:fPos(70,370,250,H),onclick:()=>openStep('harvest')},h('b',{},d.cur?'Harvest':'You made it'),h('small',{},d.cur?'Retire on your terms':'Every field is grown')):null,
+    ...(harvest?[]:rows.map((r,i)=>h('button',{type:'button',class:'fd-lab row',style:fPos(62,ys[i]-26,108,H),onclick:()=>openStep(d.cur.k)},h('b',{},r.n),h('small',{class:r.pc>=100?'fd-ok':''},r.s)))));
+}
+/* the whole path on one screen, bottom to top */
+function fieldMap(d,season){
+  const c=FC[season],H=764,ys=[704,620,536,452,368,284,200,100],xs=[52,338,52,338,52,338,52,195];
+  let g=fDefs('fm',c)+'<rect width="390" height="120" fill="'+c.sky+'"/><circle cx="318" cy="38" r="24" fill="'+c.sun+'"/><path d="M0 76C80 44 150 52 210 72C280 48 340 50 390 66V150H0Z" fill="'+c.hill+'"/><path d="M0 92C110 74 260 80 390 90V170H0Z" fill="url(#fmw)"/>';
+  for(let n=6;n>=0;n--){const y=ys[n]-42,b=n%2?-8:8,s=d.L[n];
+    g+='<path d="M0 '+(y-b)+'C120 '+(y+b)+' 270 '+(y-b-4)+' 390 '+(y+b)+'V'+(n?y+100:H)+'H0Z" fill="'+(s.done?'url(#fmc)':s===d.cur?c.plot[0]:'url(#fms)')+'"/>'}
+  const pt=n=>n===7?'195 92':xs[n]+' '+ys[n],seg=n=>n===7?'M52 200C52 150 195 158 195 92':'M'+pt(n-1)+'C'+xs[n-1]+' '+(ys[n-1]-42)+' '+xs[n]+' '+(ys[n]+42)+' '+pt(n);
+  for(let n=7;n>=1;n--)if(n>d.i)g+='<path d="'+seg(n)+'" fill="none" stroke="#e6d3b3" stroke-width="13" stroke-linecap="round"/>';
+  g+='<path d="M52 790V704" stroke="#fff6df" stroke-width="16"/>';
+  for(let n=1;n<=Math.min(7,d.i);n++)g+='<path d="'+seg(n)+'" fill="none" stroke="#fff6df" stroke-width="16" stroke-linecap="round"/>';
+  g+=fBarn(195,92,.72,season);
+  d.L.slice(0,7).forEach((s,n)=>{const x=xs[n],y=ys[n];
+    if(s.done)g+='<circle cx="'+x+'" cy="'+y+'" r="20" fill="#0f5f4a" stroke="#fff" stroke-width="3.5"/><path d="M'+(x-8)+' '+y+'L'+(x-2)+' '+(y+6)+'L'+(x+9)+' '+(y-6)+'" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+    else if(s===d.cur)g+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="#f6c566" opacity=".5"/><circle cx="'+x+'" cy="'+y+'" r="23" fill="#fff" stroke="#f6c566" stroke-width="4"/><path transform="translate('+x+' '+(y+3)+')" d="M0 11V-3M0-3C0-11-5-15-13-15C-13-7-8-3 0-3ZM0-3C0-11 5-15 13-15C13-7 8-3 0-3Z" fill="#0f5f4a" stroke="#0f5f4a" stroke-width="2.5" stroke-linejoin="round"/>';
+    else g+='<circle cx="'+x+'" cy="'+y+'" r="18" fill="#8a5f40" stroke="#fff" stroke-width="3.5"/><ellipse cx="'+x+'" cy="'+y+'" rx="5" ry="7.5" fill="#f6c566"/>'});
+  return h('div',{class:'fd-scene map',style:'aspect-ratio:390/'+H},fSvg(H,g),
+    ...d.L.map((s,n)=>{const cur=s===d.cur,w=n===7?146:216,x=n===7?238:xs[n]===52?90:84;
+      return h('button',{type:'button',class:'fd-lab'+(cur?' cur':''),style:fPos(x,ys[n]-(n===7?14:25),w,H),onclick:()=>openStep(s.k)},h('b',{},s.n),h('small',{class:s.done?'fd-ok':''},s.done?'Done':cur?'You are here'+(s.pc>0?', '+Math.floor(s.pc)+'%':''):s.s))}));
+}
+
+/* ---------- a step, opened ---------- */
+let fdOv=null,fMap=false,fPick=null;
+function closeStep(){if(fdOv){fdOv.remove();fdOv=null}removeEventListener('keydown',fdKey)}
+function fdKey(e){if(e.key==='Escape')closeStep()}
+function openStep(k){
+  closeStep();blurNow();const d=fieldData(),s=d.S[k],kids=[],wide='width:100%;margin-top:12px',go2=p=>()=>{closeStep();go(p)};
+  if(!s.done&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
+  if(s.done||s.pc>0||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));
+  if(k==='debt'&&d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
+  if(k==='debt')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what I owe'));
+  if((k==='first'||k==='full')&&!s.done)kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:()=>{closeStep();go('goals');if(!d.g){openAdd('goals');$('g-name').value='Emergency fund';$('g-target').value=((k==='first'?FFUND:d.full)/100).toFixed(2)}}},d.g?'Add to '+d.g.name:'Start an emergency fund goal'));
+  const auto=k==='debt'&&d.D.length>0;   // Payoffs decides this one
+  if(!s.done&&!auto)kids.push(h('button',{type:'button',class:k==='debt'||k==='first'||k==='full'?'txtb gwide':'addbtn',style:wide,onclick:()=>markStep(k,true)},k==='debt'?'I don\u2019t owe anything':k==='harvest'?'I\u2019ve retired':'I\u2019ve done this'));
+  if(s.done&&!auto&&!(k==='first'&&d.saved>=FFUND)&&!(k==='full'&&d.g&&d.saved>=d.full))kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markStep(k,false)},'Mark as not done'));
+  if((k==='match'||k==='debt')&&!(d.S.match.done&&d.S.debt.done)){const f=!!d.F.debtFirst;kids.push(h('button',{type:'button',class:'link st-all',style:'min-height:44px',onclick:()=>{saveField({debtFirst:!f});closeStep();toast(f?'The match now comes before debt':'Debt now comes before the match')}},f?'Put the match before debt':'Put debt before the match'))}
+  fdOv=h('div',{class:'ov',style:'z-index:30',role:'dialog','aria-label':s.n,onclick:e=>{if(e.target===fdOv)closeStep()}},
+    h('div',{class:'sheet'},h('div',{class:'sh'},h('h2',{},s.n),h('button',{type:'button',class:'ib','aria-label':'Close',onclick:closeStep},'\u2715')),h('p',{class:'gd-t'},s.t),...kids));
+  document.body.append(fdOv);addEventListener('keydown',fdKey);
+}
+
+/* ---------- day one: what have you already done? ---------- */
+function fieldStart(box,d){
+  if(!fPick)fPick=Object.fromEntries(Object.keys(FSTEPS).map(k=>[k,d.S[k].done]));
+  const L=d.L.slice(0,7),owes=d.owed>0;if(owes)fPick.debt=false;
+  const next=L.find(s=>!fPick[s.k]);
+  box.replaceChildren(h('h2',{class:'fd-h'},'What have you already grown?'),h('p',{class:'fd-p'},'Tap everything you\u2019ve done. You\u2019ll start from there, not from zero.'),
+    ...L.map(s=>{const on=!!fPick[s.k],lock=s.k==='debt'&&owes;
+      const b=h('button',{type:'button',class:'fd-pick'+(on?' on':''),'aria-pressed':String(on),'data-k':s.k,onclick:()=>{fPick[s.k]=!on;fieldStart(box,d);const n=box.querySelector('[data-k='+s.k+']');if(n)n.focus({preventScroll:true})}},
+        h('span',{class:'fd-dot','aria-hidden':'true'},on?'\u2713':''),h('span',{},h('b',{},s.n),h('small',{},lock?fmtD(d.owed/100)+' left on Payoffs':s.s)));
+      b.disabled=lock;return b}),
+    h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:6px',onclick:()=>{const t=ymd(new Date()),done={};L.forEach(s=>{if(fPick[s.k])done[s.k]=t});fPick=null;fMap=false;saveField({start:t,done});scrollTo(0,0)}},next?'Start at: '+next.n:'See my field'));
+}
+
+/* ---------- the page, and the card on Plan ---------- */
+function renderField(){
+  const box=$('fieldbox'),card=$('fieldcard');if(!box||!card)return;
+  const ready=fReady()&&!!nwPerson(),d=ready?fieldData():null,season=fSeason(new Date().getMonth());
+  document.body.classList.toggle('fieldpg',page==='field');
+  card.replaceChildren(h('span',{class:'fd-ci','aria-hidden':'true'},fSvg(110,'<rect width="390" height="110" fill="'+FC[season].sky+'"/><g transform="translate(0 -62)">'+fDefs('fk',FC[season])+'<path d="M0 132C70 92 140 98 210 126C280 100 340 98 390 120V230H0Z" fill="'+FC[season].hill+'"/>'+fBarn(300,140,.9,season)+'<path d="M0 142C100 130 260 146 390 136V230H0Z" fill="url(#fkc)"/>'+[60,110,160,210].map((x,i)=>fPlant(season,x,152,i<3?2:1)).join('')+'</g>')),
+    h('span',{class:'fd-ct'},h('b',{},'Your field'),h('small',{},!d?'Loading\u2026':!d.F?'Set up your path to retirement':d.cur?'Now growing: '+d.cur.n.charAt(0).toLowerCase()+d.cur.n.slice(1):'Every step is grown')));
+  if(page!=='field')return;
+  if(!d){box.replaceChildren(h('div',{class:'empty'},'Loading your field\u2026'));return}
+  if(!d.F){fieldStart(box,d);return}
+  const c=d.cur;
+  box.replaceChildren(...[h('div',{class:'fd-top'},h('div',{},h('h2',{class:'fd-h'},fMap?'Full map':c?c.n:'All grown'),h('div',{class:'fd-p'},fMap?d.n+' of 8 steps grown':c?fStatus(d,c):'You finished every step')),
+      h('button',{type:'button',class:'txtb fd-sw',onclick:()=>{fMap=!fMap;renderField();const at=fMap&&box.querySelector('.fd-lab.cur');if(at)at.scrollIntoView({block:'center'});else scrollTo(0,0)}},fMap?'Back to my field':'Full map')),
+    fMap?fieldMap(d,season):fieldScene(d,season),
+    !fMap&&c?h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:()=>openStep(c.k)},'Work on this step'):null,
+    h('div',{class:'hint',style:'margin-top:12px'},'A common order for money steps, not personal advice. '+(nwPrivate()||solo()?'Only you can see your field.':'Everyone sees their own field in the app. Yours is saved with this shared budget.'))].filter(Boolean));
+}

@@ -56,6 +56,10 @@ The round + on Goals adds one: a name and an amount are enough. Payoffs works th
 
 The next goal shows inside the Savings bucket as a plant that grows with it. Savings can be logged toward a goal (quick add asks which one), and a monthly repeat keeps feeding the same goal. A goal's total is the amount typed on the Goals tab plus every Savings entry linked to it.
 
+## Your field
+
+Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. It replaced the badges on Rank.
+
 ## Your month as a story
 
 At the start of each month, last month plays as a short story: tap or swipe through it. The last screen is a recap with no dollar amounts, so it is safe to share. Replay any past month from its report (Calendar > Reports).

@@ -808,13 +808,14 @@ $('poform').addEventListener('submit',ev=>{
 
 /* ---------- pages & settings ---------- */
 function showPage(p){
-  page=['calendar','plan','forecast','goals','payoffs','rank','cash'].includes(p)?p:'budget';
-  const plan=['plan','forecast','goals','payoffs'].includes(page);
-  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';$('p-cash').hidden=page!=='cash';$('t-cash').className=page==='cash'?'on':'';document.body.classList.toggle('cashpg',page==='cash');
+  page=['calendar','plan','field','forecast','goals','payoffs','rank','cash'].includes(p)?p:'budget';
+  const plan=['plan','field','forecast','goals','payoffs'].includes(page);
+  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-field').hidden=page!=='field';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';$('p-cash').hidden=page!=='cash';$('t-cash').className=page==='cash'?'on':'';document.body.classList.toggle('cashpg',page==='cash');
   $('t-budget').className=page==='budget'?'on':'';$('t-cal').className=page==='calendar'?'on':'';$('t-plan').className=plan?'on':'';$('t-rank').className=page==='rank'?'on':'';
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
   document.body.classList.toggle('fc',plan||page==='rank'||page==='cash');
   if(typeof renderCash==='function')renderCash();
+  try{renderField()}catch(e){console.error(e)}
   try{renderOther()}catch(e){console.error(e)}
   if(typeof flowApply==='function')flowApply(page);
   if(typeof fabShow==='function')fabShow();
@@ -1348,19 +1349,7 @@ function gameStats(){
   const lvl=Math.floor(Math.sqrt(xp/25))+1,lo=25*(lvl-1)**2,hi=25*lvl*lvl;
   const titles=[[1,'Penny Saver'],[2,'Coin Collector'],[3,'Budget Builder'],[5,'Cash Captain'],[8,'Wealth Wizard'],[12,'Money Master']];
   const title=titles.filter(t=>lvl>=t[0]).pop()[1];
-  const badges=[
-    {ic:'🧾',n:'First Step',d:'Log an expense',on:exps>=1},
-    {ic:'📒',n:'Habit Builder',d:'Log 25 expenses',on:exps>=25},
-    {ic:'✅',n:'In the Green',d:'Finish a month within budget',on:metMonths>=1},
-    {ic:'🔥',n:'3-Month Streak',d:'Stay within budget 3 months running',on:streak>=3},
-    {ic:'🎯',n:'Goal Getter',d:'Reach a money goal',on:goalsDone>=1},
-    {ic:'🏦',n:'Debt Crusher',d:'Fully pay off a payoff',on:payDone>=1},
-    {ic:'📊',n:'Know Your Number',d:'Enter your net worth',on:hasNW},
-    {ic:'🏆',n:'Top Half',d:'Net worth above the median for your age',on:pAge!==null&&pAge>=50},
-    {ic:'🚀',n:'Top 10%',d:'Net worth in the top 10% for your age',on:pAge!==null&&pAge>=90},
-    {ic:'👥',n:'Better Together',d:'Share a budget with someone',on:people().length>1}
-  ];
-  return{xp,lvl,lo,hi,title,streak,badges,hasNW,nw,pAge,P,exps};
+  return{xp,lvl,lo,hi,title,streak,hasNW,nw,pAge,P,exps};
 }
 function getLayout(){try{return localStorage.getItem('cc-layout')||'game'}catch(e){return'game'}}
 function setLayout(v){try{localStorage.setItem('cc-layout',v)}catch(e){}renderGame();renderLayoutCard()}
@@ -1420,8 +1409,6 @@ function renderRank(st){
       h('div',{class:'hint'},'Estimates from the Federal Reserve 2025 Survey of Consumer Finances. Tap the Net worth guide for how it works.'));
   }
   renderTrend(st);
-  $('rk-badges').replaceChildren(h('div',{class:'lbl'},'Badges ('+st.badges.filter(b=>b.on).length+'/'+st.badges.length+')'),
-    h('div',{class:'badges'},...st.badges.map(b=>h('div',{class:'badge'+(b.on?'':' off'),title:b.d},h('span',{class:'ic'},b.ic),h('span',{},b.n,h('small',{},b.d))))));
 }
 function openGuide(){
   blurNow();
@@ -1645,12 +1632,13 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerInvite()||offerCopy()||offerPhone()||offerIncome())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{fieldSettle()}catch(e){console.error(e)}try{if(offerInvite()||offerCopy()||offerPhone()||offerIncome())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
+  try{renderField()}catch(e){console.error(e)}
   renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
@@ -1935,7 +1923,7 @@ const FLOW={
     {k:'expenses',ic:'🧾',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
     {k:'reports',ic:'📝',n:'Reports',els:()=>[$('replist')]}]},
   rank:{main:'p-rank',secs:[
-    {k:'progress',ic:'🌱',n:'Progress',els:()=>[$('rk-level'),$('rk-badges')]},
+    {k:'progress',ic:'🌱',n:'Progress',els:()=>[$('rk-level')]},
     {k:'assets',ic:'🏡',n:'Assets',els:()=>[$('rk-assetcard')]},
     {k:'networth',ic:'🏦',n:'Net worth',els:()=>[$('rk-nums')]},
     {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]},

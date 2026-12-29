@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="credit.css">
 <link rel="stylesheet" href="cash.css">
 <link rel="stylesheet" href="share.css">
+<link rel="stylesheet" href="field.css">
 </head>
 <body>
 <div class="gate" id="gate"><div class="gatebox" id="gatebox"><p class="gmute" id="boot" style="text-align:center">Loading…</p></div></div>
@@ -83,15 +84,22 @@
   <div id="list"></div>
 </main>
 
+<!-- ============ PAGE: FIELD ============ -->
+<main id="p-field" hidden>
+<div class="seg plantabs big four"><button type="button" data-p="field"><span class="pi">🌾</span><span>Field</span></button><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
+<div id="fieldbox"></div>
+</main>
+
 <!-- ============ PAGE 3: FORECAST ============ -->
 <main id="p-plan" hidden>
 <div class="lbl" style="margin:4px 2px 10px">Plan</div>
+<button type="button" class="fd-card" id="fieldcard" onclick="go('field')"></button>
 <div class="seg plantabs big hub"><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
 <div class="hint" style="text-align:center;margin-top:6px">Pick one to open it.</div>
 </main>
 
 <main id="p-fc" hidden>
-<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
+<div class="seg plantabs big four"><button type="button" data-p="field"><span class="pi">🌾</span><span>Field</span></button><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
 
   <div class="card">
     <div class="lbl">Growth forecast</div>
@@ -141,7 +149,7 @@
 
 <!-- ============ PAGE 4: GOALS ============ -->
 <main id="p-goals" hidden>
-<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
+<div class="seg plantabs big four"><button type="button" data-p="field"><span class="pi">🌾</span><span>Field</span></button><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
 
   <div class="tot"><span class="lbl">Saved / Goal total</span><span id="g-total"></span></div>
   <div id="goals"></div>
@@ -149,7 +157,7 @@
 
 <!-- ============ PAGE 5: PAYOFFS ============ -->
 <main id="p-payoffs" hidden>
-<div class="seg plantabs big"><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
+<div class="seg plantabs big four"><button type="button" data-p="field"><span class="pi">🌾</span><span>Field</span></button><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
 
   <div class="tot"><span class="lbl">Remaining balance</span><span id="po-total"></span></div>
   <div class="card" id="po-chart-card" hidden><div class="lbl">All payoffs</div><div class="vb" id="po-chart"></div></div>
@@ -170,7 +178,6 @@
   <div class="card" id="rk-assetcard"></div>
   <div class="card" id="rk-rank"></div>
   <div class="card" id="rk-trend"></div>
-  <div class="card" id="rk-badges"></div>
 </main>
 
 <!-- ============ PAGE: CASH ============ -->
@@ -272,6 +279,7 @@
 <script src="guide.js"></script>
 <script src="story.js"></script>
 <script src="goals.js"></script>
+<script src="field.js"></script>
 <script src="app.js"></script>
 <script src="premium.js"></script>
 <script src="instant.js"></script>
