@@ -4,10 +4,10 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 ## Put it online free with GitHub Pages
 
-1. On a computer, go to github.com and sign in. Click **+ > New repository**. Name it `common-cents`, keep it **Public**, click **Create repository**.
-2. On the new repo page click **uploading an existing file**. Open the unzipped `common-cents-web` folder, select everything INSIDE it (not the folder itself, and include the `icons` folder and the hidden `.nojekyll` file if you can see it), and drag it onto the page. Click **Commit changes**.
+1. On a computer, go to github.com and sign in. Click **+ > New repository**. Name it `sown`, keep it **Public**, click **Create repository**.
+2. On the new repo page click **uploading an existing file**. Open the unzipped `sown-web` folder, select everything INSIDE it (not the folder itself, and include the `icons` folder and the hidden `.nojekyll` file if you can see it), and drag it onto the page. Click **Commit changes**.
 3. Go to **Settings > Pages**. Under Branch choose **main** and **/ (root)**, then **Save**.
-4. After about a minute the page shows your address: `https://YOURNAME.github.io/common-cents/`.
+4. After about a minute the page shows your address: `https://YOURNAME.github.io/sown/`.
 5. **Send that address to Claude** so sign-in can be allowed for it. (Only the part up to `.github.io` matters.)
 
 ## Using it

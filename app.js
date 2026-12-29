@@ -1574,9 +1574,9 @@ function exportCSV(){
     const g=GROUPS.find(x=>x.k===grp(e));
     rows.push([e.date,e.name,(part(e)/100).toFixed(2),g?g.n:e.group,e.who==='shared'?'Together':((person(e.who)||{}).name||''),e.tag||'',e.bill?'yes':'']);
   });
-  download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
+  download('sown-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
-function exportJSON(){download('common-cents-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
+function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...state,...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -2018,7 +2018,7 @@ function remICS(time){
 }
 function remDownload(){
   const blob=new Blob([remICS(remGet().time)],{type:'text/calendar'});
-  const a=h('a',{href:URL.createObjectURL(blob),download:'common-cents-daily-reminder.ics'});
+  const a=h('a',{href:URL.createObjectURL(blob),download:'sown-daily-reminder.ics'});
   document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
 function renderReminders(){

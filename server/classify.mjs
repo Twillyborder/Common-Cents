@@ -1,4 +1,4 @@
-/* Turns a bank transaction into a Common Cents expense, or says why it should be skipped. */
+/* Turns a bank transaction into a Sown expense, or says why it should be skipped. */
 const GROUP={utilities:'fixed',phone:'fixed',insurance:'fixed',loan:'fixed',tax:'fixed',software:'fixed',investment:'invest'};
 const TAG={dining:'Dining',bar:'Dining',groceries:'Groceries',fuel:'Gas',transport:'Transport',transportation:'Transport',health:'Health',shopping:'Shopping',clothing:'Clothing',entertainment:'Fun',accommodation:'Travel',utilities:'Utilities',phone:'Phone',insurance:'Insurance',education:'Education',home:'Home',electronics:'Electronics',software:'Subscriptions',charity:'Giving'};
 const CARD_PAY=/\b(credit card|card|crd|cardmember|epay|autopay)\b.*\b(payment|pymt|pmt|autopay|epay)\b|\b(payment|pymt|pmt) (thank you|to .*card)\b|\bthank you\b.*\bpayment\b/i;

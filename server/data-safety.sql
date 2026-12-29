@@ -1,4 +1,4 @@
--- Data safety for Common Cents. Runs inside the database, so it protects every version of the app.
+-- Data safety for Sown. Runs inside the database, so it protects every version of the app.
 -- Safe to run twice.
 BEGIN;
 

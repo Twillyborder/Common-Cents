@@ -1,4 +1,4 @@
--- Common Cents Premium: run once in the Neon SQL editor. Safe to run twice.
+-- Sown Premium: run once in the Neon SQL editor. Safe to run twice.
 -- Nothing here changes existing tables.
 BEGIN;
 

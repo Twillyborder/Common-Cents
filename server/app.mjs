@@ -1,4 +1,4 @@
-/* Common Cents Premium server. One Neon Function: Stripe subscriptions + Teller bank import.
+/* Sown Premium server. One Neon Function: Stripe subscriptions + Teller bank import.
    Everything outside this file (database, token check, Teller, Stripe) is passed in, so it can be tested. */
 import crypto from 'node:crypto';
 import {classify} from './classify.mjs';

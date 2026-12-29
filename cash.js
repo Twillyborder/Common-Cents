@@ -91,7 +91,7 @@ function moveCash(dev){
 function exportCash(){
   const rows=[['Date','Type','Category','Amount','Note']];
   cashAll().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)).forEach(e=>rows.push([e.d,e.t==='in'?'Cash in':e.t==='out'?'Cash out':'Cash count',cashKind(e)[2],(cashSign(e)/100).toFixed(2),e.n||'']));
-  download('common-cents-cash.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
+  download('sown-cash.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
 
 /* ---------- add, edit, count ---------- */
