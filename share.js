@@ -318,7 +318,7 @@ function renderHelp(){
 function askDelete(){
   const pw=h('input',{type:'password',placeholder:'Your password',autocomplete:'current-password','aria-label':'Your password'}),sure=h('input',{type:'checkbox'});
   const shared=houseList.some(x=>x.count>1);
-  askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added and your first name on them.']:[]),'Delete forever',async()=>{
+  askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added, your name and the income you entered there. Any net worth, credit score or field progress you showed there is erased.']:[]),'Delete forever',async()=>{
     if(!sure.checked)throw new Error('Tick the box first.');
     if(!pw.value)throw new Error('Enter your password.');
     await backend.deleteAccount(pw.value,async()=>{for(const x of houseList)if(x.count>1)await unshareIn(x.id)});$('settings').hidden=true;toast('Your account was deleted');
