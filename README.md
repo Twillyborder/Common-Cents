@@ -34,7 +34,7 @@ Budget > Overview shows how many days in a row you've gone without an extra purc
 
 ## What's in each bucket
 
-On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Spending is split into extras and essentials. Tap an item to edit it.
+On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Spending is split into extras and essentials. Tap an item to edit or delete it. Deleting can be undone from the message that appears.
 
 ## Rank tab
 

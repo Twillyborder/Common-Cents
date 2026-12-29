@@ -389,3 +389,4 @@ body.game .nav #t-cal::before{content:none}
 .streak{cursor:pointer}.st-all{margin-top:8px;color:var(--acc);font-weight:650;font-size:14px}
 .ex-tot{display:flex;align-items:baseline;gap:8px;margin:0 4px 12px}.ex-tot b{font-size:24px}
 .g.tap{cursor:pointer}.bk-open{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}.bk-open .n{display:block}
+.bk-del{grid-column:1/-1;justify-self:center;color:var(--bad);font-size:14px;padding:10px 12px}

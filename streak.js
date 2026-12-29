@@ -20,10 +20,18 @@ const markNeed=e=>{setNeed(e.id,true);toast(e.name+' marked essential',()=>setNe
 /* pop-up lists for the month on screen: one bucket (fixed, spend, save, invest), or only the extras from the streak card.
    Tapping an item opens the same edit form the Calendar uses. */
 let bkOv=null,bkMode=null;
+/* delete right away and offer Undo, which puts the same entry back (and lets a recurring bill's month count again) */
+function deleteUndo(e){
+  deleteExpense(e.id);
+  toast('Deleted '+e.name+' '+fmt(e.cents),()=>{
+    if((state.cfg.billSkip||[]).includes(e.id))setCfg({billSkip:state.cfg.billSkip.filter(x=>x!==e.id)});
+    if(!state.expenses[e.id])addExpense(e)});
+}
 function closeBucket(){if(bkOv){bkOv.remove();bkOv=null;if(editingExp){editingExp=null;render()}}removeEventListener('keydown',bkKey)}
 function bkKey(e){if(e.key==='Escape'&&!document.querySelector('[role=alertdialog]'))closeBucket()}
 function bkRow(e,g){
-  if(editingExp===e.id)return editRow(e);
+  if(editingExp===e.id){const f=editRow(e);
+    f.append(h('button',{type:'button',class:'link full bk-del',onclick:()=>{blurNow();editingExp=null;deleteUndo(e)}},'Delete this '+(g.k==='save'||g.k==='invest'?'entry':'expense')));return f}
   const edit=()=>{blurNow();editingExp=e.id;render()},fixed=g.k!=='spend'||e.bill||e.pay,extra=isExtra(e);
   return h('div',{class:'ex'},h('div',{class:'bar4',style:'background:'+g.c}),
     h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
@@ -40,7 +48,7 @@ function drawBucket(){
   const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
   body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),
     ...(bkMode==='spend'?[...part('Extras',list.filter(isExtra)),...part('Essentials and bills',list.filter(e=>!isExtra(e)))]:list.map(e=>bkRow(e,g))),
-    h('div',{class:'hint'},'Tap an item to edit it.'+(g.k==='spend'?' Only extras break your streak.':'')));
+    h('div',{class:'hint'},'Tap an item to edit or delete it.'+(g.k==='spend'?' Only extras break your streak.':'')));
 }
 function openBucket(mode){
   closeBucket();blurNow();editingExp=null;bkMode=mode;
