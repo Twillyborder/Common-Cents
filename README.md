@@ -58,7 +58,7 @@ The next goal shows inside the Savings bucket as a plant that grows with it. Sav
 
 ## Your field
 
-Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. It replaced the badges, levels and XP.
+Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. With more than one person, each tab has its own field: yours, theirs once they share it (steps and percentages, never amounts), and Together, which uses the shared budget's debts and savings plus one mark each for the match, Roth IRA and 401(k). It replaced the badges, levels and XP.
 
 ## Your month as a story
 

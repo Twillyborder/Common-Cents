@@ -1,6 +1,9 @@
 /* Your field: the money steps from a first $1,000 to retirement, drawn as land that turns green as you finish them.
    What is stored: nwPerson().field = {start, done:{step: day}, debtFirst}. It sits beside net worth, so in a shared budget it stays in your own
-   private one. Progress is never stored: debts come from Payoffs, emergency savings from the goal with "emergency" or "rainy day" in its name. */
+   private one. Progress is never stored: debts come from Payoffs, emergency savings from the goal with "emergency" or "rainy day" in its name.
+   With more than one person, each tab has its own field. Yours is private until you share it: sharing puts person.fs = {o, done, cur, pc} in the
+   shared budget, which is only steps and percentages, never an amount. Together is the whole household: debts and savings already in the shared budget,
+   steps marked in cfg.jointField, and one mark each for the accounts that belong to one person (FEACH). */
 const FSTEPS={
   first:{n:'First $1,000 saved',s:'A starter emergency fund',t:'A small cushion, so a flat tire doesn\u2019t end up on a credit card.'},
   match:{n:'Get the full match',s:'All of what your employer adds',t:'If your job adds money to your retirement account when you do, put in enough to get all of it. If your job doesn\u2019t offer one, mark this done and move on.'},
@@ -19,6 +22,58 @@ const fDebts=P=>Object.values(state.payoffs).filter(p=>p.total>0&&!isHouseLoan(p
 const fFundGoal=P=>Object.values(state.goals).filter(g=>/emergency|rainy/i.test(g.name||'')&&(solo()||g.who===P.id||g.who==='shared')).sort((a,b)=>gSaved(b)-gSaved(a))[0]||null;
 /* what the full fund should reach: the goal's own target when it is a real one, else three months of the fixed costs budget */
 function fFullTarget(g){const m=budgetOf(GROUPS[0],solo()?'all':myPerson().id)*3;return g&&g.target>FFUND?g.target:Math.max(m,FFUND*3)}
+/* ---------- whose field is on screen, and what each person has chosen to show ---------- */
+const FEACH=['match','roth','k401'];
+const FJOINT={debt:{n:'Clear our debt'},full:{n:'Our emergency fund'},match:{n:'Get the full match'},roth:{n:'Max your Roth IRAs'},k401:{n:'Max your 401(k)s'},harvest:{s:'Retire together'},beyond:{s:'Together or apart'}};
+const fView=()=>solo()?'me':scope==='all'?'joint':scope===myPerson().id?'me':'other';
+const fHasAccount=p=>p.id===myPerson().id||Object.values(state.cfg.links||{}).includes(p.id);
+const fOthers=()=>people().filter(p=>p.id!==myPerson().id&&fHasAccount(p));
+const fSnap=d=>({o:d.F.debtFirst?1:0,done:d.L.filter(s=>s.done).map(s=>s.k),cur:d.cur?d.cur.k:'',pc:d.cur?Math.floor(d.cur.pc):100});
+/* read what someone shared, trusting nothing about its shape */
+function fRead(x){
+  if(!x||typeof x!=='object'||!Array.isArray(x.done))return null;
+  return{o:!!x.o,done:x.done.filter(k=>Object.hasOwn(FSTEPS,k)),cur:Object.hasOwn(FSTEPS,x.cur)?x.cur:'',pc:fCap(Math.floor(+x.pc||0))};
+}
+const putShare=v=>setCfg({people:people().map(p=>p.id===myPerson().id?{...p,fs:v}:p)});
+const sharingField=()=>!!(myPerson()||{}).fs;
+function syncShare(){
+  if(solo()||!sharingField()||!fReady())return;const d=fieldData();if(!d.F)return;
+  const now=fSnap(d);if(JSON.stringify(fRead(now))!==JSON.stringify(fRead(myPerson().fs)))putShare(now);
+}
+const fFinish=(d,L)=>{const cur=L.find(s=>!s.done&&!s.skip)||null;return{...d,L,cur,i:cur?L.indexOf(cur):L.length,n:L.filter(s=>s.done).length}};
+function otherData(){
+  const p=person(scope),f=p&&fHasAccount(p)?fRead(p.fs):null;if(!f)return{view:'other',p,shut:true};
+  const S={};Object.keys(FSTEPS).forEach(k=>{const done=f.done.includes(k);S[k]={k,...FSTEPS[k],done,pc:done?100:k===f.cur?f.pc:0}});
+  return fFinish({view:'other',p,F:{debtFirst:f.o},S,D:[],owed:0,tot:0,g:null,saved:0,full:0},fOrder({debtFirst:f.o}).map(k=>S[k]));
+}
+function jointData(){
+  const J=state.cfg.jointField||{},jd=J.done||{},mine=fReady()&&nwPerson()?fieldData():null,meId=myPerson().id,S={};
+  const seen=people().map(p=>({p,me:p.id===meId,f:p.id===meId?(mine&&mine.F?fSnap(mine):null):fHasAccount(p)?fRead(p.fs):null}));
+  const told=people().map(p=>fRead(p.fs)).filter(Boolean);   // only what everyone can see, so both phones agree on the shared steps
+  const all=Object.values(state.goals).filter(g=>/emergency|rainy/i.test(g.name||'')),saved=all.reduce((t,g)=>t+gSaved(g),0),aim=all.reduce((t,g)=>t+(g.target||0),0);
+  const full=aim>FFUND?aim:Math.max(budgetOf(GROUPS[0],'all')*3,FFUND*3);
+  const D=Object.values(state.payoffs).filter(p=>p.total>0&&!isHouseLoan(p)).sort((a,b)=>(a.created||0)-(b.created||0)).map(p=>{const left=leftOf(p);return{name:p.name,left,total:p.total,who:p.who==='shared'?'Shared':nm(p.who),pc:left<=0?100:Math.min(99,fCap((p.total-left)/p.total*100))}});
+  const owed=D.reduce((s,d)=>s+d.left,0),tot=D.reduce((s,d)=>s+d.total,0);
+  Object.keys(FSTEPS).forEach(k=>{
+    const s=S[k]={k,...FSTEPS[k],...(FJOINT[k]||{}),done:!!jd[k],pc:0};
+    if(FEACH.includes(k)){
+      s.parts=seen.map(({p,me,f})=>({p,me,st:f?(f.done.includes(k)?'done':'todo'):me?'new':'private',pc:f?(f.done.includes(k)?100:f.cur===k?f.pc:0):0}));
+      s.done=s.parts.every(x=>x.st==='done');s.skip=!s.done&&s.parts.every(x=>x.st!=='todo');   // nobody we can see is still working on it
+      s.pc=s.parts.filter(x=>x.st==='done').length/s.parts.length*100;
+    }
+  });
+  if(!S.first.done){S.first.auto=saved>=FFUND||told.some(f=>f.done.includes('first'));S.first.done=S.first.auto;S.first.pc=fCap(saved/FFUND*100)}
+  if(!S.full.done){S.full.auto=(saved>=full&&all.length>0)||told.some(f=>f.done.includes('full'));S.full.done=S.full.auto;S.full.pc=S.first.done?fCap(saved/full*100):0}
+  if(D.length){S.debt.done=owed<=0;S.debt.pc=owed<=0?100:Math.min(99,fCap((tot-owed)/tot*100))}
+  return fFinish({view:'joint',F:J,S,D,owed,tot,g:all.length===1?all[0]:all.length?{name:'Emergency savings'}:null,goalReal:all[0]||null,saved,full,mine},fOrder(J).map(k=>S[k]));
+}
+const viewData=()=>{const v=fView();return v==='joint'?jointData():v==='other'?otherData():{...fieldData(),view:'me'}};
+const fPart=x=>x.st==='done'?'Done':x.st==='private'?'Private':x.st==='new'?'Not set up':'Not yet';
+function markJoint(k,on){
+  const was=(state.cfg.jointField||{}).done||{},put=v=>setCfg({jointField:{...(state.cfg.jointField||{}),done:{...was,[k]:v}}});
+  put(on?ymd(new Date()):null);closeStep();toast(on?(k==='harvest'?'Happy harvest. You made it.':fName(k)+' is fully grown'):fName(k)+' is back to growing',()=>put(was[k]||null));
+}
+const fName=k=>(FJOINT[k]&&fView()==='joint'&&FJOINT[k].n)||FSTEPS[k].n;
 const fCap=v=>Math.max(0,Math.min(100,v));
 function fieldData(){
   const P=nwPerson(),F=P&&P.field||null,done=(F&&F.done)||{},debts=P?fDebts(P):[],g=P?fFundGoal(P):null,saved=g?gSaved(g):0;
@@ -32,13 +87,15 @@ function fieldData(){
   return{P,F,S,L,cur,i:cur?L.indexOf(cur):L.length,D,owed,tot,g,saved,full,n:L.filter(s=>s.done).length};
 }
 function fStatus(d,s){
-  if(s.done)return'Done';
+  if(s.done)return s.parts?(s.parts.length===2?'Both done':'Everyone\u2019s done'):'Done';
+  if(d.view==='other')return Math.floor(s.pc)+'% grown';
+  if(s.parts)return s.parts.map(x=>x.p.name+': '+fPart(x).toLowerCase()).join(', ');
   if(s.k==='debt'&&d.D.length)return fmtD(d.owed/100)+' left of '+fmtD(d.tot/100);
   if(s.k==='first'&&d.g)return fmtD(d.saved/100)+' of $1,000';
   if(s.k==='full'&&d.g&&d.S.first.done)return fmtD(d.saved/100)+' of '+fmtD(d.full/100);
   return s.s;
 }
-function saveField(f){const P=nwPerson();saveNW({...P,field:{...(P.field||{start:ymd(new Date()),done:{}}),...f}})}
+function saveField(f){const P=nwPerson();saveNW({...P,field:{...(P.field||{start:ymd(new Date()),done:{}}),...f}});clearTimeout(saveField.t);saveField.t=setTimeout(syncShare,300)}
 function markStep(k,on){
   const was=(nwPerson().field||{}).done||{},done={...was};if(on)done[k]=ymd(new Date());else done[k]=null;
   saveField({done});closeStep();
@@ -50,6 +107,7 @@ function fieldSettle(){
   const d=fieldData();if(!d.F)return;
   const add=d.L.filter(s=>s.done&&!(d.F.done||{})[s.k]);
   if(add.length)saveField({done:{...d.F.done,...Object.fromEntries(add.map(s=>[s.k,ymd(new Date())]))}});
+  syncShare();
 }
 
 /* ---------- drawing. Only numbers go into these strings; anything a person typed is added as text. ---------- */
@@ -85,7 +143,8 @@ const fSvg=(vh,inner)=>{const t=document.createElement('template');t.innerHTML='
 const fPos=(x,y,w,vh)=>'left:'+(x/3.9).toFixed(2)+'%;top:'+(y/vh*100).toFixed(2)+'%;width:'+(w/3.9).toFixed(2)+'%';
 
 /* the close-up: the step you're on, one row for each debt or fund */
-const fRows=d=>!d.cur?[]:d.cur.k==='debt'&&d.D.length?(d.D.length<=4?d.D:[...d.D].sort((a,b)=>(a.left<=0)-(b.left<=0)).slice(0,4)).map(x=>({n:x.name,s:x.left<=0?'Paid off':fmtD(x.left/100)+' left',pc:x.pc}))
+const fRows=d=>!d.cur?[]:d.view==='other'?[{n:'Progress',s:Math.floor(d.cur.pc)+'% grown',pc:d.cur.pc}]
+  :d.cur.parts?d.cur.parts.slice(0,4).map(x=>({n:x.p.name,s:fPart(x),pc:x.pc})):d.cur.k==='debt'&&d.D.length?(d.D.length<=4?d.D:[...d.D].sort((a,b)=>(a.left<=0)-(b.left<=0)).slice(0,4)).map(x=>({n:x.name,s:x.left<=0?'Paid off':x.who?x.who+', '+fmtD(x.left/100):fmtD(x.left/100)+' left',pc:x.pc}))
   :[{n:d.cur.k==='first'||d.cur.k==='full'?(d.g?d.g.name:'Emergency fund'):d.cur.n,s:Math.floor(d.cur.pc)+'% grown',pc:d.cur.pc}];
 function fieldScene(d,season){
   const c=FC[season],H=560,rows=fRows(d),next=d.L[d.i+1],prev=d.i>0,gap=rows.length>3?56:70,y0=rows.length>3?318:rows.length===3?322:rows.length===2?346:384;
@@ -114,12 +173,15 @@ function fieldMap(d,season){
   for(let n=1;n<=Math.min(7,d.i);n++)g+='<path d="'+seg(n)+'" fill="none" stroke="#fff6df" stroke-width="16" stroke-linecap="round"/>';
   g+=fBarn(195,92,.72,season);
   d.L.slice(0,7).forEach((s,n)=>{const x=xs[n],y=ys[n];
-    if(s.done)g+='<circle cx="'+x+'" cy="'+y+'" r="20" fill="#0f5f4a" stroke="#fff" stroke-width="3.5"/><path d="M'+(x-8)+' '+y+'L'+(x-2)+' '+(y+6)+'L'+(x+9)+' '+(y-6)+'" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+    if(s.parts&&s.parts.length<4){const N=s.parts.length,w=N===2?28:24;s.parts.forEach((p,j)=>{const a=x+(j-(N-1)/2)*w;
+      g+=p.st==='done'?'<circle cx="'+a+'" cy="'+y+'" r="15" fill="#0f5f4a" stroke="#fff" stroke-width="3"/><path d="M'+(a-6)+' '+y+'L'+(a-1.5)+' '+(y+4.5)+'L'+(a+7)+' '+(y-4.5)+'" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'
+        :'<circle cx="'+a+'" cy="'+y+'" r="15" fill="'+(p.st==='private'?'#7d8793':'#8a5f40')+'" stroke="'+(s===d.cur?'#f6c566':'#fff')+'" stroke-width="3"/>'+(p.st==='private'?'<path d="M'+(a-5)+' '+y+'H'+(a+5)+'" stroke="#fff" stroke-width="3" stroke-linecap="round"/>':'<ellipse cx="'+a+'" cy="'+y+'" rx="4.2" ry="6.3" fill="#f6c566"/>')})}
+    else if(s.done)g+='<circle cx="'+x+'" cy="'+y+'" r="20" fill="#0f5f4a" stroke="#fff" stroke-width="3.5"/><path d="M'+(x-8)+' '+y+'L'+(x-2)+' '+(y+6)+'L'+(x+9)+' '+(y-6)+'" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
     else if(s===d.cur)g+='<circle cx="'+x+'" cy="'+y+'" r="30" fill="#f6c566" opacity=".5"/><circle cx="'+x+'" cy="'+y+'" r="23" fill="#fff" stroke="#f6c566" stroke-width="4"/><path transform="translate('+x+' '+(y+3)+')" d="M0 11V-3M0-3C0-11-5-15-13-15C-13-7-8-3 0-3ZM0-3C0-11 5-15 13-15C13-7 8-3 0-3Z" fill="#0f5f4a" stroke="#0f5f4a" stroke-width="2.5" stroke-linejoin="round"/>';
     else g+='<circle cx="'+x+'" cy="'+y+'" r="18" fill="#8a5f40" stroke="#fff" stroke-width="3.5"/><ellipse cx="'+x+'" cy="'+y+'" rx="5" ry="7.5" fill="#f6c566"/>'});
   return h('div',{class:'fd-scene map',style:'aspect-ratio:390/'+H},fSvg(H,g),
-    ...d.L.map((s,n)=>{const cur=s===d.cur,w=n===7?146:216,x=n===7?238:xs[n]===52?90:84;
-      return h('button',{type:'button',class:'fd-lab'+(cur?' cur':''),style:fPos(x,ys[n]-(n===7?14:25),w,H),onclick:()=>openStep(s.k)},h('b',{},s.n),h('small',{class:s.done?'fd-ok':''},s.done?'Done':cur?'You are here'+(s.pc>0?', '+Math.floor(s.pc)+'%':''):s.s))}));
+    ...d.L.map((s,n)=>{const cur=s===d.cur,two=s.parts&&s.parts.length<4,w=n===7?146:two?200:216,x=n===7?238:xs[n]===52?(two?104:90):84;
+      return h('button',{type:'button',class:'fd-lab'+(cur?' cur':''),style:fPos(x,ys[n]-(n===7?14:25),w,H),onclick:()=>openStep(s.k)},h('b',{},s.n),h('small',{class:s.done?'fd-ok':''},s.done?(s.parts?fStatus(d,s):'Done'):cur?(d.view==='other'?d.p.name+' is here':'You are here')+(s.pc>0&&!s.parts?', '+Math.floor(s.pc)+'%':''):s.parts?(s.parts.some(p=>p.st==='private')&&s.parts.some(p=>p.st==='done')?'One each, one private':'One each'):s.s))}));
 }
 
 /* ---------- a step, opened ---------- */
@@ -127,7 +189,8 @@ let fdOv=null,fMap=false,fPick=null;
 function closeStep(){if(fdOv){fdOv.remove();fdOv=null}removeEventListener('keydown',fdKey)}
 function fdKey(e){if(e.key==='Escape')closeStep()}
 function openStep(k){
-  closeStep();blurNow();const d=fieldData(),s=d.S[k],kids=[],wide='width:100%;margin-top:12px',go2=p=>()=>{closeStep();go(p)};
+  closeStep();blurNow();const d=viewData();if(d.shut)return;if(d.view!=='me'){openOther(d,k);return}
+  const s=d.S[k],kids=[],wide='width:100%;margin-top:12px',go2=p=>()=>{closeStep();go(p)};
   if(!s.done&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
   if(s.done||s.pc>0||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));
   if(k==='debt'&&d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
@@ -137,9 +200,36 @@ function openStep(k){
   if(!s.done&&!auto)kids.push(h('button',{type:'button',class:k==='debt'||k==='first'||k==='full'?'txtb gwide':'addbtn',style:wide,onclick:()=>markStep(k,true)},k==='debt'?'I don\u2019t owe anything':k==='harvest'?'I\u2019ve retired':'I\u2019ve done this'));
   if(s.done&&!auto&&!(k==='first'&&d.saved>=FFUND)&&!(k==='full'&&d.g&&d.saved>=d.full))kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markStep(k,false)},'Mark as not done'));
   if((k==='match'||k==='debt')&&!(d.S.match.done&&d.S.debt.done)){const f=!!d.F.debtFirst;kids.push(h('button',{type:'button',class:'link st-all',style:'min-height:44px',onclick:()=>{saveField({debtFirst:!f});closeStep();toast(f?'The match now comes before debt':'Debt now comes before the match')}},f?'Put the match before debt':'Put debt before the match'))}
+  stepSheet(s,kids);
+}
+function stepSheet(s,kids){
   fdOv=h('div',{class:'ov',style:'z-index:30',role:'dialog','aria-label':s.n,onclick:e=>{if(e.target===fdOv)closeStep()}},
     h('div',{class:'sheet'},h('div',{class:'sh'},h('h2',{},s.n),h('button',{type:'button',class:'ib','aria-label':'Close',onclick:closeStep},'\u2715')),h('p',{class:'gd-t'},s.t),...kids));
   document.body.append(fdOv);addEventListener('keydown',fdKey);
+}
+/* a step on the Together tab, or on someone else's, which can only be looked at */
+function openOther(d,k){
+  const s=d.S[k],wide='width:100%;margin-top:12px',kids=[],go2=p=>()=>{closeStep();go(p)};
+  if(!s.done&&!s.parts&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
+  if(d.view==='other'){kids.push(h('div',{class:'sub'},s.done?'Done':s===d.cur?fStatus(d,s):'Not yet'),h('div',{class:'hint'},'Only '+d.p.name+' can change this.'));stepSheet(s,kids);return}
+  if(s.parts){
+    kids.push(h('div',{class:'card',style:'margin:12px 0 0'},s.parts.map(x=>h('div',{class:'rp-item'},h('span',{},x.p.name),h('b',{class:x.st==='done'?'ok':''},fPart(x))))),h('div',{class:'hint'},'This account belongs to one person, so each of you grows your own.'));
+    const m=s.parts.find(x=>x.me);
+    if(m&&m.st==='todo')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:()=>markStep(k,true)},'I\u2019ve done mine'));
+    if(m&&m.st==='new')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:()=>{closeStep();scope=m.p.id;scopeTouched=true;render()}},'Set up my field'));
+    stepSheet(s,kids);return;
+  }
+  if(s.done||s.pc>0||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},fStatus(d,s)));
+  if(k==='debt'){
+    if(d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name+' \u00b7 '+x.who),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
+    kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what we owe'));
+  }
+  const fund=k==='first'||k==='full',auto=k==='debt'&&d.D.length>0;
+  if(fund&&!s.done)kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:()=>{closeStep();go('goals');if(!d.goalReal){openAdd('goals');$('g-name').value='Emergency fund';$('g-target').value=((k==='first'?FFUND:d.full)/100).toFixed(2)}}},d.goalReal?'Add to our savings':'Start an emergency fund goal'));
+  if(!s.done&&!auto)kids.push(h('button',{type:'button',class:fund||k==='debt'?'txtb gwide':'addbtn',style:wide,onclick:()=>markJoint(k,true)},k==='debt'?'We don\u2019t owe anything':k==='harvest'?'We\u2019ve retired':'We\u2019ve done this'));
+  if(s.done&&!auto&&!s.auto)kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markJoint(k,false)},'Mark as not done'));
+  if(k==='debt'&&!s.done){const f=!!d.F.debtFirst;kids.push(h('button',{type:'button',class:'link st-all',style:'min-height:44px',onclick:()=>{closeStep();setCfg({jointField:{...(state.cfg.jointField||{}),debtFirst:!f}})}},f?'Put the match before debt':'Put debt before the match'))}
+  stepSheet(s,kids);
 }
 
 /* ---------- day one: what have you already done? ---------- */
@@ -158,17 +248,42 @@ function fieldStart(box,d){
 /* ---------- the page, and the card on Plan ---------- */
 function renderField(){
   const box=$('fieldbox'),card=$('fieldcard');if(!box||!card)return;
-  const ready=fReady()&&!!nwPerson(),d=ready?fieldData():null,season=fSeason(new Date().getMonth());
+  const ready=fReady()&&!!nwPerson(),v=ready?fView():'',d=ready?viewData():null,season=fSeason(new Date().getMonth());
   document.body.classList.toggle('fieldpg',page==='field');
   card.replaceChildren(h('span',{class:'fd-ci','aria-hidden':'true'},fSvg(110,'<rect width="390" height="110" fill="'+FC[season].sky+'"/><g transform="translate(0 -62)">'+fDefs('fk',FC[season])+'<path d="M0 132C70 92 140 98 210 126C280 100 340 98 390 120V230H0Z" fill="'+FC[season].hill+'"/>'+fBarn(300,140,.9,season)+'<path d="M0 142C100 130 260 146 390 136V230H0Z" fill="url(#fkc)"/>'+[60,110,160,210].map((x,i)=>fPlant(season,x,152,i<3?2:1)).join('')+'</g>')),
-    h('span',{class:'fd-ct'},h('b',{},'Your field'),h('small',{},!d?'Loading\u2026':!d.F?'Set up your path to retirement':d.cur?'Now growing: '+d.cur.n.charAt(0).toLowerCase()+d.cur.n.slice(1):'Every step is grown')));
+    h('span',{class:'fd-ct'},h('b',{},v==='joint'?'Our field':v==='other'&&d.p?d.p.name+'\u2019s field':'Your field'),h('small',{},!d?'Loading\u2026':d.shut?'Private':!d.F?'Set up your path to retirement':d.cur?'Now growing: '+d.cur.n.charAt(0).toLowerCase()+d.cur.n.slice(1):'Every step is grown')));
   if(page!=='field')return;
   if(!d){box.replaceChildren(h('div',{class:'empty'},'Loading your field\u2026'));return}
+  if(d.shut){fieldShut(box,d,season);return}
   if(!d.F){fieldStart(box,d);return}
-  const c=d.cur;
-  box.replaceChildren(...[h('div',{class:'fd-top'},h('div',{},h('h2',{class:'fd-h'},fMap?'Full map':c?c.n:'All grown'),h('div',{class:'fd-p'},fMap?d.n+' of 8 steps grown':c?fStatus(d,c):'You finished every step')),
-      h('button',{type:'button',class:'txtb fd-sw',onclick:()=>{fMap=!fMap;renderField();const at=fMap&&box.querySelector('.fd-lab.cur');if(at)at.scrollIntoView({block:'center'});else scrollTo(0,0)}},fMap?'Back to my field':'Full map')),
+  const c=d.cur,mine=v==='me';
+  box.replaceChildren(...[h('div',{class:'fd-top'},h('div',{},h('h2',{class:'fd-h'},fMap?(v==='joint'?'Our full map':mine?'Full map':d.p.name+'\u2019s map'):v==='other'?d.p.name+'\u2019s field':c?c.n:'All grown'),h('div',{class:'fd-p'},fMap?d.n+' of 8 steps grown':!c?'Every step is finished':v==='other'?'Working on: '+(c.k==='debt'?'clearing debt':c.n.charAt(0).toLowerCase()+c.n.slice(1)):fStatus(d,c))),
+      h('button',{type:'button',class:'txtb fd-sw',onclick:()=>{fMap=!fMap;renderField();const at=fMap&&box.querySelector('.fd-lab.cur');if(at)at.scrollIntoView({block:'center'});else scrollTo(0,0)}},fMap?(v==='joint'?'Back to our field':mine?'Back to my field':'Back'):'Full map')),
     fMap?fieldMap(d,season):fieldScene(d,season),
-    !fMap&&c?h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:()=>openStep(c.k)},'Work on this step'):null,
-    h('div',{class:'hint',style:'margin-top:12px'},'A common order for money steps, not personal advice. '+(nwPrivate()||solo()?'Only you can see your field.':'Everyone sees their own field in the app. Yours is saved with this shared budget.'))].filter(Boolean));
+    !fMap&&c&&v!=='other'?h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:()=>openStep(c.k)},'Work on this step'):null,
+    ...(v==='joint'&&!fMap?[eachCard(d)]:[]),...(mine&&!solo()&&!fMap?shareRow():[]),
+    v==='other'?h('div',{class:'card',style:'margin-top:12px'},h('b',{},d.p.name+' shared this with you'),h('div',{class:'hint',style:'margin-bottom:0'},'You see steps, not dollar amounts. Only '+d.p.name+' can change them.')):null,
+    h('div',{class:'hint',style:'margin-top:12px'},'A common order for money steps, not personal advice.'+(v==='joint'?' Everyone in this budget sees this field.':mine&&!solo()&&!nwPrivate()&&!sharingField()?' The app doesn\u2019t show your field to anyone else, but it is saved with this shared budget.':''))].filter(Boolean));
+}
+
+/* Together: the steps that need one mark from each person */
+function eachCard(d){
+  return h('div',{class:'card fd-each'},FEACH.map(k=>{const s=d.S[k];return h('button',{type:'button',onclick:()=>openStep(k)},h('b',{},s.n),
+    h('span',{},s.parts.map(x=>h('span',{class:'fd-w'},h('span',{class:'who p'+pIdx(x.p.id)%4,'aria-hidden':'true'},ini(x.p.id)),h('span',{class:x.st==='done'?'ok':'','aria-label':x.p.name+': '+fPart(x)},fPart(x))))))}),
+    h('div',{class:'hint',style:'margin:8px 0 0'},'These accounts belong to one person, so each of you grows your own.'));
+}
+/* your tab: share it, or keep it to yourself */
+function shareRow(){
+  const o=fOthers();if(!o.length)return[h('div',{class:'hint'},'When someone joins this budget with their own account, you can choose to share your field with them.')];
+  const on=sharingField(),who=listOf(o.map(p=>p.name)),i=h('input',{type:'checkbox',role:'switch',class:'sw',id:'fd-share',onchange:e=>{const v=e.target.checked;putShare(v?fSnap(fieldData()):null);toast(v?who+' can now see your steps':'Your field is private again')}});i.checked=on;
+  return[h('div',{class:'card',style:'margin-top:12px'},h('label',{class:'swrow'},h('span',{},h('b',{},'Share my field with '+who),h('small',{},on?'They see your steps, not your dollar amounts.':'Only you can see it now.')),i))];
+}
+/* someone else's tab when they haven't shared */
+function fieldShut(box,d,season){
+  const c=FC[season],n=d.p?d.p.name:'Their',joined=d.p&&fHasAccount(d.p);let f='';
+  for(let x=28;x<350;x+=27)f+='<path d="M'+x+' 214V176L'+(x+9)+' 166L'+(x+18)+' 176V214Z" fill="#fff" stroke="#b9c6d3" stroke-width="2"/>';
+  box.replaceChildren(h('h2',{class:'fd-h',style:'margin-bottom:12px'},n+'\u2019s field'),
+    h('div',{class:'fd-scene',style:'aspect-ratio:390/250'},fSvg(250,fDefs('fl',c)+'<rect width="390" height="250" fill="'+c.sky+'"/><path d="M0 120C80 82 150 88 215 110C280 90 340 88 390 104V250H0Z" fill="'+c.hill+'"/>'+fBarn(195,150,1.1,season)+'<path d="M0 148C110 134 270 138 390 146V250H0Z" fill="url(#fls)"/><path d="M20 184H372M20 202H372" stroke="#b9c6d3" stroke-width="3"/>'+f)),
+    h('div',{class:'fd-shut'},h('b',{},joined?n+'\u2019s field is private':n+' hasn\u2019t joined yet'),h('p',{},joined?n+' can share it from their own phone, under Plan and then Your field.':'After joining this budget with an account, '+n+' can grow a field too.')),
+    h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{scope='all';scopeTouched=true;fMap=false;render()}},'See our field together'));
 }
