@@ -1,0 +1,10 @@
+#p-rank .flowbar:not(.hub){grid-template-columns:repeat(6,1fr);gap:2px}
+#p-rank .flowbar:not(.hub) button{font-size:11px;padding:10px 0}#p-rank .flowbar:not(.hub) .pi{font-size:24px}
+.crtop{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.crtop>b{font-size:48px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.crtop span b{display:block;font-size:18px}.crtop small{color:var(--mute);font-size:13px}
+.crbar{position:relative;height:12px;border-radius:99px;background:linear-gradient(90deg,var(--bad),var(--save) 50%,var(--ok))}
+.crbar i{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--card);transform:translateX(-50%)}
+.crform label{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
+.crform input,.crform select{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;padding:0 12px;min-width:0;-webkit-appearance:none;appearance:none}
+.crform .addbtn{width:100%;margin-top:12px}
+.crlink{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:700}
