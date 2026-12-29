@@ -362,3 +362,10 @@ async function putMany(l){
   l.forEach(x=>{state[PCOLS.find(c=>c[0]===x.kind)[1]][x.id]=x.data});
   if(!dbm)localSave();
 }
+
+/* on the sign-in screen: someone who used Sown before accounts were needed must know their budget is safe, and can always take it with them */
+function phoneWaiting(){
+  let n=[];try{n=phoneData().n}catch(e){}if(!n.length)return null;
+  return h('div',{class:'notice',id:'waiting',style:'margin:10px 0'},h('b',{},'Your budget is safe on this phone. '),'Sown now needs a free account, so your budget is backed up. Create one or sign in, and you can bring in your '+listOf(n)+'. ',
+    h('button',{type:'button',class:'link',onclick:()=>download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),budget:store(LS),cash:store(CASHLS),credit:store(CLS)},null,2),'application/json')},'Download a copy'));
+}
