@@ -19,6 +19,7 @@ function openQuick(){
   const am=h('input',{class:'money',inputmode:'decimal',placeholder:'$0.00','aria-label':'Amount',autocomplete:'off'});
   const nI=h('input',{placeholder:'What was it? (optional)',maxlength:'80','aria-label':'What was it?',autocomplete:'off'});
   const er=h('div',{class:'err',role:'alert'}),who=fixWho($('f-who').value||me),rep=quickList();
+  am.oninput=()=>{er.textContent=''};
   const save=q=>{
     const c=parseMoney(am.value);
     if(isNaN(c)||c<=0){er.textContent='Enter an amount first.';am.focus();return}
