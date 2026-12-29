@@ -243,7 +243,7 @@ async function leaveSheet(x0){
   if(x.id===homeOf()&&x.count>1){toast('Someone else is using this budget too, so it can\u2019t be deleted.');return}
   const own=x.id===homeOf(),del=x.count<=1,copy=!own&&!!homeOf(),keep=h('input',{type:'checkbox'});keep.checked=true;blurNow();
   const err=h('div',{class:'err',role:'alert'}),close=()=>{ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape'&&!go_.disabled)close()};
-  const go_=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--bad);color:#fff;padding:0;height:44px',onclick:async()=>{
+  const go_=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--danger);color:#fff;padding:0;height:44px',onclick:async()=>{
     go_.disabled=true;err.textContent='';go_.textContent=copy&&keep.checked?'Saving a copy\u2026':'One moment\u2026';
     try{
       if(del&&await backend.memberCount(x.id)>1){close();leaveSheet(x0);toast('Someone just joined this budget');return}
@@ -271,7 +271,7 @@ const nameOfUser=uid=>{const id=(state.cfg.links||{})[uid],p=id&&people().find(p
 function askSheet(title,text,label,run,extra){
   if(document.querySelector('.leavebox'))return;blurNow();
   const err=h('div',{class:'err',role:'alert'}),close=()=>{ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape'&&!b.disabled)close()};
-  const b=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--bad);color:#fff;padding:0;height:44px',onclick:async()=>{
+  const b=h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--danger);color:#fff;padding:0;height:44px',onclick:async()=>{
     b.disabled=true;err.textContent='';b.textContent='One moment\u2026';
     try{await run();close()}catch(e){err.textContent=authMsg(e);b.disabled=false;b.textContent=label}
   }},label);
