@@ -500,20 +500,22 @@ function editRow(e){
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',list:'tag-list'});
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
+  const ndI=h('input',{type:'checkbox'}),ndL=h('label',{class:'full st-need'},ndI,'Essential (doesn\u2019t break your streak)');let ndSet=false;ndI.checked=isNeed(e);ndI.onchange=()=>{ndSet=true};
+  const ndShow=()=>{ndL.hidden=gS.value!=='spend'};gS.addEventListener('change',ndShow);ndShow();
   const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
   const save=()=>{
     const c=parseMoney(amI.value);
     if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
-    const tgv=tgI.value.trim().slice(0,30);if(tgv)n.tag=tgv;else delete n.tag;
+    const tgv=tgI.value.trim().slice(0,30);if(tgv)n.tag=tgv;else delete n.tag;if(ndSet)n.need=ndI.checked;
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
     if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
     const [yy,mm]=n.date.split('-').map(Number);view=new Date(yy,mm-1,1);
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();
   };
-  return h('div',{class:'form card'},...[nmI,amI,dI,gS,wS,sp.el,tgI,pyI,er].filter(Boolean),
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,ndL,wS,sp.el,tgI,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -1533,13 +1535,13 @@ function quickList(){
   const cutoff=ymd(new Date(Date.now()-90*864e5)),map={};
   Object.values(state.expenses).filter(e=>e.date>=cutoff&&!e.bill).forEach(e=>{
     const k=e.name.toLowerCase()+'|'+e.group,o=map[k]||(map[k]={name:e.name,group:e.group,who:e.who,tag:e.tag,n:0,last:-1,cents:0});
-    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag}
+    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need}
   });
   return Object.values(map).filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
 }
 function quickAdd(o){
   const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:o.name,cents:o.cents,group:o.group,who:fixWho(o.who),date:ymd(now),created:Date.now()};
-  if(o.tag)e.tag=o.tag;stampSplit(e);
+  if(o.tag)e.tag=o.tag;if(typeof o.need==='boolean')e.need=o.need;stampSplit(e);
   view=new Date(now.getFullYear(),now.getMonth(),1);addExpense(e);
   toast('Added '+o.name+' '+fmt(o.cents),()=>deleteExpense(e.id));
 }
@@ -1648,7 +1650,7 @@ function renderAddons(){
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
-  renderBills();renderQuick();renderTags();renderData();renderIncome();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderBills();renderQuick();renderTags();renderData();renderIncome();renderStreak();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1924,7 +1926,7 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
     {k:'add',ic:plusIcon,n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[

@@ -28,6 +28,10 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 - First-run setup guides new users through income, split and a first expense.
 - Password reset by email, and a Privacy Policy page (`privacy.html`).
 
+## No-extra-spending streak
+
+Budget > Overview shows how many days in a row you've gone without an extra purchase, and your best run. Bills, savings, investing, payoff payments and essentials (groceries, gas, medicine and similar) don't break it. To correct a guess, edit the expense and tick or untick **Essential**.
+
 ## Rank tab
 
 Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.
