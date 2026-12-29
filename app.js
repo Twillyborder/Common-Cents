@@ -540,7 +540,7 @@ function renderGoals(){
     h('b',{class:tt>0&&ts>=tt?'ok':''},fmt(ts)),h('span',{style:'color:var(--mute)'},' / '),h('b',{},fmt(tt)));
   if(typingIn($('goals')))return;
   if(!list.length){
-    $('goals').replaceChildren(h('div',{class:'empty'},scope==='all'?'No goals yet. Add your first one below.':'No goals for '+nm(scope)+' yet. Add one below.'));
+    $('goals').replaceChildren(h('div',{class:'empty'},scope==='all'?'No goals yet. Tap + to add your first one.':'No goals for '+nm(scope)+' yet. Tap + to add one.'));
     return;
   }
   $('goals').replaceChildren(...list.map(goalCard));
@@ -604,7 +604,7 @@ $('gform').addEventListener('submit',ev=>{
     date:$('g-date').value||'',who:$('g-who').value||'shared',created:Date.now()};
   state.goals[g.id]=g;persistGoal(g);
   $('g-name').value='';$('g-target').value='';$('g-saved').value='';$('g-date').value='';
-  render();
+  closeAdd();render();toast('Goal added: '+g.name,()=>{delete state.goals[g.id];removeGoal(g.id);render()});
 });
 
 
@@ -700,7 +700,7 @@ function renderPayoffs(){
   }));
   if(typingIn($('payoffs')))return;
   if(!list.length){
-    $('payoffs').replaceChildren(h('div',{class:'empty'},scope==='all'?'No payoffs yet. Add a loan, card or mortgage below.':'No payoffs for '+nm(scope)+' yet. Add one below.'));
+    $('payoffs').replaceChildren(h('div',{class:'empty'},scope==='all'?'No payoffs yet. Tap + to add a loan, card or mortgage.':'No payoffs for '+nm(scope)+' yet. Tap + to add one.'));
     return;
   }
   $('payoffs').replaceChildren(...list.map(payCard));
@@ -779,7 +779,7 @@ $('poform').addEventListener('submit',ev=>{
   state.payoffs[p.id]=p;persistPay(p);
   $('po-name').value='';$('po-totalamt').value='';$('po-left').value='';$('po-rate').value='';$('po-asof').value=ymd(new Date());
   poUser=false;poIcon='💰';poPick.set(poIcon);
-  render();
+  closeAdd();render();toast('Payoff added: '+p.name,()=>{delete state.payoffs[p.id];removePay(p.id);render()});
 });
 
 /* ---------- pages & settings ---------- */

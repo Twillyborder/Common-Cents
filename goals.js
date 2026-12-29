@@ -24,7 +24,7 @@ function addToGoal(g,c){
 function goalLine(){const l=goalList();return l.length?goalRow(l[0],'on-card'):null}
 /* inside the Savings list */
 function goalSection(){
-  const l=goalList(),go_=()=>{closeBucket();go('goals')};
+  const l=goalList(),go_=()=>{closeBucket();go('goals');if(!l.length)openAdd('goals')};
   return[h('div',{class:'dh'},h('span',{},'Your goals')),...(l.length?l.map(g=>goalRow(g,'ex')):[h('div',{class:'hint'},'Saving for something? Add a goal and watch it grow.')]),
     h('button',{type:'button',class:'link st-all',onclick:go_},l.length?'Add or change goals':'Add a goal')];
 }
@@ -37,3 +37,18 @@ function goalPick(gs,cur){
 let fGoal=null;
 function renderGoalPick(){if(!fGoal){fGoal=goalPick($('f-group'),'');$('f-group').after(fGoal.el)}else fGoal.draw(fGoal.el.value)}
 const goalNote=e=>{const g=e.goal&&state.goals[e.goal];return g?(goalDone(g)?'. '+g.name+' is fully grown! \ud83c\udf33':'. '+g.name+' is at '+Math.floor(goalPc(g))+'%'):''};
+/* new goal and new payoff: the few things that matter, the rest behind More details */
+const ADD={goals:{ov:'goalsheet',who:'g-who',err:'gerr',first:'g-name'},payoffs:{ov:'paysheet',who:'po-who',err:'poerr',first:'po-name'}};
+let adOv=null,adFit=null;
+function closeAdd(){if(!adOv)return;blurNow();adOv.hidden=true;adOv=null;removeEventListener('keydown',adKey);if(window.visualViewport){visualViewport.removeEventListener('resize',adFit);visualViewport.removeEventListener('scroll',adFit)}}
+function adKey(e){if(e.key==='Escape')closeAdd()}
+function openAdd(kind){
+  closeAdd();const A=ADD[kind],o=adOv=$(A.ov),q=s=>o.querySelector(s),who=$(A.who),more=q('[data-more]'),mb=q('[data-morebtn]');
+  const say=()=>{const x=who.selectedOptions[0];q('[data-for]').textContent=solo()||!x?'':'For '+(who.value==='shared'?togName():x.textContent)};
+  q('[data-close]').onclick=closeAdd;o.onclick=e=>{if(e.target===o)closeAdd()};who.onchange=say;who.hidden=solo();
+  mb.onclick=()=>{more.hidden=false;mb.hidden=true};more.hidden=true;mb.hidden=false;
+  $(A.err).textContent='';q('form').oninput=()=>{$(A.err).textContent=''};say();o.hidden=false;
+  adFit=()=>{const v=window.visualViewport;if(v){o.style.bottom='auto';o.style.top=v.offsetTop+'px';o.style.height=v.height+'px';o.firstElementChild.style.maxHeight=(v.height-8)+'px'}};
+  addEventListener('keydown',adKey);if(window.visualViewport){visualViewport.addEventListener('resize',adFit);visualViewport.addEventListener('scroll',adFit)}
+  adFit();$(A.first).focus();
+}

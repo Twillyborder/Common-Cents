@@ -50,6 +50,8 @@ On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list wh
 
 ## Goals that grow
 
+The round + on Goals adds one: a name and an amount are enough. Payoffs works the same way.
+
 The next goal shows inside the Savings bucket as a plant that grows with it. Savings can be logged toward a goal (quick add asks which one), and a monthly repeat keeps feeding the same goal. A goal's total is the amount typed on the Goals tab plus every Savings entry linked to it.
 
 ## Your month as a story

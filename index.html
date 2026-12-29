@@ -145,19 +145,6 @@
 
   <div class="tot"><span class="lbl">Saved / Goal total</span><span id="g-total"></span></div>
   <div id="goals"></div>
-  <div class="card">
-    <div class="lbl" style="margin-bottom:8px">New money goal</div>
-    <form class="form" id="gform" autocomplete="off">
-      <input class="full" id="g-name" placeholder="Goal name (e.g. Emergency fund, Vacation)" maxlength="80">
-      <input id="g-target" inputmode="decimal" placeholder="Target $">
-      <input id="g-saved" inputmode="decimal" placeholder="Saved so far $">
-      <div class="hint full" style="margin:0">Target date (optional)</div>
-      <input class="full" id="g-date" type="date">
-      <select class="full" id="g-who" aria-label="Goal owner"></select>
-      <div class="err" id="gerr"></div>
-      <button class="addbtn" type="submit">Add goal</button>
-    </form>
-  </div>
 </main>
 
 <!-- ============ PAGE 5: PAYOFFS ============ -->
@@ -167,22 +154,6 @@
   <div class="tot"><span class="lbl">Remaining balance</span><span id="po-total"></span></div>
   <div class="card" id="po-chart-card" hidden><div class="lbl">All payoffs</div><div class="vb" id="po-chart"></div></div>
   <div id="payoffs"></div>
-  <div class="card">
-    <div class="lbl" style="margin-bottom:8px">New payoff</div>
-    <form class="form" id="poform" autocomplete="off">
-      <input class="full" id="po-name" placeholder="Payoff name (e.g. House, Car, Visa card)" maxlength="80">
-      <label class="polab">Remaining balance $<input id="po-left" inputmode="decimal" placeholder="0.00"></label>
-      <label class="polab">Interest rate %<input id="po-rate" inputmode="decimal" placeholder="0"></label>
-      <label class="polab">Balance as of<input id="po-asof" type="date"></label>
-      <label class="polab">Original $ (optional)<input id="po-totalamt" inputmode="decimal" placeholder="0.00"></label>
-      <div class="hint full" style="margin:0">Icon (picked automatically from the name, or choose your own)</div>
-      <div class="full" id="po-icons"></div>
-      <select class="full" id="po-who" aria-label="Payoff owner"></select>
-      <div class="err" id="poerr"></div>
-      <button class="addbtn" type="submit">Add payoff</button>
-      <div class="hint full" style="margin:0">Use the balance and date from your latest statement. When you log a payment, interest comes out first and the rest lowers the balance. Interest is a daily estimate, so your lender may differ slightly.</div>
-    </form>
-  </div>
 </main>
 
 <!-- ============ PAGE 6: RANK ============ -->
@@ -206,6 +177,43 @@
 <main id="p-cash" hidden></main>
 
 <div class="status" id="status">Loading…</div>
+<!-- new goal: opened by the + on Goals -->
+<div class="ov" id="goalsheet" hidden role="dialog" aria-label="New goal" style="z-index:30"><div class="sheet qs">
+  <div class="sh"><h2>New goal</h2><button type="button" class="ib" data-close aria-label="Close">✕</button></div>
+  <form id="gform" autocomplete="off">
+    <input id="g-name" placeholder="What are you saving for?" aria-label="Goal name" maxlength="80">
+    <input id="g-target" class="money" inputmode="decimal" placeholder="How much? $0.00" aria-label="Target amount">
+    <div data-more hidden>
+      <label class="gl-l" for="g-saved">Already saved (optional)</label><input id="g-saved" inputmode="decimal" placeholder="$0.00">
+      <label class="gl-l" for="g-date">Target date (optional)</label><input id="g-date" type="date">
+      <select id="g-who" aria-label="Goal owner"></select>
+    </div>
+    <div class="err" id="gerr" role="alert"></div>
+    <button class="addbtn" type="submit" style="width:100%;margin-top:4px">Add goal</button>
+    <div class="qs-f"><span class="hint" data-for></span><button type="button" class="link st-all" data-morebtn>More details</button></div>
+  </form>
+</div></div>
+
+<!-- new payoff: opened by the + on Payoffs -->
+<div class="ov" id="paysheet" hidden role="dialog" aria-label="New payoff" style="z-index:30"><div class="sheet qs">
+  <div class="sh"><h2>New payoff</h2><button type="button" class="ib" data-close aria-label="Close">✕</button></div>
+  <form id="poform" autocomplete="off">
+    <input id="po-name" placeholder="What are you paying off?" aria-label="Payoff name" maxlength="80">
+    <input id="po-left" class="money" inputmode="decimal" placeholder="Still owe $0.00" aria-label="Remaining balance">
+    <label class="gl-l" for="po-rate">Interest rate %</label><input id="po-rate" inputmode="decimal" placeholder="0">
+    <div data-more hidden>
+      <label class="gl-l" for="po-asof">Balance as of</label><input id="po-asof" type="date">
+      <label class="gl-l" for="po-totalamt">Original amount (optional)</label><input id="po-totalamt" inputmode="decimal" placeholder="$0.00">
+      <div class="gl-l">Icon (picked from the name, or choose one)</div><div id="po-icons"></div>
+      <select id="po-who" aria-label="Payoff owner"></select>
+      <div class="hint" style="margin:0 0 8px">Use the balance and date from your latest statement. When you log a payment, interest comes out first and the rest lowers the balance. Interest is a daily estimate, so your lender may differ slightly.</div>
+    </div>
+    <div class="err" id="poerr" role="alert"></div>
+    <button class="addbtn" type="submit" style="width:100%;margin-top:4px">Add payoff</button>
+    <div class="qs-f"><span class="hint" data-for></span><button type="button" class="link st-all" data-morebtn>More details</button></div>
+  </form>
+</div></div>
+
 <nav class="nav">
   <button type="button" id="t-budget" class="on" data-ico="💰">Budget</button>
   <button type="button" id="t-cal">Calendar</button>

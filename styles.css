@@ -435,3 +435,6 @@ input.sw{background:var(--mute)!important;border:0!important;box-shadow:none!imp
 .qk-b:nth-child(n){grid-column:span 3}
 .pi .dialico{width:1.35em;height:1.35em;color:var(--ink)}
 .pi .planico{display:block;width:1.35em;height:1.35em}
+#p-goals,#p-payoffs{padding-bottom:70px}.qs select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;padding:10px 12px;margin-bottom:8px}.gl-l{display:block;font-size:13px;color:var(--mute);margin:2px 2px 4px}.qs input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px}
+.sheet.qs input.money{font-size:28px;text-align:center}.qs .err:empty{display:none}.qs .icons{margin-bottom:8px}
+.qs-f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}.qs-f .hint,.qs-f .st-all{margin:0}
