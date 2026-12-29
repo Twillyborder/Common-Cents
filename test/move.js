@@ -35,7 +35,7 @@
     if(wait)return;
     if(signedOut&&unsent())return;                       // sign in here first so the unsent changes are not lost
     clearInterval(t);
-    const local=localOnly()&&hasBudget(get(LSK)),ios=/iPhone|iPad/.test(navigator.userAgent),url=new URL(to).hostname;
+    const local=get('cc-local')==='1'&&hasBudget(get(LSK)),ios=/iPhone|iPad/.test(navigator.userAgent),url=new URL(to).hostname;
     const head=h('h2',{},'We have a new home');resetFirst=head;
     const row=(n,x)=>h('p',{style:'margin:0 0 10px;font-size:15px'},h('b',{},n+'. '),x);
     showGate(head,h('p',{class:'gmute'},'Sown now lives at ',h('b',{},url),'. '+(local?'Your budget comes with you when you tap the button.':'Your budget is saved to your account and is already there.')),

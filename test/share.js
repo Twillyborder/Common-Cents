@@ -371,5 +371,11 @@ function offerCopy(){
     L.some(e=>e.mine!==undefined)?h('p',{class:'gmute'},'For things you shared, only your part counts in your totals.'):null,
     bills().some(b=>b.off)?h('p',{class:'gmute'},'Repeating expenses you shared are switched off. You can turn on any you still pay under Fixed costs.'):null,
     gBtn('Open my budget',()=>{hideGate();setCfg({handed:null})}));
-  return true;
+  return true;}
+
+/* on the sign-in screen: someone who used Sown before accounts were needed must know their budget is safe, and can always take it with them */
+function phoneWaiting(){
+  let n=[];try{n=phoneData().n}catch(e){}if(!n.length)return null;
+  return h('div',{class:'notice',id:'waiting',style:'margin:10px 0'},h('b',{},'Your budget is safe on this phone. '),'Sown now needs a free account, so your budget is backed up. Create one or sign in, and you can bring in your '+listOf(n)+'. ',
+    h('button',{type:'button',class:'link',onclick:()=>download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),budget:store(LS),cash:store(CASHLS),credit:store(CLS)},null,2),'application/json')},'Download a copy'));
 }

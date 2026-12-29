@@ -979,7 +979,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRollo
 /* ---------- accounts & live sync ---------- */
 let backend=null,authUser=null,activeHid=null,houseList=[],houseName='',pendingHid=null,pendingInit=null,bootstrapping=false;
 let unsubs=[],unsubHouses=null,whoShown=false,linkApplied=false;
-const localOnly=()=>{try{return localStorage.getItem('cc-local')==='1'}catch(e){return false}};
+/* everyone has an account now. A budget someone started without one is still on their phone: phoneData (share.js) finds it and offerPhone brings it in. */
+const localOnly=()=>false;
 const fmtCode=c=>(c||'').replace(/(.{5})(?=.)/g,'$1-');
 const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 (function(){try{const u=new URL(location.href),j=u.searchParams.get('join');if(j){localStorage.setItem('cc-join',cleanCode(j));u.searchParams.delete('join');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}})();
@@ -1051,14 +1052,11 @@ function gateAuth(mode,msg){
     if(!email.value.trim()){err.textContent='Enter your email above first.';return}
     try{await backend.resetPassword(email.value.trim());err.textContent='If that account exists, a reset email is on its way.'}catch(e){err.textContent=authMsg(e)}
   }));
-  if(up)kids.splice(3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
+  const had=phoneWaiting();if(had)kids.splice(2,0,had);
+  if(up)kids.splice(had?4:3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
   kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):h('div',{style:'margin-top:12px'},gBtn(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')));
   kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted and never sold. See how we protect your data'));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
-  kids.push(gLink('Continue without an account (this device only)',()=>{
-    try{localStorage.setItem('cc-local','1')}catch(e){}
-    hideGate();startLocal();
-  }));
   showGate(...kids);
 }
 
@@ -1278,11 +1276,6 @@ function renderAccount(){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},
       window.CC_BACKEND_ERROR?'Cloud sync could not load. Check your connection and reload.'
       :'Live sync is off. Your budget is saved on this device only. To share one budget between phones, add your Neon addresses in config.js (see README).'));
-    return;
-  }
-  if(localOnly()){
-    box.replaceChildren(L('Sync'),h('div',{class:'hint',style:'margin-bottom:8px'},'You\u2019re using this device only. Sign in to share a budget and keep it in sync across phones.'),
-      gBtn('Sign in to sync',()=>{try{localStorage.setItem('cc-local','0')}catch(e){}location.reload()},'txtb'),...shareAppBox());
     return;
   }
   if(!authUser||!activeHid){box.replaceChildren();return}
@@ -2072,19 +2065,23 @@ async function init(){
   $('gate').hidden=false;
   if(window.CC_MOVING)return;
   if(window.CC_BRING){                         // a budget kept only on this phone, carried over from the old address
-    const go=await new Promise(ok=>showGate(h('h2',{},'Use this budget?'),h('p',{class:'gmute'},'This is the budget that was saved on your phone at the old address. It stays on this device only until you create an account.'),
+    const go=await new Promise(ok=>showGate(h('h2',{},'Use this budget?'),h('p',{class:'gmute'},'This is the budget that was saved on your phone at the old address. Next, create an account or sign in, and it comes with you.'),
       gBtn('Use this budget',()=>ok(true)),gLink('Start fresh instead',()=>ok(false))));
     if(go)window.CC_BRING();
   }
   backend=await (window.CC_BACKEND||Promise.resolve(null));
-  if(!backend||localOnly()){hideGate();startLocal();return}
+  if(document.readyState==='loading')await new Promise(ok=>document.addEventListener('DOMContentLoaded',ok,{once:true}));   // the sign-in screen needs every file loaded, to see what is on this phone
+  if(!backend){
+    if(DEMO||!window.CC_BACKEND_ERROR){hideGate();startLocal();return}   // sample data, or a copy with no server set up
+    showGate(h('h2',{},'Can\u2019t connect'),h('p',{class:'gmute'},'Check your internet and try again. Nothing you saved is lost.'),gBtn('Try again',()=>location.reload()));return;
+  }
   if(backend.onSync)backend.onSync(setStatus);
   backend.onAuth(u=>{
     const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
     if(!u){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
-      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew?'up':'in');startNew=false}
+      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew||phoneWaiting()?'up':'in');startNew=false}
     }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}if(!was||was.uid!==u.uid)startHouseholds()}
   });
 }
