@@ -379,3 +379,32 @@ function phoneWaiting(){
   return h('div',{class:'notice',id:'waiting',style:'margin:10px 0'},h('b',{},'Your budget is safe on this phone. '),'Sown now needs a free account, so your budget is backed up. Create one or sign in, and you can bring in your '+listOf(n)+'. ',
     h('button',{type:'button',class:'link',onclick:()=>download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),budget:store(LS),cash:store(CASHLS),credit:store(CLS)},null,2),'application/json')},'Download a copy'));
 }
+
+/* ---------- an invite that no longer works ---------- */
+let badInvite=false;
+function offerInvite(){
+  if(!badInvite||!authUser||!activeHid||wizOv||!$('gate').hidden)return false;
+  badInvite=false;
+  const code=codeInput(),err=h('div',{class:'err',role:'alert',style:'min-height:18px'}),b=gBtn('Join budget',()=>joinWith(code.value,err,b));
+  showGate(h('h2',{},'That invite didn\u2019t work'),h('p',{class:'gmute'},'The link is old, or its code was changed. Ask the person who sent it for a new link or code.'),
+    h('div',{class:'gcard'},h('div',{class:'lbl'},'I have a new code'),code,err,b),
+    gLink('Use my own budget for now',()=>{hideGate();render()}));
+  return true;
+}
+/* ---------- someone who joined a shared budget is asked for their income, once ---------- */
+function offerIncome(){
+  if(!isShared()||wizOv)return false;
+  const hid=activeHid,id=(state.cfg.links||{})[authUser.uid],p=id&&person(id),key='cc-income:'+authUser.uid+':'+hid;
+  if(!p||p.income>0||people().length<2||store(key))return false;
+  if(!state.cfg.onboarded&&!Object.keys(state.expenses).length&&!people().some(x=>x.income>0))return false;   // first-time setup asks
+  if(!$('gate').hidden||document.querySelector('.ov:not([hidden])')||store('cc-ask')===hid){clearTimeout(offerIncome.t);offerIncome.t=setTimeout(afterSettle,1500);return false}   // after whatever is open now
+  const i=h('input',{inputmode:'decimal',placeholder:'e.g. 4200','aria-label':'Your monthly take-home pay',autocomplete:'off'}),err=h('div',{class:'err',role:'alert',style:'min-height:18px'});
+  const done=()=>{store(key,1);hideGate();render()};
+  showGate(h('h2',{},'What do you bring home a month?'),h('p',{class:'gmute'},'\u201c'+houseNamed(hid)+'\u201d works out its budgets from everyone\u2019s income, and yours isn\u2019t in it yet. Use your pay after taxes. Everyone in this budget can see it.'),
+    h('form',{class:'gform',onsubmit:e=>{e.preventDefault();const c=parseMoney(i.value);
+      if(!(c>0)){err.textContent=unclear(i.value)?'Type just your total for the month, like 3200.':'Enter an amount greater than 0.';return}
+      if(activeHid!==hid||!person(id)){hideGate();return}
+      setPerson(id,'income',c);syncFields();done();toast('Income added')}},i,err,h('button',{type:'submit',class:'addbtn',style:'width:100%'},'Save')),
+    gLink('Not now',done));
+  return true;
+}

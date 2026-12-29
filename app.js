@@ -1260,7 +1260,7 @@ function startHouseholds(){
         pendingHid=j;                       // the code, until the server answers with the budget it opens
         (list.length?Promise.resolve():createPersonal()).then(()=>backend.joinHousehold(authUser.uid,j))
           .then(id=>{store('cc-ask',id);if(pendingHid===j)pendingHid=id;if(homeOf())linkHome(id,0);if(houseList.some(x=>x.id===id))resolveHousehold()})
-          .catch(e=>{if(pendingHid===j)pendingHid=null;if(!/no budget found/i.test(e.message))try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
+          .catch(e=>{if(pendingHid===j)pendingHid=null;if(/no budget found/i.test(e.message))badInvite=true;else try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
         return;
       }
       resolveHousehold();
@@ -1645,7 +1645,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerCopy()||offerPhone())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerInvite()||offerCopy()||offerPhone()||offerIncome())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
