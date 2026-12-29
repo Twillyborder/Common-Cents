@@ -123,7 +123,7 @@ function openCash(t,old){
     if(!d.value||d.value>today){err.textContent='Choose today or an earlier date.';return false}
     const note=n.value.trim(),e={...(old||{}),id:old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t,k,cents:c,d:d.value,ts:old?old.ts:Date.now()};
     if(note)e.n=note;else delete e.n;
-    if(bud&&k==='spent'&&also.checked){const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:note||'Cash spending',cents:c,group:grp.value,who:myPerson().id,date:d.value,created:Date.now(),tag:'Cash'};e.exp=x.id;addExpense(x)}
+    if(bud&&k==='spent'&&also.checked){const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:note||'Cash spending',cents:c,group:grp.value,who:myPerson().id,date:d.value,created:Date.now(),tag:'Cash'};e.exp=x.id;setGroup(x,x.group);addExpense(x)}
     putCash(e);toast(old?'Cash entry updated':(t==='in'?'Added ':'Took out ')+fmt(c)+(e.exp&&!old?' and logged the expense':''));return true;
   },old?'Save changes':t==='in'?'Add cash':'Take out cash');
 }

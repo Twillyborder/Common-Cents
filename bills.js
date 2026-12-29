@@ -1,4 +1,4 @@
-/* Repeating expenses: the "Repeats every month" switch on the full form and the edit form, and the list inside the Fixed costs bucket.
+/* Repeating expenses: the "Repeats every month" switch on the full form and the edit form, and the list inside the Needs bucket.
    A repeat is an entry in cfg.bills; runBills (app.js) posts it each month. off:true pauses one without losing it. */
 const repeatOf=e=>e.bill?bills().find(b=>b.id===e.bill):undefined;
 const billOn=e=>{const b=repeatOf(e);return!!b&&!b.off};
@@ -19,7 +19,7 @@ function repeatChange(n,on,own){
   if(had)return()=>{setBillOn(had.id,true);note()};
   const nx=nextKey(n.date.slice(0,7)),now=ym(new Date());
   const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:n.name,cents:n.cents,day:+n.date.slice(8,10),group:n.group,who:n.who,start:nx>now?nx:now};
-  if(n.tag)b.tag=n.tag;if(n.who==='shared'&&own)b.pcts={...own};
+  if(typeof n.need==='boolean')b.need=n.need;if(n.tag)b.tag=n.tag;if(n.who==='shared'&&own)b.pcts={...own};
   n.bill=b.id;return()=>{setCfg({bills:[...bills(),b]});note()};
 }
 /* a labelled on/off switch. note(on) gives the small line under it */
@@ -45,7 +45,7 @@ function billSection(){
   const list=bills().filter(b=>onTab(b.who)).sort((a,b)=>!!a.off-!!b.off||(a.day||1)-(b.day||1));
   return[h('div',{class:'dh'},h('span',{},'Repeats every month')),
     ...(list.length?list.map(b=>{
-      const g=GROUPS.find(x=>x.k===b.group)||GROUPS[0],nx=b.off?'':billNext(b);
+      const g=GROUPS.find(x=>x.k===grp(b))||GROUPS[0],nx=b.off?'':billNext(b);
       const sw=switchRow('Repeat '+b.name,!b.off,null,v=>setBillOn(b.id,v));sw.el.className='';sw.el.replaceChildren(sw.el.querySelector('input'));
       return h('div',{class:'ex'+(b.off?' off':'')},h('div',{class:'bar4',style:'background:'+g.c}),
         h('div',{},h('div',{class:'n'},b.name),
@@ -53,5 +53,5 @@ function billSection(){
             b.off?h('button',{type:'button',class:'x',onclick:()=>askConfirm('Remove '+b.name+'?','It is taken off this list. Past months stay.',()=>setCfg({bills:bills().filter(x=>x.id!==b.id)}))},'Remove'):null)),
         h('div',{class:'r bill-r'},h('div',{class:'a'},fmt(b.cents)),sw.el));
     }):[h('div',{class:'hint'},'Nothing repeats yet. Rent, subscriptions and loan payments are good ones to add.')]),
-    h('button',{type:'button',class:'link st-all',onclick:()=>{closeBucket();openFull('','','');$('f-group').value='fixed';fRep.set(true)}},'Add a repeating expense')];
+    h('button',{type:'button',class:'link st-all',onclick:()=>{closeBucket();openFull('','','');$('f-group').value='fixed';fGrpSet=true;fRep.set(true)}},'Add a repeating expense')];
 }

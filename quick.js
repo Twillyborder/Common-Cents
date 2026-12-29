@@ -1,14 +1,12 @@
 /* Quick add: the round + on Budget and Calendar, the one way to log something. Type an amount, tap where it goes, done.
-   More details opens the full form (another date, person, split, tag or payoff). On the Calendar it uses the day that is picked.
-   Spending is offered as Extra or Essential, so the streak never has to guess. */
+   More details opens the full form (another date, person, split, tag or payoff). On the Calendar it uses the day that is picked. */
 const QK=[
-  {n:'Extra',s:'Spending',g:'spend',need:false,c:'var(--spend)'},
-  {n:'Essential',s:'Spending',g:'spend',need:true,c:'var(--spend)'},
-  {n:'Fixed cost',s:'Bills and rent',g:'fixed',c:'var(--fixed)'},
+  {n:'Need',s:'Bills, groceries, gas',g:'fixed',c:'var(--fixed)'},
+  {n:'Want',s:'Eating out, fun',g:'spend',c:'var(--spend)'},
   {n:'Savings',s:'Put away',g:'save',c:'var(--save)'},
   {n:'Investing',s:'Put away',g:'invest',c:'var(--inv)'}
 ];
-const qkPlain=n=>QK.some(q=>q.n===n);   // an entry saved without a name
+const qkPlain=n=>QK.some(q=>q.n===n)||['Extra','Essential','Fixed cost'].includes(n);   // an entry saved without a name
 let qkOv=null,qkFit=null;
 function closeQuick(){
   if(!qkOv)return;blurNow();qkOv.remove();qkOv=null;removeEventListener('keydown',qkKey);
@@ -26,7 +24,7 @@ function openQuick(){
     const c=parseMoney(am.value);
     if(isNaN(c)||c<=0){er.textContent='Enter an amount first.';am.focus();return}
     const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(nI.value.trim()||q.n).slice(0,80),cents:c,group:q.g,who,date,created:Date.now()};
-    if(q.g==='spend')e.need=q.need;if(tI.value)e.tag=tI.value;
+    setGroup(e,q.g);if(tI.value)e.tag=tI.value;
     stampSplit(e);setPay(e,guessPay(e.name));
     closeQuick();view=new Date(+date.slice(0,4),+date.slice(5,7)-1,1);addExpense(e);
     toast('Added '+e.name+' '+fmt(c)+payNote(e),()=>deleteExpense(e.id));
@@ -38,7 +36,7 @@ function openQuick(){
       h('div',{class:'lbl',style:'margin:4px 0 8px'},'Tap to save as'),
       h('div',{class:'qk-g'},QK.map(q=>h('button',{type:'button',class:'qk-b',style:'border-left-color:'+q.c,onclick:()=>save(q)},h('b',{},q.n),h('small',{},q.s)))),
       h('div',{class:'qk-f'},h('span',{class:'hint'},'Saves for '+(date===ymd(new Date())?'today':dayLabel(date))+(solo()?'':', '+(who==='shared'?togName():nm(who)))),
-        h('button',{type:'button',class:'link st-all',onclick:()=>{const a=am.value,n=nI.value,t=tI.value;closeQuick();openFull(a,n,date);$('f-tag').value=t;fTag.draw()}},'More details'))));
+        h('button',{type:'button',class:'link st-all',onclick:()=>{const a=am.value,n=nI.value,t=tI.value;closeQuick();openFull(a,n,date);$('f-tag').value=t;$('f-tag').dispatchEvent(new Event('input'))}},'More details'))));
   /* keep the buttons above the phone's keypad */
   qkFit=()=>{const v=window.visualViewport;if(qkOv&&v){qkOv.style.bottom='auto';qkOv.style.top=v.offsetTop+'px';qkOv.style.height=v.height+'px';qkOv.firstChild.style.maxHeight=(v.height-8)+'px'}};
   document.body.append(qkOv);addEventListener('keydown',qkKey);

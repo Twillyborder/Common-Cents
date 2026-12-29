@@ -16,7 +16,7 @@ function tagPick(input){
     const list=all.filter(t=>!v||hit||t.toLowerCase().includes(v)).sort((a,b)=>(tagKey(b)===first&&!!first)-(tagKey(a)===first&&!!first)).slice(0,20);
     box.hidden=!list.length;
     box.replaceChildren(...list.map(t=>{const on=hit&&tagKey(t)===k;
-      return h('button',{type:'button',class:'chipbtn'+(on?' on':''),'aria-pressed':String(on),onmousedown:e=>e.preventDefault(),onclick:()=>{const x=box.scrollLeft;input.value=on?'':t;draw();box.scrollLeft=x}},'#'+t)}));
+      return h('button',{type:'button',class:'chipbtn'+(on?' on':''),'aria-pressed':String(on),onmousedown:e=>e.preventDefault(),onclick:()=>{const x=box.scrollLeft;input.value=on?'':t;input.dispatchEvent(new Event('input'));box.scrollLeft=x}},'#'+t)}));
   };
   input.addEventListener('input',draw);draw();
   return{el:box,draw};

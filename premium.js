@@ -75,7 +75,7 @@ async function premDo(label,fn){
    Store numbers are dropped, so "KROGER #12" and "KROGER #40" count as the same place. */
 const ruleKey=n=>n.toLowerCase().replace(/[^a-z&]+/g,' ').trim()||n.toLowerCase();
 const ruleOf=x=>Object.hasOwn(PM.set.rules,ruleKey(x.name))?PM.set.rules[ruleKey(x.name)]:null;
-const prefill=x=>{const r=ruleOf(x);return{n:(r&&r.n)||x.name,g:(r&&r.g)||x.grp,t:r&&r.t!=null?r.t:(x.tag||''),r:!!(r&&r.r),w:fixWho((r&&r.w)||myPerson().id)}};
+const prefill=x=>{const r=ruleOf(x);return{n:(r&&r.n)||x.name,g:grp({group:(r&&r.g)||x.grp,name:(r&&r.n)||x.name,tag:r&&r.t!=null?r.t:x.tag}),t:r&&r.t!=null?r.t:(x.tag||''),r:!!(r&&r.r),w:fixWho((r&&r.w)||myPerson().id)}};
 function learn(x,c){
   const s={rules:{...PM.set.rules,[ruleKey(x.name)]:c}};
   if(c.r)Object.assign(s,{auto_log:true,household_id:budgetId()});   // asked for this one to go in by itself
@@ -95,7 +95,7 @@ function twin(x,list){
 function toExpense(x,c){
   const b=billOf(x),pays=b&&!state.expenses[billExpId(b,x)]?b:null;   // paying a bill takes that bill's place for the month, so it can't be counted twice
   const e={id:pays?billExpId(b,x):'bk-'+x.id,...(pays?{bill:b.id}:{}),name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
-  if(c.t)e.tag=c.t;setPay(e,c.p!==undefined?c.p:guessPay(c.n));stampSplit(e);return e;
+  if(c.t)e.tag=c.t;setGroup(e,c.g);setPay(e,c.p!==undefined?c.p:guessPay(c.n));stampSplit(e);return e;
 }
 /* save the expense first, then mark it done: if saving fails it stays in the review list.
    The id comes from the bank, so a repeat can never add it twice. */
@@ -173,7 +173,7 @@ function openPop(x,count){
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},togName()));if(who)who.value=c.w;
   const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
   const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
-  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
+  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Needs without asking.')));recBox.hidden=c.g!=='fixed';
   const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
   if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
   const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};
