@@ -805,18 +805,18 @@ $('gear').onclick=openSettings;$('close').onclick=closeSettings;$('done').onclic
 
 /* ---------- settings sections ---------- */
 const SECS=[
-  {k:'account',ic:'👥',n:'Share',el:()=>$('acct')},
-  {k:'budgets',ic:'📁',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
-  {k:'premium',ic:'⭐',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()},
-  {k:'instant',ic:'\u26a1',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
-  {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
-  {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
-  {k:'help',ic:'🛟',n:'Help',el:()=>$('helpcard')},
-  {k:'safe',ic:'🔒',n:'Privacy & security',el:()=>$('safecard')},
-  {k:'remind',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
-  {k:'people',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
-  {k:'fair',ic:'⚖️',n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
-  {k:'split',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]}
+  {k:'split',g:'Your budget',ic:'🥧',n:'Budget split',el:()=>[$('ptot')&&$('ptot').parentElement,$('preview')&&$('preview').parentElement]},
+  {k:'people',g:'Your budget',ic:'🧑‍🤝‍🧑',n:'People',el:()=>$('people-list')&&$('people-list').parentElement},
+  {k:'account',g:'Your budget',ic:'🤝',n:'Share',el:()=>$('acct')},
+  {k:'fair',g:'Your budget',ic:'🍕',n:'Shared split',el:()=>$('faircard'),ok:()=>!solo()},
+  {k:'budgets',g:'Your budget',ic:'👛',n:'Budgets',el:()=>$('budgetscard'),ok:()=>typeof budgetsAvailable!=='function'||budgetsAvailable()},
+  {k:'remind',g:'Reminders and look',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
+  {k:'instant',g:'Reminders and look',ic:'🔔',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
+  {k:'look',g:'Reminders and look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
+  {k:'help',g:'Help and data',ic:'🛟',n:'Help',el:()=>$('helpcard')},
+  {k:'safe',g:'Help and data',ic:'🔐',n:'Privacy & security',el:()=>$('safecard')},
+  {k:'data',g:'Help and data',ic:'📦',n:'Export',el:()=>$('datacard')},
+  {k:'premium',g:'Help and data',ic:'💎',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()}
 ];
 const secEls=s=>[].concat(s.el()||[]).filter(Boolean);
 const secOn=s=>secEls(s).length>0&&(!s.ok||s.ok());
@@ -827,7 +827,7 @@ const secOn=s=>secEls(s).length>0&&(!s.ok||s.ok());
   sh.after(hub);hub.after(back);
 })();
 function renderSetHub(){
-  $('sethub').replaceChildren(...SECS.filter(secOn).map(s=>h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))));
+  let g='';$('sethub').replaceChildren(...SECS.filter(secOn).flatMap(s=>[...(s.g===g?[]:[h('div',{class:'lbl set-g'},g=s.g)]),h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},s.ic),h('span',{},s.n))]));
 }
 function setSec(k){
   const st=$('settings'),sec=SECS.find(s=>s.k===k&&secOn(s));
@@ -1890,20 +1890,20 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
+    {k:'overview',ic:'📊',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
     {k:'add',off:true,n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
     {k:'calendar',ic:calIcon,n:'Calendar',els:()=>[q1('#p-cal .card.cal'),$('prem-ad-cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
-    {k:'expenses',ic:'\ud83d\udccb',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
-    {k:'reports',ic:'\ud83d\udcc4',n:'Reports',els:()=>[$('replist')]}]},
+    {k:'expenses',ic:'🧾',n:'Expenses',els:()=>[q1('#p-cal .lh'),$('list')]},
+    {k:'reports',ic:'📝',n:'Reports',els:()=>[$('replist')]}]},
   rank:{main:'p-rank',secs:[
-    {k:'progress',ic:'\ud83c\udfae',n:'Progress',els:()=>[$('rk-level'),$('rk-badges')]},
-    {k:'networth',ic:'\ud83d\udcb0',n:'Net worth',els:()=>[$('rk-nums')]},
-    {k:'assets',ic:'\ud83d\udcbc',n:'Assets',els:()=>[$('rk-assetcard')]},
-    {k:'ranking',ic:'\ud83c\udfc6',n:'Ranking',els:()=>[$('rk-rank')]},
+    {k:'progress',ic:'🌱',n:'Progress',els:()=>[$('rk-level'),$('rk-badges')]},
+    {k:'assets',ic:'🏡',n:'Assets',els:()=>[$('rk-assetcard')]},
+    {k:'networth',ic:'🏦',n:'Net worth',els:()=>[$('rk-nums')]},
     {k:'trend',ic:'\ud83d\udcc8',n:'Trend',els:()=>[$('rk-trend')]},
-    {k:'credit',ic:'\ud83d\udcb3',n:'Credit',els:()=>[$('creditcard')]}]}
+    {k:'ranking',ic:'🏅',n:'Ranking',els:()=>[$('rk-rank')]},
+    {k:'credit',ic:'💯',n:'Credit',els:()=>[$('creditcard')]}]}
 };
 const flowSec={budget:'overview',calendar:null,rank:null};
 const flowEls=f=>[].concat(f()||[]).filter(Boolean);

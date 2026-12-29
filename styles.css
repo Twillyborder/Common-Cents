@@ -405,3 +405,12 @@ body.game .nav #t-cal::before{content:none}
 .gd-b small{display:block;color:var(--mute);font-size:12px}
 #sethub button{white-space:normal;overflow-wrap:break-word;line-height:1.25;padding-left:6px;padding-right:6px;justify-content:flex-start}
 #fc-tabs{display:flex;gap:2px}#fc-tabs button{flex:1 0 auto;padding-left:2px;padding-right:2px}
+/* emoji as one set: same size, centered on the same soft square in the look's own color */
+.plantabs .pi{display:flex;align-items:center;justify-content:center;border-radius:14px;background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.plantabs.hub .pi{width:54px;height:54px;font-size:28px;line-height:1}.plantabs.hub button{color:var(--ink);padding-top:15px;padding-bottom:13px;gap:8px}
+.plantabs.big:not(.hub) .pi{width:40px;height:40px;font-size:21px;border-radius:11px;line-height:1}.plantabs.big:not(.hub) button{padding:9px 4px}.plantabs.big:not(.hub) button:not(.on) .pi{background:transparent}
+.nav button.on{background:color-mix(in srgb,var(--acc) 13%,transparent)}
+body.game .nav button::before{height:24px;line-height:24px;font-size:20px;margin-bottom:3px}body.game .nav .calico{height:24px;margin:0 auto 3px}
+#sethub .set-g{grid-column:1/-1;margin:8px 2px -2px}#sethub .set-g:first-child{margin-top:0}.set-g{align-self:end}
+#sethub .pi{width:46px;height:46px;font-size:24px}#sethub button{padding-top:12px;padding-bottom:10px;gap:6px}
+body #sethub{border:0;border-radius:0;box-shadow:none;background:transparent}
