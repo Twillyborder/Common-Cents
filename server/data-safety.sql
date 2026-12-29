@@ -166,12 +166,21 @@ END $$;
 
 -- Delete an account and everything that belongs only to it. Shared budgets stay for the other people in them,
 -- without this person's sign-in link or private numbers. Needs a sign-in from the last 10 minutes.
-CREATE OR REPLACE FUNCTION public.without_person(d jsonb, uid text) RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path TO 'pg_catalog','public' AS $$
-  SELECT CASE WHEN d->'links'->>uid IS NULL THEN d ELSE
-    jsonb_set(d,'{links}',(d->'links')-uid)||CASE WHEN jsonb_typeof(d->'people')='array' THEN jsonb_build_object('people',coalesce((SELECT jsonb_agg(CASE WHEN p->>'id'=d->'links'->>uid THEN p-'age'-'assets'-'assetList'-'nwHist'-'credit' ELSE p END ORDER BY i) FROM jsonb_array_elements(d->'people') WITH ORDINALITY x(p,i)),'[]'::jsonb)) ELSE '{}'::jsonb END END $$;
-REVOKE ALL ON FUNCTION public.without_person(jsonb,text) FROM PUBLIC;
+-- without_person: only the name, id and income of the person stay (the budget is worked out from income). Everything else on them goes, so
+--   anything a later version of the app keeps there (as net worth and field sharing did) is erased too. "pids" is every person in this budget
+--   the account was ever linked to, because older versions may have lost the link. Someone linked to another account is never touched.
+CREATE OR REPLACE FUNCTION public.without_person(d jsonb, uid text, pids text[]) RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path TO 'pg_catalog','public' AS $$
+  SELECT CASE WHEN jsonb_typeof(d)<>'object' THEN d ELSE d
+    ||CASE WHEN jsonb_typeof(d->'links')='object' THEN jsonb_build_object('links',(d->'links')-uid) ELSE '{}' END
+    ||CASE WHEN jsonb_typeof(d->'tabs')='object' THEN jsonb_build_object('tabs',(d->'tabs')-uid) ELSE '{}' END
+    ||CASE WHEN jsonb_typeof(d->'people')='array' THEN jsonb_build_object('people',(SELECT coalesce(jsonb_agg(
+        CASE WHEN jsonb_typeof(p)='object' AND p->>'id'=ANY(pids)
+          AND NOT EXISTS(SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(d->'links')='object' THEN d->'links' ELSE '{}' END) l WHERE l.key<>uid AND l.value=p->>'id')
+        THEN (SELECT jsonb_object_agg(e.key,e.value) FROM jsonb_each(CASE WHEN jsonb_typeof(p)='object' THEN p ELSE '{}' END) e WHERE e.key IN('id','name','income')) ELSE p END ORDER BY i),'[]')
+        FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d->'people')='array' THEN d->'people' ELSE '[]' END) WITH ORDINALITY x(p,i))) ELSE '{}' END END $$;
+REVOKE ALL ON FUNCTION public.without_person(jsonb,text,text[]) FROM PUBLIC;
 CREATE OR REPLACE FUNCTION public.delete_account() RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE me text:=auth.user_id(); r record; heir text; busy boolean; BEGIN
+DECLARE me text:=auth.user_id(); r record; heir text; busy boolean; pids text[]; mail text; BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'not signed in'; END IF;
   IF NOT EXISTS(SELECT 1 FROM neon_auth.session s WHERE s."userId"::text=me AND s."createdAt">now()-interval '10 minutes') THEN RAISE EXCEPTION 'Enter your password again first'; END IF;
   IF to_regclass('public.subscriptions') IS NOT NULL THEN
@@ -179,25 +188,39 @@ DECLARE me text:=auth.user_id(); r record; heir text; busy boolean; BEGIN
     IF busy THEN RAISE EXCEPTION 'Cancel Premium first, so you are not charged again'; END IF;
   END IF;
   PERFORM set_config('sown.erasing','on',true);
-  FOR r IN SELECT h.id,h.owner FROM households h JOIN members m ON m.household_id=h.id AND m.user_id=me ORDER BY h.id FOR UPDATE OF h LOOP
+  -- every budget they are in, and every one they left or were taken off that still knows them
+  FOR r IN SELECT h.id,h.owner,EXISTS(SELECT 1 FROM members m WHERE m.household_id=h.id AND m.user_id=me) inside FROM households h WHERE h.owner=me OR h.id IN(
+      SELECT m.household_id FROM members m WHERE m.user_id=me
+      UNION SELECT d.household_id FROM docs d WHERE d.kind='cfg' AND d.id='main' AND (d.data->'links' ? me OR d.data->'tabs' ? me)
+      UNION SELECT x.household_id FROM docs_history x WHERE x.kind='cfg' AND x.id='main' AND (x.data->'links' ? me OR x.data->'tabs' ? me)) ORDER BY h.id FOR UPDATE OF h LOOP
     SELECT m.user_id INTO heir FROM members m WHERE m.household_id=r.id AND m.user_id<>me ORDER BY m.joined_at LIMIT 1;
-    IF heir IS NULL THEN DELETE FROM households WHERE id=r.id; CONTINUE; END IF;
+    -- nobody else is in it: erase it, unless it is a budget they left that was somebody else's too
+    IF heir IS NULL AND (r.inside OR r.owner=me OR NOT EXISTS(SELECT 1 FROM docs d,jsonb_object_keys(CASE WHEN jsonb_typeof(d.data->'links')='object' THEN d.data->'links' ELSE '{}' END) k WHERE d.household_id=r.id AND d.kind='cfg' AND d.id='main' AND k<>me)) THEN
+      DELETE FROM households WHERE id=r.id; CONTINUE; END IF;
     IF r.owner=me THEN
       DELETE FROM docs WHERE household_id=r.id AND kind='cfg' AND (id='credit' OR id LIKE 'cash-%');
       DELETE FROM docs_history WHERE household_id=r.id AND kind='cfg' AND (id='credit' OR id LIKE 'cash-%');
       UPDATE households SET owner=heir,personal=false WHERE id=r.id;
     END IF;
-    UPDATE docs SET data=without_person(data,me),updated_at=now() WHERE household_id=r.id AND kind='cfg' AND id='main';
-    UPDATE docs_history SET data=without_person(data,me) WHERE household_id=r.id AND kind='cfg' AND id='main';
-    UPDATE docs_history SET by_user=NULL WHERE household_id=r.id AND by_user=me;
+    SELECT coalesce(array_agg(DISTINCT q.p) FILTER(WHERE q.p IS NOT NULL),'{}') INTO pids FROM (
+      SELECT d.data->'links'->>me p FROM docs d WHERE d.household_id=r.id AND d.kind='cfg' AND d.id='main'
+      UNION ALL SELECT x.data->'links'->>me FROM docs_history x WHERE x.household_id=r.id AND x.kind='cfg' AND x.id='main') q;
+    UPDATE docs SET data=without_person(data,me,pids),updated_at=now() WHERE household_id=r.id AND kind='cfg' AND id='main';
+    UPDATE docs_history SET data=without_person(data,me,pids) WHERE household_id=r.id AND kind='cfg' AND id='main';
   END LOOP;
+  UPDATE docs_history SET by_user=NULL WHERE by_user=me;
   FOR r IN SELECT c.table_name t FROM information_schema.columns c JOIN information_schema.tables b ON b.table_schema=c.table_schema AND b.table_name=c.table_name AND b.table_type='BASE TABLE' WHERE c.table_schema='public' AND c.column_name='user_id' LOOP
     EXECUTE format('DELETE FROM public.%I WHERE user_id::text=$1',r.t) USING me;
   END LOOP;
-  DELETE FROM neon_auth.verification v WHERE v.value=me;
+  -- codes and links waiting to be used: password resets are kept by account, emailed codes by address
+  SELECT lower(u.email) INTO mail FROM neon_auth."user" u WHERE u.id::text=me;
+  DELETE FROM neon_auth.verification v WHERE v.value=me OR right(lower(v.identifier),length(mail)+5)='-otp-'||mail;
   DELETE FROM neon_auth."user" u WHERE u.id::text=me;
   PERFORM set_config('sown.erasing','',true);
   RETURN true;
 END $$;
+DROP FUNCTION IF EXISTS public.without_person(jsonb,text);   -- the older version, no longer used
+-- accounts deleted before this: take their id off the earlier versions they saved in budgets they had left
+UPDATE public.docs_history x SET by_user=NULL WHERE by_user IS NOT NULL AND NOT EXISTS(SELECT 1 FROM neon_auth."user" u WHERE u.id::text=x.by_user);
 REVOKE ALL ON FUNCTION public.join_household(text), public.reset_code(text), public.remove_member(text,text), public.delete_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.join_household(text), public.reset_code(text), public.remove_member(text,text), public.delete_account() TO authenticated;
