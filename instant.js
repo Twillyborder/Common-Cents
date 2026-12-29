@@ -77,7 +77,7 @@ function renderInstant(){
   const auto=h('input',{type:'checkbox',id:'ia-auto',onchange:e=>{const v=e.target.checked;iaDo(async()=>{
     const n={auto_log:v,household_id:budgetId()};await PM.api.save(n);Object.assign(PM.set,n);autoLog();
   })}});auto.checked=!!(PM.set.auto_log&&PM.set.household_id===budgetId());auto.disabled=IA.busy||!PM.ready;
-  const rep=repeats().map(([k,r])=>h('div',{class:'prow3'},h('span',{},h('b',{},r.n||k),h('small',{},'Goes into Needs by itself')),btn('Ask me',()=>iaDo(async()=>{
+  const rep=repeats().map(([k,r])=>h('div',{class:'prow3'},h('span',{},h('b',{},r.n||k),h('small',{},'Goes into Fixed costs by itself')),btn('Ask me',()=>iaDo(async()=>{
     const o={...r};delete o.r;const rules={...PM.set.rules,[k]:o};await PM.api.save({rules});PM.set.rules=rules;
   }),'txtb')));
   put(top,err,IA.set?iaStatus(btn):null,

@@ -1,4 +1,4 @@
-/* Repeating expenses: the "Repeats every month" switch on the full form and the edit form, and the list inside the Needs bucket.
+/* Repeating expenses: the "Repeats every month" switch on the full form and the edit form, and the list inside the Fixed costs bucket.
    A repeat is an entry in cfg.bills; runBills (app.js) posts it each month. off:true pauses one without losing it. */
 const repeatOf=e=>e.bill?bills().find(b=>b.id===e.bill):undefined;
 const billOn=e=>{const b=repeatOf(e);return!!b&&!b.off};

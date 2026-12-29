@@ -1,12 +1,12 @@
 /* Quick add: the round + on Budget and Calendar, the one way to log something. Type an amount, tap where it goes, done.
    More details opens the full form (another date, person, split, tag or payoff). On the Calendar it uses the day that is picked. */
 const QK=[
-  {n:'Need',s:'Bills, groceries, gas',g:'fixed',c:'var(--fixed)'},
-  {n:'Want',s:'Eating out, fun',g:'spend',c:'var(--spend)'},
+  {n:'Fixed cost',s:'Bills, groceries, gas',g:'fixed',c:'var(--fixed)'},
+  {n:'Spending',s:'Eating out, fun',g:'spend',c:'var(--spend)'},
   {n:'Savings',s:'Put away',g:'save',c:'var(--save)'},
   {n:'Investing',s:'Put away',g:'invest',c:'var(--inv)'}
 ];
-const qkPlain=n=>QK.some(q=>q.n===n)||['Extra','Essential','Fixed cost'].includes(n);   // an entry saved without a name
+const qkPlain=n=>QK.some(q=>q.n===n)||['Extra','Essential'].includes(n);   // an entry saved without a name
 let qkOv=null,qkFit=null;
 function closeQuick(){
   if(!qkOv)return;blurNow();qkOv.remove();qkOv=null;removeEventListener('keydown',qkKey);

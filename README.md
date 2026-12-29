@@ -20,7 +20,7 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 ## Also included
 
-- Repeating expenses post themselves each month. Switch on **Repeats every month** on the full form or when editing an expense. The full list, with an on/off switch for each, is under Budget > Overview > Needs.
+- Repeating expenses post themselves each month. Switch on **Repeats every month** on the full form or when editing an expense. The full list, with an on/off switch for each, is under Budget > Overview > Fixed costs.
 - One-tap quick add buttons appear for expenses you repeat.
 - Optional tags and a spending-by-tag summary. Tags you've used show as buttons, most used first, so you only type a tag once.
 - Settings > Your data: download CSV or a full JSON backup.
@@ -28,17 +28,17 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 - First-run setup guides new users through income, split and a first expense.
 - Password reset by email, and a Privacy Policy page (`privacy.html`).
 
-## Needs and Wants
+## The four buckets
 
-The four buckets are Needs, Wants, Savings and Investing. In the data, Needs is `fixed` and Wants is `spend`. Older entries stored as `spend` that read as a need (groceries, gas, medicine) count in Needs; `grp()` in `streak.js` decides. Anyone can move an item with **Move to Needs** or **Move to Wants**. The info button on each bucket explains what goes there.
+Fixed costs, Spending, Savings and Investing. Groceries, gas, medicine and other monthly basics count as Fixed costs: older entries stored as `spend` that read as one are counted there by `grp()` in `streak.js`. Anyone can move an item with **Move to Fixed costs** or **Move to Spending**. The info button on each bucket explains what goes there.
 
 ## No-extra-spending streak
 
-Budget > Overview shows how many days in a row you've gone without an extra purchase, and your best run. Only one-off wants break it. Needs, savings, investing, repeating bills and payoff payments don't.
+Budget > Overview shows how many days in a row you've gone without an extra purchase, and your best run. Only one-off Spending breaks it. Fixed costs, savings, investing, repeating bills and payoff payments don't.
 
 ## Quick add
 
-The round + on Budget and Calendar is how you log everything: type an amount and tap Need, Want, Savings or Investing to save it for today (or the day picked on the Calendar). **More details** opens the full form for another date, person, split, tag or payoff. A name is optional. Things you buy often appear as one-tap buttons.
+The round + on Budget and Calendar is how you log everything: type an amount and tap Fixed cost, Spending, Savings or Investing to save it for today (or the day picked on the Calendar). **More details** opens the full form for another date, person, split, tag or payoff. A name is optional. Things you buy often appear as one-tap buttons.
 
 ## Weekly check-in
 
@@ -46,7 +46,7 @@ Every Sunday, and through Monday if it isn't dismissed, a card on Overview compa
 
 ## What's in each bucket
 
-On Budget > Overview, tap Needs, Wants, Savings or Investing to list what's in it for the month on screen. Tap an item to edit or delete it. Deleting can be undone from the message that appears.
+On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Tap an item to edit or delete it. Deleting can be undone from the message that appears.
 
 ## Rank tab
 

@@ -1,13 +1,12 @@
-/* Needs and Wants, and the no-extra-spending streak.
-   Stored groups keep their old keys: fixed is Needs, spend is Wants. Anything stored as spend that reads as a need (groceries, gas, medicine)
-   counts in Needs, unless someone has said otherwise (e.need). grp() is the one place that decides, so read it instead of e.group.
-   The streak counts days in a row without an extra: a want that isn't a repeating bill or a payoff payment. */
-const NEED_WORDS=/\b(grocer(y|ies)|supermarket|gas|gasoline|fuel|petrol|pharmacy|prescriptions?|medicines?|medication|medical|doctor|dentist|hospital|clinic|co-?pay|vet|rent|mortgage|insurance|utilit(y|ies)|electric(ity)?|(water|phone|power|internet) bill|child ?care|day ?care|diapers|baby formula|tuition|bus|train|transit|parking|tolls?|tax(es)?)\b/i;
+/* Fixed costs or Spending, and the no-extra-spending streak.
+   Anything stored as spend that reads as a fixed cost (groceries, gas, medicine) counts in Fixed costs, unless someone has said otherwise (e.need). grp() is the one place that decides, so read it instead of e.group.
+   The streak counts days in a row without an extra: Spending that isn't a repeating bill or a payoff payment. */
+const NEED_WORDS=/\b(grocer(y|ies)|supermarket|gas|gasoline|fuel|petrol|pharmacy|prescriptions?|medicines?|medication|medical|doctor|dentist|hospital|clinic|co-?pay|vet|rent|mortgage|insurance|utilit(y|ies)|electric(ity)?|(water|phone|power|internet) bill|child ?care|day ?care|diapers|baby formula|tuition|bus|train|transit|parking|tolls?|tax(es)?|subscriptions?)\b/i;
 const isNeed=e=>typeof e.need==='boolean'?e.need:NEED_WORDS.test((e.name||'')+' | '+(e.tag||''));
 const grp=e=>e.group==='spend'&&isNeed(e)?'fixed':e.group;
 const setGroup=(e,k)=>{e.group=k;if(k==='spend')e.need=false;else delete e.need;return e};   // a choice someone made always beats the guess
 const isExtra=e=>grp(e)==='spend'&&!isBill(e)&&!e.pay;
-/* the full form suggests Needs or Wants from the name and tag, until someone picks */
+/* the full form suggests Fixed costs or Spending from the name and tag, until someone picks */
 let fGrpSet=null;
 function renderGroupGuess(){
   if(fGrpSet!==null)return;fGrpSet=false;const g=$('f-group');
@@ -25,7 +24,7 @@ function streakData(sc,today){
   const last=extras.sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))[0]||null;
   return{cur,best:Math.max(best,cur),last};
 }
-/* move between Needs and Wants, with undo. A repeating one moves for future months too. */
+/* move between Fixed costs and Spending, with undo. A repeating one moves for future months too. */
 function moveTo(e,k){
   const b=billOn(e)?repeatOf(e):null,put=x=>{state.expenses[e.id]=x;persistExp(x)},putB=x=>setCfg({bills:bills().map(y=>y.id===x.id?x:y)});
   put(setGroup({...e},k));if(b)putB(setGroup({...b},k));render();
@@ -51,7 +50,7 @@ function bkRow(e,g){
     h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
       h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(billOn(e)?' \u00b7 repeats':''))),
     h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),
-      to?h('button',{type:'button',class:'x','aria-label':'Move '+e.name+' to '+(to==='fixed'?'Needs':'Wants'),onclick:()=>moveTo(e,to)},'Move to '+(to==='fixed'?'Needs':'Wants')):null));
+      to?h('button',{type:'button',class:'x','aria-label':'Move '+e.name+' to '+(to==='fixed'?'Fixed costs':'Spending'),onclick:()=>moveTo(e,to)},'Move to '+(to==='fixed'?'Fixed costs':'Spending')):null));
 }
 function drawBucket(){
   if(!bkOv||(editingExp&&typingIn(bkOv)))return;
@@ -80,8 +79,8 @@ function renderStreak(){
   const n=x=>x+(x===1?' day':' days'),L=S.last;
   box.replaceChildren(h('span',{class:'st-ic','aria-hidden':'true'},'\ud83c\udf31'),
     h('div',{class:'st-t'},h('b',{},S.cur?n(S.cur)+' with no extra spending':'Fresh start tomorrow'),
-      h('div',{class:'hint'},S.cur&&S.cur===S.best?'This is your best streak yet.':'Best streak: '+n(S.best)+'.',' Needs don\u2019t break it.'),
+      h('div',{class:'hint'},S.cur&&S.cur===S.best?'This is your best streak yet.':'Best streak: '+n(S.best)+'.',' Fixed costs don\u2019t break it.'),
       L?h('div',{class:'hint'},'Last extra: '+L.name+', '+dayLabel(L.date)+'. ',
-        h('button',{type:'button',class:'link',onclick:()=>moveTo(L,'fixed')},'It was a need')):null,
+        h('button',{type:'button',class:'link',onclick:()=>moveTo(L,'fixed')},'It was a fixed cost')):null,
       h('button',{type:'button',class:'link st-all',onclick:()=>openBucket('extras')},'See all extra spending')));
 }

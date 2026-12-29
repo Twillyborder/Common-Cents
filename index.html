@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sown</title>
-<meta name="description" content="Sown: a shared 50/30/20 budget tracker with goals, payoffs and growth forecasts.">
+<meta name="description" content="Sown: a shared budget for fixed costs, spending, savings and investing, with goals, payoffs and growth forecasts.">
 <meta name="theme-color" content="#0f5f4a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -54,8 +54,8 @@
       <input id="f-amt" inputmode="decimal" placeholder="Amount $0.00">
       <input id="f-date" type="date">
       <select class="full" id="f-group">
-        <option value="fixed">Needs</option>
-        <option value="spend" selected>Wants</option>
+        <option value="fixed">Fixed costs</option>
+        <option value="spend" selected>Spending</option>
         <option value="save">Savings</option>
         <option value="invest">Investing</option>
       </select>
@@ -102,8 +102,8 @@
     <div class="seg seg5" id="fc-tabs" style="margin:14px 0 8px">
       <button type="button" data-k="invest">Investing</button>
       <button type="button" data-k="save">Savings</button>
-      <button type="button" data-k="fixed">Needs</button>
-      <button type="button" data-k="spend">Wants</button>
+      <button type="button" data-k="fixed">Fixed</button>
+      <button type="button" data-k="spend">Spending</button>
       <button type="button" data-k="combined">Combined</button>
     </div>
     <div class="hint" id="fc-basis"></div>
@@ -121,8 +121,8 @@
       <div class="hint" style="margin-bottom:4px">Choose which groups to add together. Each uses its own rate and settings.</div>
       <label class="chk"><input type="checkbox" id="fc-inc-invest" data-k="invest"> Investing</label>
       <label class="chk"><input type="checkbox" id="fc-inc-save" data-k="save"> Savings</label>
-      <label class="chk"><input type="checkbox" id="fc-inc-fixed" data-k="fixed"> Needs</label>
-      <label class="chk"><input type="checkbox" id="fc-inc-spend" data-k="spend"> Wants</label>
+      <label class="chk"><input type="checkbox" id="fc-inc-fixed" data-k="fixed"> Fixed costs</label>
+      <label class="chk"><input type="checkbox" id="fc-inc-spend" data-k="spend"> Spending</label>
     </div>
   </div>
   <div class="card chart">
@@ -231,8 +231,8 @@
     <div class="card" id="faircard"></div>
     <div class="card">
       <div class="lbl" style="margin-bottom:10px">Edit budget percentages (must total 100%)</div>
-      <div class="prow"><span><span class="dot" style="background:var(--fixed)"></span> Needs</span><input id="p-fixed" inputmode="decimal" autocomplete="off"></div>
-      <div class="prow"><span><span class="dot" style="background:var(--spend)"></span> Wants</span><input id="p-spend" inputmode="decimal" autocomplete="off"></div>
+      <div class="prow"><span><span class="dot" style="background:var(--fixed)"></span> Fixed costs</span><input id="p-fixed" inputmode="decimal" autocomplete="off"></div>
+      <div class="prow"><span><span class="dot" style="background:var(--spend)"></span> Spending</span><input id="p-spend" inputmode="decimal" autocomplete="off"></div>
       <div class="prow"><span><span class="dot" style="background:var(--save)"></span> Savings</span><input id="p-save" inputmode="decimal" autocomplete="off"></div>
       <div class="prow"><span><span class="dot" style="background:var(--inv)"></span> Investing</span><input id="p-invest" inputmode="decimal" autocomplete="off"></div>
       <div class="ptot" id="ptot"></div>

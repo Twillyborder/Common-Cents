@@ -1,6 +1,6 @@
 const GROUPS=[
-  {k:'fixed',n:'Needs',f:'pFixed',c:'var(--fixed)'},
-  {k:'spend',n:'Wants',f:'pSpend',c:'var(--spend)'},
+  {k:'fixed',n:'Fixed costs',f:'pFixed',c:'var(--fixed)'},
+  {k:'spend',n:'Spending',f:'pSpend',c:'var(--spend)'},
   {k:'save',n:'Savings',f:'pSave',c:'var(--save)'},
   {k:'invest',n:'Investing',f:'pInvest',c:'var(--inv)'}
 ];
@@ -124,7 +124,7 @@ function monthData(key,sc){
   list.forEach(e=>{const k=grp(e);if(tot[k]!=null)tot[k]+=amt(e,sc)});
   return{list,tot};
 }
-/* only needs and wants can go over budget. Saving or investing more than planned is a win. */
+/* only fixed costs and spending can go over budget. Saving or investing more than planned is a win. */
 const isOver=(g,a,b)=>a>b&&g.k!=='save'&&g.k!=='invest';
 const extraText=(g,c)=>fmt(c)+(g.k==='save'?' extra saved \u{1F389}':' extra invested \u{1F389}');
 function monthStatus(key,sc){
@@ -1584,7 +1584,7 @@ function openWizard(){
     shell(h('h2',{},'Welcome to Sown'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
         setCfg({people:people().map(p=>p.id===P.id?{...p,income:c}:p)});s1()}},'Next'),skip,authUser&&!isShared()?gLink('I have someone\u2019s code',()=>{wizOv.remove();wizOv=null;gateWelcome()}):null);setTimeout(()=>inc.focus(),50)};
-  const PRE=[{n:'Balanced',d:'50% needs \u00b7 30% wants \u00b7 10% savings \u00b7 10% investing',v:[50,30,10,10]},{n:'Saver',d:'45% needs \u00b7 25% wants \u00b7 15% savings \u00b7 15% investing',v:[45,25,15,15]},{n:'Frugal',d:'50% needs \u00b7 20% wants \u00b7 15% savings \u00b7 15% investing',v:[50,20,15,15]}];
+  const PRE=[{n:'Balanced',d:'50% fixed costs \u00b7 30% spending \u00b7 10% savings \u00b7 10% investing',v:[50,30,10,10]},{n:'Saver',d:'45% fixed costs \u00b7 25% spending \u00b7 15% savings \u00b7 15% investing',v:[45,25,15,15]},{n:'Frugal',d:'50% fixed costs \u00b7 20% spending \u00b7 15% savings \u00b7 15% investing',v:[50,20,15,15]}];
   const s1=()=>{step=1;const opts=PRE.map(o=>h('button',{type:'button',class:'opt'+(o.v===chosen.split||o.v.join()===chosen.split.join()?' on':''),onclick:()=>{chosen.split=o.v;s1()}},h('b',{},o.n),h('small',{},o.d)));
     shell(h('h2',{},'How should we split it?'),h('p',{},'Pick a starting point. You can change every percentage later in Settings.'),h('div',{class:'opts'},...opts),
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const [a,b,c,d]=chosen.split;setCfg({pFixed:a,pSpend:b,pSave:c,pInvest:d});s2()}},'Next'),skip)};
@@ -1781,7 +1781,7 @@ function celebrate(key,sc){
       h('div',{class:'rp-sub',style:'font-size:15px'},repName(key)),
       h('div',{style:'margin:12px 0 4px;font-size:15px'},'Spent ',h('b',{},fmt(R.totA)),' of ',h('b',{},fmt(R.totB))),
       h('div',{class:'ok',style:'font-weight:800;font-size:22px'},left>0?fmt(left)+' left over':R.extra>0?fmt(R.extra)+' extra put away':'Right on budget'),
-      h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Needs and wants stayed within their limits. Great work!'),
+      h('div',{class:'rp-sub',style:'margin:8px 0 14px'},'Fixed costs and spending stayed within their limits. Great work!'),
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{stop();ov.remove();openReport(key,sc)}},'See my report'),
       h('button',{type:'button',class:'txtb',style:'width:100%;margin-top:8px;height:44px',onclick:()=>{stop();ov.remove()}},'Close')));
   document.body.append(ov);

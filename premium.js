@@ -173,7 +173,7 @@ function openPop(x,count){
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},togName()));if(who)who.value=c.w;
   const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
   const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
-  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Needs without asking.')));recBox.hidden=c.g!=='fixed';
+  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
   const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
   if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
   const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};

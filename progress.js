@@ -24,7 +24,7 @@ function progressPart(R){
   /* up to 12 months, starting where the records start */
   const ks=[];for(let i=11;i>=0;i--){const k=shiftKey(key,-i);if(k>=first)ks.push(k)}
   const T=Object.fromEntries(ks.map(k=>[k,monthData(k,sc).tot]));
-  out.push(pgBars('Needs and wants',ks.map(k=>({k,v:pgSum(T[k],PG_IN)})),'var(--spend)',key),pgBars('Saved and invested',ks.map(k=>({k,v:pgSum(T[k],PG_UP)})),'var(--ok)',key));
+  out.push(pgBars('Fixed costs and spending',ks.map(k=>({k,v:pgSum(T[k],PG_IN)})),'var(--spend)',key),pgBars('Saved and invested',ks.map(k=>({k,v:pgSum(T[k],PG_UP)})),'var(--ok)',key));
   /* side by side with last month and the same month last year */
   const pk=prevKey(key),yk=shiftKey(key,-12),P=monthData(pk,sc),Y=monthData(yk,sc),hasP=P.list.length>0,hasY=Y.list.length>0,now=T[key];
   if(hasP||hasY){
@@ -43,7 +43,7 @@ function progressPart(R){
   const y=key.slice(0,4),upTo=+key.slice(5,7),yr=yy=>{const o={n:0,out:0,up:0,met:0};for(let i=1;i<=upTo;i++){const k=yy+'-'+String(i).padStart(2,'0'),m=monthData(k,sc);if(!m.list.length)continue;o.n++;o.out+=pgSum(m.tot,PG_IN);o.up+=pgSum(m.tot,PG_UP);if(buildReport(k,sc).status==='met')o.met++}return o};
   const c=yr(y),l=yr(String(+y-1)),fair=l.n===c.n&&c.n>0;   // only compare years that cover the same number of months
   if(c.n>1)out.push(h('div',{class:'rp-card',style:'margin-top:16px'},h('div',{class:'rp-h'},h('b',{},y+(upTo===12?' in total':' so far')),h('span',{class:'rp-sub'},c.n+' months')),
-    h('div',{class:'rp-item'},h('span',{},'Needs and wants'),h('span',{},h('b',{},shortMoney(c.out)),fair?[' ',pgDelta(c.out,l.out,false)]:null)),
+    h('div',{class:'rp-item'},h('span',{},'Fixed costs and spending'),h('span',{},h('b',{},shortMoney(c.out)),fair?[' ',pgDelta(c.out,l.out,false)]:null)),
     h('div',{class:'rp-item'},h('span',{},'Saved and invested'),h('span',{},h('b',{},shortMoney(c.up)),fair?[' ',pgDelta(c.up,l.up,true)]:null)),
     h('div',{class:'rp-item'},h('span',{},'Months on budget'),h('b',{},c.met+' of '+c.n)),
     fair?h('div',{class:'rp-sub'},'Compared with the same months in '+(+y-1)+'.'):null));
