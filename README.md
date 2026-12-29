@@ -34,7 +34,7 @@ Budget > Overview shows how many days in a row you've gone without an extra purc
 
 ## Quick add
 
-The round + on Overview: type an amount and tap Extra, Essential, Fixed cost, Savings or Investing to save it for today. A name is optional. Things you buy often appear as one-tap buttons.
+The round + on Budget and Calendar is how you log everything: type an amount and tap Extra, Essential, Fixed cost, Savings or Investing to save it for today (or the day picked on the Calendar). **More details** opens the full form for another date, person, split, tag or payoff. A name is optional. Things you buy often appear as one-tap buttons.
 
 ## Weekly check-in
 

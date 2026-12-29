@@ -37,6 +37,6 @@ function renderWeek(){
     h('div',{class:'st-t'},h('div',{class:'lbl'},'Weekly check-in'),h('b',{},t),h('div',{class:'hint'},s),
       S&&D.logged?h('div',{class:'wk-st'},'\ud83c\udf31 '+(S.cur?dn(S.cur)+' with no extra spending':'Fresh start tomorrow')+' \u00b7 best '+dn(S.best)):null,
       D.logged?(D.n?h('button',{type:'button',class:'link st-all',onclick:()=>openBucket('week')},'See what they were'):null)
-        :h('button',{type:'button',class:'link st-all',onclick:()=>flowOpen('budget','add')},'Add an expense')),
+        :h('button',{type:'button',class:'link st-all',onclick:()=>openFull()},'Add an expense')),
     h('button',{type:'button',class:'ib','aria-label':'Dismiss this check-in',onclick:()=>{try{localStorage.setItem(wkSeenKey(),W.end)}catch(e){}render()}},'\u2715'));
 }

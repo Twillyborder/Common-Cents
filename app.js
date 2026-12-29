@@ -790,6 +790,7 @@ function showPage(p){
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
   if(typeof flowApply==='function')flowApply(page);
+  if(typeof fabShow==='function')fabShow();
   try{renderScopeNote(ym(view))}catch(e){}
   window.scrollTo(0,0);
 }
@@ -892,6 +893,7 @@ $('form').addEventListener('submit',ev=>{
   view=new Date(yy,mm-1,1);
   addExpense(e);toast('Expense added'+payNote(e));
   fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fSplit.reset();
+  if(flowSec.budget==='add')flowOpen('budget','overview');
 });
 
 function syncFields(){
@@ -1927,8 +1929,8 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget'),$('fab')]},
-    {k:'add',ic:plusIcon,n:'Add expense',els:()=>[$('form').closest('.card')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
+    {k:'add',off:true,n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
     {k:'calendar',ic:calIcon,n:'Calendar',els:()=>[q1('#p-cal .card.cal'),$('prem-ad-cal')],extra:()=>selDay?[q1('#p-cal .lh'),$('list')]:[]},
@@ -1951,10 +1953,12 @@ function flowApply(pg){
   let bar=main.querySelector(':scope>.flowbar');
   if(!bar){bar=h('div',{class:'seg plantabs big flowbar'});main.prepend(bar)}
   bar.classList.toggle('hub',!cur);
-  bar.replaceChildren(...F.secs.map(s=>h('button',{type:'button',class:cur&&cur.k===s.k?'on':'','data-s':s.k,onclick:()=>flowOpen(pg,s.k)},h('span',{class:'pi'},typeof s.ic==='function'?s.ic():s.ic),h('span',{},s.n))));
+  bar.hidden=!!(cur&&cur.off);
+  bar.replaceChildren(...F.secs.filter(s=>!s.off).map(s=>h('button',{type:'button',class:cur&&cur.k===s.k?'on':'','data-s':s.k,onclick:()=>flowOpen(pg,s.k)},h('span',{class:'pi'},typeof s.ic==='function'?s.ic():s.ic),h('span',{},s.n))));
   const vis=new Set();
   if(cur){flowEls(cur.els).forEach(e=>vis.add(e));if(cur.extra)flowEls(cur.extra).forEach(e=>vis.add(e))}
   F.secs.forEach(s=>flowEls(s.els).forEach(e=>e.classList.toggle('flow-off',!vis.has(e))));
+  fabShow();
 }
 function flowOpen(pg,k){
   flowSec[pg]=k;
