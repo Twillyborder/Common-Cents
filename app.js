@@ -499,7 +499,7 @@ function editRow(e){
   const dI=h('input',{type:'date',value:e.date,'aria-label':'Date'});
   const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
-  const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',list:'tag-list'});
+  const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',autocomplete:'off'}),tp=tagPick(tgI);
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
   const rp=repeatRow(billOn(e),()=>dI.value,billOn(e));dI.addEventListener('input',rp.draw);
   const ndI=h('input',{type:'checkbox'}),ndL=h('label',{class:'full st-need'},ndI,'Essential (doesn\u2019t break your streak)');let ndSet=false;ndI.checked=isNeed(e);ndI.onchange=()=>{ndSet=true};
@@ -510,7 +510,7 @@ function editRow(e){
     if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
-    const tgv=tgI.value.trim().slice(0,30);if(tgv)n.tag=tgv;else delete n.tag;if(ndSet)n.need=ndI.checked;
+    const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;if(ndSet)n.need=ndI.checked;
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
     if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
@@ -518,7 +518,7 @@ function editRow(e){
     const rep=repeatChange(n,rp.on(),sp.own());
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();if(rep)rep();
   };
-  return h('div',{class:'form card'},...[nmI,amI,dI,gS,ndL,wS,sp.el,tgI,rp.el,pyI,er].filter(Boolean),
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,ndL,wS,sp.el,tgI,tp.el,rp.el,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -887,14 +887,14 @@ $('form').addEventListener('submit',ev=>{
   const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     name:($('f-name').value.trim()||'Expense').slice(0,80),cents:c,group:$('f-group').value,
     who:$('f-who').value,date,created:Date.now()};
-  const tg=($('f-tag').value||'').trim().slice(0,30);if(tg)e.tag=tg;
+  const tg=cleanTag($('f-tag').value);if(tg)e.tag=tg;
   stampSplit(e,fSplit.own());
   setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
   const rep=repeatChange(e,fRep.on(),fSplit.own());
   addExpense(e);toast('Expense added'+payNote(e));if(rep)rep();fRep.set(false);
-  fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fSplit.reset();
+  fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fTag.draw();fSplit.reset();
   if(flowSec.budget==='add')flowOpen('budget','overview');
 });
 
@@ -1616,7 +1616,7 @@ function renderAddons(){
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
-  renderRepeat();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});

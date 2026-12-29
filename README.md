@@ -22,7 +22,7 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 - Repeating expenses post themselves each month. Switch on **Repeats every month** on the full form or when editing an expense. The full list, with an on/off switch for each, is under Budget > Overview > Fixed costs.
 - One-tap quick add buttons appear for expenses you repeat.
-- Optional tags and a spending-by-tag summary.
+- Optional tags and a spending-by-tag summary. Tags you've used show as buttons, most used first, so you only type a tag once.
 - Settings > Your data: download CSV or a full JSON backup.
 - Plan tab holds Forecast, Goals and Payoffs.
 - First-run setup guides new users through income, split and a first expense.
