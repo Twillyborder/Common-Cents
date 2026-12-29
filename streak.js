@@ -36,7 +36,7 @@ let bkOv=null,bkMode=null;
 /* delete right away and offer Undo, which puts the same entry back (and lets a recurring bill's month count again) */
 function deleteUndo(e){
   deleteExpense(e.id);
-  toast('Deleted '+e.name+' '+fmt(e.cents)+(billOn(e)?'. It still repeats next month':''),()=>{
+  toast('Deleted '+e.name+' '+fmt(part(e))+(billOn(e)?'. It still repeats next month':''),()=>{
     if((state.cfg.billSkip||[]).includes(e.id))setCfg({billSkip:state.cfg.billSkip.filter(x=>x!==e.id)});
     if(!state.expenses[e.id])addExpense(e)});
 }
@@ -48,7 +48,7 @@ function bkRow(e,g){
   const edit=()=>{blurNow();editingExp=e.id;render()},to=g.k==='spend'?'fixed':g.k==='fixed'?'spend':'';
   return h('div',{class:'ex'},h('div',{class:'bar4',style:'background:'+g.c}),
     h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
-      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(e.goal&&state.goals[e.goal]?' \u00b7 '+state.goals[e.goal].name:'')+(billOn(e)?' \u00b7 repeats':''))),
+      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(part(e)!==e.cents?' \u00b7 your share of '+fmt(e.cents):'')+(e.tag?' \u00b7 #'+e.tag:'')+(e.goal&&state.goals[e.goal]?' \u00b7 '+state.goals[e.goal].name:'')+(billOn(e)?' \u00b7 repeats':''))),
     h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),
       to?h('button',{type:'button',class:'x','aria-label':'Move '+e.name+' to '+(to==='fixed'?'Fixed costs':'Spending'),onclick:()=>moveTo(e,to)},'Move to '+(to==='fixed'?'Fixed costs':'Spending')):null));
 }

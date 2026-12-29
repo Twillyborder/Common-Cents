@@ -15,7 +15,7 @@ const canPrice=()=>typeof premOn==='function'&&premOn()&&PM.ready&&isPremium()&&
 const canHome=()=>typeof premOn==='function'&&premOn()&&PM.ready&&isPremium()&&(DEMO||!!PXC.homeValues);
 const cents2=n=>Math.round(n*100)/100;
 const money2=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const numIn=v=>{const n=parseFloat(String(v).replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?n:NaN};
+const numIn=v=>{const n=parseNum(v,10);return n>=0?n:NaN};
 const cleanSym=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9.\-]/g,'').slice(0,12);
 const holdVal=x=>(+x.q||0)*(+x.p||0);
 const assetValue=a=>a.hold&&a.hold.length?cents2(a.hold.reduce((s,x)=>s+holdVal(x),0)+(+a.cash||0)):(+a.amt||0);

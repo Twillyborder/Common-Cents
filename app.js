@@ -20,16 +20,41 @@ function h(tag,props,...kids){
   kids.flat().forEach(c=>{if(c!=null)e.append(c&&c.nodeType?c:document.createTextNode(String(c)))});
   return e;
 }
-function parseMoney(s){const n=parseFloat(String(s).replace(/[$,\s]/g,''));return isFinite(n)?Math.round(n*100):NaN}
+/* Read a typed number, or NaN when it can't be read with certainty. Never guess: a wrong amount is worse than asking again.
+   12.50, 1,234.56, 12,50, 1.234,56, $20, 20 dollars and 3,200 a month are clear. 45+12, 3.200 and 1600 twice a month are not. */
+function parseNum(v,dec){
+  let t=String(v??'').trim().toLowerCase().replace(/\u2212/g,'-').replace(/\s+/g,' ');
+  t=t.replace(/ ?(\/ ?|per |a |each |every )(mo|month)\.?$| monthly$/,'').replace(/ ?(\$|usd|dollars?|bucks?)$/,'');
+  const neg=/^(\$ ?)?-/.test(t);t=t.replace(/^-? ?(us)?\$? ?-? ?/,'');
+  if(/^[1-9]\d{0,2}( \d{3})+([.,]\d{1,2})?$/.test(t))t=t.replace(/ /g,'');
+  if(/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(t))t=t.replace(/,/g,'');
+  else if(/^\d+,\d{1,2}$/.test(t))t=t.replace(',','.');
+  else if(/^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');
+  if(!/^(\d+\.?\d*|\.\d+)$/.test(t)||(t.split('.')[1]||'').length>dec)return NaN;
+  return neg?-parseFloat(t):parseFloat(t);
+}
+function parseMoney(s){return Math.round(parseNum(s,2)*100)}
+/* something was typed, but it isn't a clear amount */
+const unclear=s=>String(s??'').trim()!==''&&isNaN(parseMoney(s));
+const UNCLEAR='Type just the amount, like 12.50 or 1,200.';
 
 const DEF={pFixed:50,pSpend:30,pSave:10,pInvest:10,links:{}};
 function normCfg(d){
   const c={...DEF,...(d||{})};
   if(d&&d.pInvest===undefined&&d.pSave!==undefined){c.pSave=Math.round(d.pSave/2);c.pInvest=d.pSave-c.pSave}
   if(!Array.isArray(c.people)||!c.people.length){
-    c.people=[{id:'a',name:(d&&d.nameA)||'Me',income:(d&&d.incomeA)||0},{id:'b',name:(d&&d.nameB)||'Partner',income:(d&&d.incomeB)||0}];
+    c.people=[{id:'a',name:(d&&d.nameA)||'Me',income:(d&&d.incomeA)||0}];   // just you, until you add someone
+    if(d&&(d.nameB||d.incomeB))c.people.push({id:'b',name:d.nameB||'Partner',income:d.incomeB||0});
   }
   return c;
+}
+/* one person left: nothing is "together" any more */
+const alone=(d,id)=>{if(d.who==='shared'){d.who=id;delete d.split;delete d.pcts}return d};
+/* older versions started everyone with a "Partner". If nobody named it, gave it income or logged anything for it, it was never a person. */
+function dropGhost(cfg,docs){
+  const P=cfg.people,g=P.find(p=>p.id==='b'&&p.name==='Partner'&&!(p.income>0)),all=[...docs,...(cfg.bills||[])];
+  if(!g||P.length!==2||Object.values(cfg.links||{}).includes('b')||all.some(d=>d.who==='b'))return;
+  cfg.people=P.filter(p=>p!==g);all.forEach(d=>alone(d,cfg.people[0].id));
 }
 let state={cfg:normCfg({}),expenses:{},goals:{},payoffs:{}};
 let editingExp=null,editingGoal=null,editingPay=null;
@@ -66,6 +91,7 @@ const pct=g=>state.cfg[g.f];
 
 /* ---------- storage ---------- */
 function localLoad(){if(DEMO){state=window.CC_DEMO_STATE(normCfg);return}try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.expenses)state={cfg:normCfg(s.cfg),expenses:s.expenses,goals:s.goals||{},payoffs:s.payoffs||{}}}catch(e){}}
+function ghostless(){dropGhost(state.cfg,[state.expenses,state.goals,state.payoffs].flatMap(m=>Object.values(m)))}
 function localSave(){if(DEMO)return;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
 function fail(){if(typeof toast==='function')toast('That change could not be saved. Your earlier data is safe.');$('status').textContent='That change could not be saved. Your earlier data is safe.'}
 function persistCfg(fields){
@@ -98,9 +124,11 @@ function income(sc){const P=people();return sc==='all'?P.reduce((t,p)=>t+(p.inco
 function budgetOf(g,sc){return Math.round(income(sc)*pct(g)/100)}
 const splitIds=e=>Array.isArray(e.split)&&e.split.length?e.split:people().map(p=>p.id);
 /* cents of this expense that count toward scope sc (shared expenses use the split they were logged with) */
+/* what counts: your part of something once shared with a person who is no longer here, or the whole price */
+const part=e=>Number.isFinite(e.mine)?e.mine:e.cents;
 function amt(e,sc){
-  if(sc==='all'||(solo()&&person(sc)))return e.cents;   // a budget with one person always shows everything in it
-  if(e.who!=='shared')return(e.who||'a')===sc?e.cents:0;
+  if(sc==='all'||(solo()&&person(sc)))return part(e);   // a budget with one person always shows everything in it
+  if(e.who!=='shared')return(e.who||'a')===sc?part(e):0;
   let ids=splitIds(e).filter(person);if(!ids.length)ids=people().map(p=>p.id);
   const i=ids.indexOf(sc);
   if(i<0)return 0;
@@ -288,10 +316,10 @@ function renderList(list){
       GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===grp(e))op.selected=true;return op}));
     out.push(h('div',{class:'ex'},
       h('div',{class:'bar4',style:'background:'+g.c}),
-      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(billOn(e)?' · repeats':''))),
+      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(part(e)!==e.cents?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(billOn(e)?' · repeats':''))),
       h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),sel,
         h('button',{type:'button',class:'x',onclick:()=>{blurNow();editingExp=e.id;render()}},'Edit'),
-        h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(e.cents),()=>deleteExpense(e.id))},'Delete'))));
+        h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(part(e)),()=>deleteExpense(e.id))},'Delete'))));
   });
   $('list').replaceChildren(...out);
 }
@@ -453,20 +481,16 @@ function renderWhoSelects(){
   pw.replaceChildren(...(solo()?[]:[h('option',{value:'shared'},'Shared (together)')]),...P.map(p=>h('option',{value:p.id},p.name)));
   pw.value=((pc==='shared'&&!solo())||person(pc))?pc:(solo()?P[0].id:'shared');
 }
-function hasData(id){
-  return Object.values(state.expenses).some(e=>(e.who||'a')===id)||Object.values(state.expenses).some(e=>e.who==='shared'&&splitIds(e).includes(id))||Object.values(state.goals).some(g=>g.who===id)||Object.values(state.payoffs).some(g=>g.who===id);
-}
 function buildPeopleUI(){
-  const P=people(),sig=P.map(p=>p.id+(hasData(p.id)?'1':'0')).join('|');
+  const P=people(),sig=P.map(p=>p.id).join('|')+'>'+selfId();
   if(sig===peopleSig)return;peopleSig=sig;
   $('people-list').replaceChildren(...P.map((p,i)=>h('div',{class:'pc','data-id':p.id},
     h('div',{class:'lbl',style:'margin-bottom:6px;display:flex;align-items:center;gap:6px'},chip(p.id),'Person '+(i+1)),
     h('div',{class:'prow2'},
       h('input',{id:'name-'+p.id,'data-id':p.id,'data-f':'name',placeholder:'Name',maxlength:'20',autocomplete:'off'}),
       h('input',{id:'income-'+p.id,'data-id':p.id,'data-f':'income',inputmode:'decimal',placeholder:'Monthly income $',autocomplete:'off'})),
-    P.length>1?(hasData(p.id)
-      ?h('div',{class:'hint'},'Has expenses or goals, so they can\u2019t be removed.')
-      :h('button',{type:'button',class:'link',style:'margin-top:6px',onclick:()=>removePerson(p.id)},'Remove')):null)));
+    P.length<2?null:p.id===selfId()?h('div',{class:'hint'},'This is you.')
+      :h('button',{type:'button',class:'link',style:'margin-top:6px;padding:6px 0',onclick:()=>removePerson(p.id)},'Remove from budget'))));
 }
 function setPerson(id,field,val){
   setCfg({people:people().map(p=>p.id===id?{...p,[field]:val}:p)});
@@ -477,17 +501,12 @@ function addPerson(){
   syncFields();
   setTimeout(()=>{const el=$('name-'+id);if(el){el.focus();el.select()}},0);
 }
-function removePerson(id){
-  if(hasData(id)||people().length<2)return;
-  if(scope===id)scope='all';
-  setCfg({people:people().filter(p=>p.id!==id)});
-}
 $('add-person').onclick=addPerson;
 $('people-list').addEventListener('change',e=>{
   const t=e.target,id=t.dataset.id,f=t.dataset.f;if(!id)return;
   if(f==='income'){
     const c=parseMoney(t.value);
-    if(isNaN(c)||c<0){syncFields();return}
+    if(isNaN(c)||c<0){if(unclear(t.value))toast(UNCLEAR);syncFields();return}
     setPerson(id,'income',c);
   }else setPerson(id,'name',t.value.trim()||'Person');
   syncFields();
@@ -496,7 +515,7 @@ $('people-list').addEventListener('change',e=>{
 /* ---------- edit an expense ---------- */
 function editRow(e){
   const nmI=h('input',{class:'full',value:e.name,maxlength:'80','aria-label':'Expense name'});
-  const amI=h('input',{value:(e.cents/100).toFixed(2),inputmode:'decimal','aria-label':'Amount'});
+  const amI=h('input',{value:(part(e)/100).toFixed(2),inputmode:'decimal','aria-label':'Amount'});
   const dI=h('input',{type:'date',value:e.date,'aria-label':'Date'});
   const wS=h('select',{class:'full','aria-label':'Spent by'},[...people().map(p=>({v:p.id,n:p.name})),...(solo()?[]:[{v:'shared',n:'Together'}])].map(x=>{const o=h('option',{value:x.v},x.n);if(x.v===(e.who||'a'))o.selected=true;return o}));
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===grp(e))op.selected=true;return op}));
@@ -507,9 +526,10 @@ function editRow(e){
   const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
   const save=()=>{
     const c=parseMoney(amI.value);
-    if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
+    if(isNaN(c)||c<=0){er.textContent=unclear(amI.value)?UNCLEAR:'Enter an amount greater than 0.';return}
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
+    if(e.mine!==undefined){if(c===part(e)&&n.who!=='shared')n.cents=e.cents;else delete n.mine}   // untouched: keep the full price it came with
     const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;setGroup(n,gS.value);gp.put(n);
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
@@ -559,7 +579,7 @@ function goalCard(g){
   if(!done&&sb>0&&rem>0)info.push('At the Savings budget ('+fmt(sb)+'/month): about '+Math.ceil(rem/sb)+' month'+(Math.ceil(rem/sb)===1?'':'s'));
   const amt=h('input',{inputmode:'decimal',placeholder:'$0.00','aria-label':'Amount'});
   const takeOut=()=>{
-    const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;
+    const c=parseMoney(amt.value);if(isNaN(c)||c<=0){if(unclear(amt.value))toast(UNCLEAR);return}
     blurNow();const n={...g,saved:Math.max(-goalLinked(g),(g.saved||0)-c)};state.goals[g.id]=n;persistGoal(n);render();
   };
   return h('div',{class:'g'},
@@ -569,7 +589,7 @@ function goalCard(g){
     h('div',{class:'sub'},done?'Goal reached':fmt(rem)+' to go \u00b7 '+Math.floor(pc)+'%'),
     info.map(t=>h('div',{class:'ginfo'},t)),
     h('div',{class:'gact'},amt,
-      h('button',{type:'button',class:'txtb',onclick:()=>{const c=parseMoney(amt.value);if(!(c>0))return;blurNow();addToGoal(g,c)}},'Add'),
+      h('button',{type:'button',class:'txtb',onclick:()=>{const c=parseMoney(amt.value);if(!(c>0)){if(unclear(amt.value))toast(UNCLEAR);return}blurNow();addToGoal(g,c)}},'Add'),
       h('button',{type:'button',class:'txtb',onclick:takeOut},'Take out'),
       h('button',{type:'button',class:'link',onclick:()=>{blurNow();editingGoal=g.id;render()}},'Edit'),
       h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this goal?',g.name+' \u00b7 '+fmt(sv)+' saved',()=>{delete state.goals[g.id];removeGoal(g.id);render()})},'Delete')),
@@ -588,6 +608,7 @@ function goalEditRow(g){
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingGoal=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:()=>{
         const tc=parseMoney(t.value),sc=parseMoney(sv_.value);
+        if(unclear(t.value)||unclear(sv_.value)){er.textContent=UNCLEAR;return}
         if(isNaN(tc)||tc<=0){er.textContent='Enter a target greater than 0.';return}
         blurNow();
         const ng={...g,name:(n.value.trim()||'Goal').slice(0,80),target:tc,saved:(isNaN(sc)||sc<0?0:sc)-goalLinked(g),date:d.value||'',who:w.value};
@@ -597,6 +618,7 @@ function goalEditRow(g){
 $('gform').addEventListener('submit',ev=>{
   ev.preventDefault();
   const tc=parseMoney($('g-target').value),sc=parseMoney($('g-saved').value);
+  if(unclear($('g-target').value)||unclear($('g-saved').value)){$('gerr').textContent=UNCLEAR;return}
   if(isNaN(tc)||tc<=0){$('gerr').textContent='Enter a target amount greater than 0.';return}
   $('gerr').textContent='';
   const g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
@@ -712,7 +734,7 @@ function payCard(p){
   const owner=p.who==='shared'?h('span',{class:'gown'},'Shared'):h('span',{class:'gown'},chip(p.who),nm(p.who));
   const amt=h('input',{inputmode:'decimal',placeholder:'$0.00','aria-label':'Payment amount'});
   const keep=pays=>{blurNow();const n={...p,pays};state.payoffs[p.id]=n;persistPay(n);render()};
-  const addPay=()=>{const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;keep([...hand,{id:'m'+Date.now().toString(36),d:ymd(new Date()),c,t:Date.now()}])};
+  const addPay=()=>{const c=parseMoney(amt.value);if(isNaN(c)||c<=0){if(unclear(amt.value))toast(UNCLEAR);return}keep([...hand,{id:'m'+Date.now().toString(36),d:ymd(new Date()),c,t:Date.now()}])};
   return h('div',{class:'g'},...[
     h('div',{class:'phead'},
       h('div',{class:'pico'},p.icon||'💰'),
@@ -751,6 +773,7 @@ function payEditRow(p){
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingPay=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:()=>{
         const tc=parseMoney(t.value),pc=parseMoney(pd.value);
+        if(unclear(t.value)||unclear(pd.value)){er.textContent=UNCLEAR;return}
         if(isNaN(pc)||pc<0){er.textContent='Enter the remaining balance. Use 0 if it is paid off.';return}
         const rate=parseRate(rt.value);if(isNaN(rate)){er.textContent='Enter the interest rate as a percent, like 6.9.';return}
         if(!dt.value||dt.value>today){er.textContent='Choose today or an earlier date for the balance.';return}
@@ -767,6 +790,7 @@ function payEditRow(p){
 $('poform').addEventListener('submit',ev=>{
   ev.preventDefault();
   const oc=parseMoney($('po-totalamt').value),rc=parseMoney($('po-left').value);
+  if(unclear($('po-totalamt').value)||unclear($('po-left').value)){$('poerr').textContent=UNCLEAR;return}
   if(isNaN(rc)||rc<=0){$('poerr').textContent='Enter the remaining balance.';return}
   const rate=parseRate($('po-rate').value),asOf=$('po-asof').value||ymd(new Date());
   if(isNaN(rate)){$('poerr').textContent='Enter the interest rate as a percent, like 6.9.';return}
@@ -840,13 +864,17 @@ const secOn=s=>secEls(s).length>0&&(!s.ok||s.ok());
 })();
 function renderSetHub(){
   let g='';$('sethub').replaceChildren(...SECS.filter(secOn).flatMap(s=>[...(s.g===g?[]:[h('div',{class:'lbl set-g'},g=s.g)]),h('button',{type:'button','data-s':s.k,onclick:()=>setSec(s.k)},h('span',{class:'pi'},typeof s.ic==='function'?s.ic():s.ic),h('span',{},s.n))]));
+  let who=$('setwho');if(!who){who=h('div',{id:'setwho',style:'background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0'});$('sethub').after(who)}
+  who.hidden=!budgetsAvailable();
+  if(!who.hidden)who.replaceChildren(h('div',{style:'font-size:14px;overflow-wrap:anywhere;margin-bottom:10px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
+    h('button',{type:'button',class:'txtb gwide',onclick:()=>{$('settings').hidden=true;backend.signOut()}},'Sign out or switch accounts'));
 }
 function setSec(k){
   const st=$('settings'),sec=SECS.find(s=>s.k===k&&secOn(s));
   SECS.forEach(s=>secEls(s).forEach(e=>e.classList.toggle('on',!!sec&&s.k===sec.k)));
   st.classList.toggle('sec-open',!!sec);
   st.querySelector('.sh h2').textContent=sec?sec.n:'Settings';
-  if(!sec)renderSetHub();
+  if(!sec)renderSetHub();else if($('setwho'))$('setwho').hidden=true;
   const sheet=st.querySelector('.sheet');if(sheet)sheet.scrollTop=0;
 }
 
@@ -891,7 +919,7 @@ $('f-who').after(fSplit.el);$('f-amt').addEventListener('input',()=>fSplit.redra
 $('form').addEventListener('submit',ev=>{
   ev.preventDefault();
   const c=parseMoney($('f-amt').value),date=$('f-date').value||ymd(new Date());
-  if(isNaN(c)||c<=0){$('err').textContent='Enter an amount greater than 0.';return}
+  if(isNaN(c)||c<=0){$('err').textContent=unclear($('f-amt').value)?UNCLEAR:'Enter an amount greater than 0.';return}
   if(fSplit.bad()){$('err').textContent='The split must add up to 100%.';return}
   $('err').textContent='';
   const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
@@ -951,7 +979,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRollo
 /* ---------- accounts & live sync ---------- */
 let backend=null,authUser=null,activeHid=null,houseList=[],houseName='',pendingHid=null,pendingInit=null,bootstrapping=false;
 let unsubs=[],unsubHouses=null,whoShown=false,linkApplied=false;
-const localOnly=()=>{try{return localStorage.getItem('cc-local')==='1'}catch(e){return false}};
+/* everyone has an account now. A budget someone started without one is still on their phone: phoneData (share.js) finds it and offerPhone brings it in. */
+const localOnly=()=>false;
 const fmtCode=c=>(c||'').replace(/(.{5})(?=.)/g,'$1-');
 const cleanCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 (function(){try{const u=new URL(location.href),j=u.searchParams.get('join');if(j){localStorage.setItem('cc-join',cleanCode(j));u.searchParams.delete('join');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}})();
@@ -1023,14 +1052,11 @@ function gateAuth(mode,msg){
     if(!email.value.trim()){err.textContent='Enter your email above first.';return}
     try{await backend.resetPassword(email.value.trim());err.textContent='If that account exists, a reset email is on its way.'}catch(e){err.textContent=authMsg(e)}
   }));
-  if(up)kids.splice(3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
+  const had=phoneWaiting();if(had)kids.splice(2,0,had);
+  if(up)kids.splice(had?4:3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
   kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):h('div',{style:'margin-top:12px'},gBtn(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')));
   kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted and never sold. See how we protect your data'));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
-  kids.push(gLink('Continue without an account (this device only)',()=>{
-    try{localStorage.setItem('cc-local','1')}catch(e){}
-    hideGate();startLocal();
-  }));
   showGate(...kids);
 }
 
@@ -1223,8 +1249,10 @@ function startHouseholds(){
   if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
   unsubHouses=backend.myHouseholds(authUser.uid,list=>{
       const lost=activeHid&&list.length&&list.some(x=>x.owner===authUser.uid)&&!list.some(x=>x.id===activeHid)&&houseList.some(x=>x.id===activeHid&&x.owner!==authUser.uid)&&!leaving?houseNamed(activeHid):'';
+      const fresh=lost?list.find(x=>x.owner===authUser.uid&&!x.personal&&!houseList.some(y=>y.id===x.id)):null;   // the copy made when they were taken off
       houseList=list;
-      if(lost)setTimeout(()=>toast('You no longer have access to \u201c'+lost+'\u201d. This is your own budget.'),900);
+      if(fresh)pendingHid=fresh.id;
+      else if(lost)setTimeout(()=>toast('You no longer have access to \u201c'+lost+'\u201d. This is your own budget.'),900);
       const j=takeJoin();
       if(j){
         const have=list.find(x=>(x.code||x.id)===j);
@@ -1250,15 +1278,10 @@ function renderAccount(){
       :'Live sync is off. Your budget is saved on this device only. To share one budget between phones, add your Neon addresses in config.js (see README).'));
     return;
   }
-  if(localOnly()){
-    box.replaceChildren(L('Sync'),h('div',{class:'hint',style:'margin-bottom:8px'},'You\u2019re using this device only. Sign in to share a budget and keep it in sync across phones.'),
-      gBtn('Sign in to sync',()=>{try{localStorage.setItem('cc-local','0')}catch(e){}location.reload()},'txtb'),...shareAppBox());
-    return;
-  }
   if(!authUser||!activeHid){box.replaceChildren();return}
   const code=codeFor(activeHid),cbtn=gBtn('Share my code',()=>{const c=codeFor(activeHid);if(c)sendInvite(c,cbtn)}),own=activeHid===homeOf(),links=Object.values(state.cfg.links||{}),on=people().filter(p=>links.includes(p.id)).map(p=>p.name);
   cbtn.style.width='100%';
-  box.replaceChildren(...[
+  box.replaceChildren(...[phoneNote(),
     L('Share this budget'),
     h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},code?fmtCode(code):'\u2026')),cbtn,
     isOwner(activeHid)?gBtn('Get a new code',()=>askNewCode(activeHid),'link'):null,
@@ -1513,7 +1536,7 @@ function quickList(){
   const cutoff=ymd(new Date(Date.now()-90*864e5)),map={};
   Object.values(state.expenses).filter(e=>e.date>=cutoff&&!e.bill).forEach(e=>{
     const k=e.name.toLowerCase()+'|'+e.group,o=map[k]||(map[k]={name:e.name,group:e.group,who:e.who,tag:e.tag,n:0,last:-1,cents:0});
-    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need;o.goal=e.goal}
+    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=part(e);o.who=e.who;o.tag=e.tag;o.need=e.need;o.goal=e.goal}
   });
   return Object.values(map).filter(o=>o.n>=2&&!qkPlain(o.name)).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
 }
@@ -1549,7 +1572,7 @@ function exportCSV(){
   const rows=[['Date','Name','Amount','Group','Paid by','Tag','Recurring']];
   Object.values(state.expenses).sort((a,b)=>(a.date||'')<(b.date||'')?-1:1).forEach(e=>{
     const g=GROUPS.find(x=>x.k===grp(e));
-    rows.push([e.date,e.name,(e.cents/100).toFixed(2),g?g.n:e.group,e.who==='shared'?'Together':((person(e.who)||{}).name||''),e.tag||'',e.bill?'yes':'']);
+    rows.push([e.date,e.name,(part(e)/100).toFixed(2),g?g.n:e.group,e.who==='shared'?'Together':((person(e.who)||{}).name||''),e.tag||'',e.bill?'yes':'']);
   });
   download('common-cents-expenses.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
@@ -1596,7 +1619,7 @@ function openWizard(){
   const shell=(...kids)=>{wizOv.querySelector('.wiz').replaceChildren(h('div',{class:'dots'},...[0,1,2].map(i=>h('i',{class:i<=step?'on':''}))),...kids)};
   const s0=()=>{step=0;const inc=h('input',{inputmode:'decimal',placeholder:'e.g. 4200','aria-label':'Monthly take-home income'});const er=h('div',{class:'err'});
     shell(h('h2',{},'Welcome to Sown'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
-      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
+      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent=unclear(inc.value)?'Type just your total for the month, like 3200.':'Enter an amount greater than 0.';return}
         setCfg({people:people().map(p=>p.id===P.id?{...p,income:c}:p)});s1()}},'Next'),skip,authUser&&!isShared()?gLink('I have someone\u2019s code',()=>{wizOv.remove();wizOv=null;gateWelcome()}):null);setTimeout(()=>inc.focus(),50)};
   const PRE=[{n:'Balanced',d:'50% fixed costs \u00b7 30% spending \u00b7 10% savings \u00b7 10% investing',v:[50,30,10,10]},{n:'Saver',d:'45% fixed costs \u00b7 25% spending \u00b7 15% savings \u00b7 15% investing',v:[45,25,15,15]},{n:'Frugal',d:'50% fixed costs \u00b7 20% spending \u00b7 15% savings \u00b7 15% investing',v:[50,20,15,15]}];
   const s1=()=>{step=1;const opts=PRE.map(o=>h('button',{type:'button',class:'opt'+(o.v===chosen.split||o.v.join()===chosen.split.join()?' on':''),onclick:()=>{chosen.split=o.v;s1()}},h('b',{},o.n),h('small',{},o.d)));
@@ -1605,7 +1628,7 @@ function openWizard(){
   const s2=()=>{step=2;const n=h('input',{placeholder:'What did you buy? (e.g. Coffee)',maxlength:'80','aria-label':'Expense name'}),a=h('input',{inputmode:'decimal',placeholder:'Amount $0.00','aria-label':'Amount'});
     const g=h('select',{'aria-label':'Group'},GROUPS.map(x=>h('option',{value:x.k},x.n)));g.value='spend';const er=h('div',{class:'err'});
     shell(h('h2',{},'Log your first expense'),h('p',{},'This is what you will do day to day. Try one now to earn your first XP.'),n,a,g,er,
-      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(a.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
+      h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(a.value);if(isNaN(c)||c<=0){er.textContent=unclear(a.value)?UNCLEAR:'Enter an amount greater than 0.';return}
         const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(n.value.trim()||'Expense').slice(0,80),cents:c,group:g.value,who:P.id,date:ymd(new Date()),created:Date.now()};
         view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);addExpense(e);s3()}},'Add expense'),skip)};
   const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'You earned your first XP. Add expenses as you spend, switch on \u201cRepeats every month\u201d for bills, and watch your level grow.'),
@@ -1622,7 +1645,7 @@ function maybeOnboard(){
 
 /* run the add-ons once data has settled */
 let addTimer=null;
-function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
+function afterSettle(){if(stillLoading()||(dbm&&dbm.stale&&dbm.stale())||(backend&&!localOnly()&&!activeHid))return;try{if(offerCopy()||offerPhone())return;runBills();maybeOnboard();maybeMonthlyReport();nwResnap();if(!wizOv)dragTip()}catch(e){console.error(e)}}
 function renderAddons(){
   if(typeof renderPremium==='function')renderPremium();
   if(typeof renderCredit==='function')renderCredit();
@@ -2034,7 +2057,7 @@ $('t-plan').onclick=()=>go('plan');
 let started=false;   // true once we know this device is used without an account
 function startLocal(){
   started=true;
-  dbm=null;state=emptyState();localLoad();syncFields();render();setStatus();renderAccount();
+  dbm=null;state=emptyState();localLoad();ghostless();syncFields();render();setStatus();renderAccount();
 }
 async function init(){
   showPage(location.hash.slice(1));
@@ -2042,19 +2065,23 @@ async function init(){
   $('gate').hidden=false;
   if(window.CC_MOVING)return;
   if(window.CC_BRING){                         // a budget kept only on this phone, carried over from the old address
-    const go=await new Promise(ok=>showGate(h('h2',{},'Use this budget?'),h('p',{class:'gmute'},'This is the budget that was saved on your phone at the old address. It stays on this device only until you create an account.'),
+    const go=await new Promise(ok=>showGate(h('h2',{},'Use this budget?'),h('p',{class:'gmute'},'This is the budget that was saved on your phone at the old address. Next, create an account or sign in, and it comes with you.'),
       gBtn('Use this budget',()=>ok(true)),gLink('Start fresh instead',()=>ok(false))));
     if(go)window.CC_BRING();
   }
   backend=await (window.CC_BACKEND||Promise.resolve(null));
-  if(!backend||localOnly()){hideGate();startLocal();return}
+  if(document.readyState==='loading')await new Promise(ok=>document.addEventListener('DOMContentLoaded',ok,{once:true}));   // the sign-in screen needs every file loaded, to see what is on this phone
+  if(!backend){
+    if(DEMO||!window.CC_BACKEND_ERROR){hideGate();startLocal();return}   // sample data, or a copy with no server set up
+    showGate(h('h2',{},'Can\u2019t connect'),h('p',{class:'gmute'},'Check your internet and try again. Nothing you saved is lost.'),gBtn('Try again',()=>location.reload()));return;
+  }
   if(backend.onSync)backend.onSync(setStatus);
   backend.onAuth(u=>{
     const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
     if(!u){
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
-      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew?'up':'in');startNew=false}
+      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew||phoneWaiting()?'up':'in');startNew=false}
     }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}if(!was||was.uid!==u.uid)startHouseholds()}
   });
 }

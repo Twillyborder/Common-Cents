@@ -23,7 +23,7 @@ function openQuick(){
   const grid=h('div',{class:'qk-g'}),lab=h('div',{class:'lbl',style:'margin:4px 0 8px'},'Tap to save as');
   const save=(q,goal)=>{
     const c=parseMoney(am.value);
-    if(isNaN(c)||c<=0){er.textContent='Enter an amount first.';am.focus();return}
+    if(isNaN(c)||c<=0){er.textContent=unclear(am.value)?UNCLEAR:'Enter an amount first.';am.focus();return}
     const goals=q.g==='save'&&goal===undefined?openGoals():[];if(goals.length){askGoal(q,goals);return}
     const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(nI.value.trim()||q.n).slice(0,80),cents:c,group:q.g,who,date,created:Date.now()};
     setGroup(e,q.g);if(goal)e.goal=goal;if(tI.value)e.tag=tI.value;

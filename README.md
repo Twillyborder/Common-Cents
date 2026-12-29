@@ -13,6 +13,8 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 ## Using it
 
 - Everyone makes an account (name, email, password) and starts with their own private budget.
+- An account is required. A budget someone started on their phone before that stays there and is offered to them when they sign up.
+- Budgets start with one person. Settings > People adds or removes others at any time. Someone with their own account who is removed gets a private copy of what they logged and what was shared (`server/split-copy.sql`).
 - To budget with someone: Settings > **Budget with someone** > start a shared budget, then tap **Share invite** and send the link. They sign up, tap the link, and join.
 - Switch between your own budget and the shared one in Settings > Your budgets. The Together view only appears inside a shared budget.
 - Changes show up on other phones within a few seconds.

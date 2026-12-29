@@ -14,7 +14,7 @@ const cashBalance=()=>cashAll().reduce((t,e)=>t+cashSign(e),0);
 /* what was really earned: money in from work, less what was tipped out */
 const cashEarn=(from,to)=>cashAll().filter(e=>e.d>=from&&e.d<=to).reduce((t,e)=>t+(e.t==='in'&&CEARN.includes(e.k)?e.cents:e.t==='out'&&e.k==='tipout'?-e.cents:0),0);
 const cashDay=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return ymd(d)};
-const cashMoney=s=>{const t=String(s).replace(/[$,\s]/g,'');return /^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(t)?Math.round(parseFloat(t)*100):NaN};
+const cashMoney=s=>{const c=parseMoney(s);return c>=0?c:NaN};
 const signed=c=>(c<0?'\u2212':'+')+fmt(Math.abs(c));
 
 /* ---------- saving ---------- */
