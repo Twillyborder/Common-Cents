@@ -414,3 +414,7 @@ body.game .nav button::before{height:24px;line-height:24px;font-size:20px;margin
 #sethub .set-g{grid-column:1/-1;margin:8px 2px -2px}#sethub .set-g:first-child{margin-top:0}.set-g{align-self:end}
 #sethub .pi{width:46px;height:46px;font-size:24px}#sethub button{padding-top:12px;padding-bottom:10px;gap:6px}
 body #sethub{border:0;border-radius:0;box-shadow:none;background:transparent}
+/* looks restyle inputs, so the switch states its own colors: on must never look like off */
+input.sw{background:var(--mute)!important;border:0!important;box-shadow:none!important;border-radius:99px!important}input.sw:checked{background:var(--ok)!important}
+@media(prefers-color-scheme:dark){.plantabs .pi{background:color-mix(in srgb,var(--acc) 18%,transparent)}}body.look-aurora .plantabs .pi{background:color-mix(in srgb,var(--acc) 26%,transparent)}
+.plantabs.big:not(.hub) button:not(.on) .pi,body.look-aurora .plantabs.big:not(.hub) button:not(.on) .pi{background:transparent}
