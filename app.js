@@ -224,7 +224,7 @@ function renderGroups(key,tot){
     const open=()=>openBucket(g.k);
     return h('div',{class:'g tap',role:'button',tabindex:'0','aria-label':g.n+', '+fmt(a)+' of '+fmt(b)+'. See what\u2019s in it',onclick:open,onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}},
       h('div',{class:'row'},
-        h('span',{class:'nm'},h('span',{class:'dot',style:'background:'+g.c}),g.n),
+        h('span',{class:'nm'},h('span',{class:'dot',style:'background:'+g.c}),g.n,infoBtn(g)),
         h('span',{class:'pct'},pct(g)+'% \u203a')),
       h('div',{class:'nums'},
         h('span',{class:isOk?'ok':'over'},fmt(a)),
