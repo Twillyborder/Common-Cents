@@ -20,7 +20,7 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 ## Also included
 
-- Recurring bills post themselves each month (Settings > Recurring bills).
+- Repeating expenses post themselves each month. Switch on **Repeats every month** on the full form or when editing an expense. The full list, with an on/off switch for each, is under Budget > Overview > Fixed costs.
 - One-tap quick add buttons appear for expenses you repeat.
 - Optional tags and a spending-by-tag summary.
 - Settings > Your data: download CSV or a full JSON backup.

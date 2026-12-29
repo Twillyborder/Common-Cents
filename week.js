@@ -11,7 +11,7 @@ function weekSpan(now){
 const inWeek=(sc,a,b)=>Object.values(state.expenses).filter(e=>e.date>=a&&e.date<=b&&inScope(e,sc));
 const weekExtras=(sc,a,b)=>inWeek(sc,a,b).filter(isExtra).sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0));
 function weekData(sc,W){
-  const hand=l=>l.filter(e=>!e.bill).length>0,sum=l=>l.reduce((s,e)=>s+amt(e,sc),0);   // bills post themselves, so they don't show that someone logged
+  const hand=l=>l.filter(e=>!posted(e)).length>0,sum=l=>l.reduce((s,e)=>s+amt(e,sc),0);   // bills post themselves, so they don't show that someone logged
   const x=weekExtras(sc,W.start,W.end);
   return{logged:hand(inWeek(sc,W.start,W.end)),had:hand(inWeek(sc,W.pStart,W.pEnd)),now:sum(x),was:sum(weekExtras(sc,W.pStart,W.pEnd)),n:x.length};
 }

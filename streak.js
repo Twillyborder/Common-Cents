@@ -3,7 +3,7 @@
    Worked out from logged expenses. The one thing stored is e.need, when someone corrects the guess on an expense. */
 const NEED_WORDS=/\b(grocer(y|ies)|supermarket|gas|gasoline|fuel|petrol|pharmacy|prescriptions?|medicines?|medication|medical|doctor|dentist|hospital|clinic|co-?pay|vet|rent|mortgage|insurance|utilit(y|ies)|electric(ity)?|(water|phone|power|internet) bill|child ?care|day ?care|diapers|baby formula|tuition|bus|train|transit|parking|tolls?|tax(es)?)\b/i;
 const isNeed=e=>typeof e.need==='boolean'?e.need:NEED_WORDS.test((e.name||'')+' | '+(e.tag||''));
-const isExtra=e=>e.group==='spend'&&!e.bill&&!e.pay&&!isNeed(e);
+const isExtra=e=>e.group==='spend'&&!isBill(e)&&!e.pay&&!isNeed(e);
 function streakData(sc,today){
   const list=Object.values(state.expenses).filter(e=>/^\d{4}-\d\d-\d\d$/.test(e.date||'')&&e.date<=today&&inScope(e,sc));
   if(!list.length)return null;
@@ -23,7 +23,7 @@ let bkOv=null,bkMode=null;
 /* delete right away and offer Undo, which puts the same entry back (and lets a recurring bill's month count again) */
 function deleteUndo(e){
   deleteExpense(e.id);
-  toast('Deleted '+e.name+' '+fmt(e.cents),()=>{
+  toast('Deleted '+e.name+' '+fmt(e.cents)+(billOn(e)?'. It still repeats next month':''),()=>{
     if((state.cfg.billSkip||[]).includes(e.id))setCfg({billSkip:state.cfg.billSkip.filter(x=>x!==e.id)});
     if(!state.expenses[e.id])addExpense(e)});
 }
@@ -32,10 +32,10 @@ function bkKey(e){if(e.key==='Escape'&&!document.querySelector('[role=alertdialo
 function bkRow(e,g){
   if(editingExp===e.id){const f=editRow(e);
     f.append(h('button',{type:'button',class:'link full bk-del',onclick:()=>{blurNow();editingExp=null;deleteUndo(e)}},'Delete this '+(g.k==='save'||g.k==='invest'?'entry':'expense')));return f}
-  const edit=()=>{blurNow();editingExp=e.id;render()},fixed=g.k!=='spend'||e.bill||e.pay,extra=isExtra(e);
+  const edit=()=>{blurNow();editingExp=e.id;render()},fixed=g.k!=='spend'||isBill(e)||e.pay,extra=isExtra(e);
   return h('div',{class:'ex'},h('div',{class:'bar4',style:'background:'+g.c}),
     h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
-      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(e.bill?' \u00b7 recurring':''))),
+      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(billOn(e)?' \u00b7 repeats':''))),
     h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),
       fixed?null:h('button',{type:'button',class:'x','aria-label':'Mark '+e.name+(extra?' essential':' as extra'),onclick:()=>extra?markNeed(e):(setNeed(e.id,false),toast(e.name+' marked as extra',()=>setNeed(e.id,true)))},extra?'Mark essential':'Mark as extra')));
 }
@@ -44,11 +44,12 @@ function drawBucket(){
   const key=ym(view),W=bkMode==='week'?weekSpan(new Date()):null,only=bkMode==='extras'||bkMode==='week',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
   const list=(W?weekExtras(scope,W.start,W.end):monthData(key,scope).list).filter(e=>e.group===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+(W?', '+dayLabel(W.start)+' to '+dayLabel(W.end):' in '+repName(key)),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
-  if(!list.length){body.replaceChildren(h('div',{class:'empty'},W?'No extra spending that week':(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'));return}
+  const more=bkMode==='fixed'?billSection():[];
+  if(!list.length){body.replaceChildren(h('div',{class:'empty'},W?'No extra spending that week':(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'),...more);return}
   const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
   body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),
     ...(bkMode==='spend'?[...part('Extras',list.filter(isExtra)),...part('Essentials and bills',list.filter(e=>!isExtra(e)))]:list.map(e=>bkRow(e,g))),
-    h('div',{class:'hint'},'Tap an item to edit or delete it.'+(g.k==='spend'?' Only extras break your streak.':'')));
+    h('div',{class:'hint'},'Tap an item to edit or delete it.'+(g.k==='spend'?' Only extras break your streak.':'')),...more);
 }
 function openBucket(mode){
   closeBucket();blurNow();editingExp=null;bkMode=mode;

@@ -287,7 +287,7 @@ function renderList(list){
       GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
     out.push(h('div',{class:'ex'},
       h('div',{class:'bar4',style:'background:'+g.c}),
-      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(e.bill?' · recurring':''))),
+      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},chip(w),(w==='shared'?'':nm(w)+' · ')+g.n+(w==='shared'&&scope!=='all'?' · your share of '+fmt(e.cents):'')+(w==='shared'&&scope==='all'&&e.pcts?' · '+pctText(e.pcts):'')+(e.tag?' · #'+e.tag:'')+(billOn(e)?' · repeats':''))),
       h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),sel,
         h('button',{type:'button',class:'x',onclick:()=>{blurNow();editingExp=e.id;render()}},'Edit'),
         h('button',{type:'button',class:'x',onclick:()=>askConfirm('Delete this expense?',e.name+' \u00b7 '+fmt(e.cents),()=>deleteExpense(e.id))},'Delete'))));
@@ -501,6 +501,7 @@ function editRow(e){
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===e.group)op.selected=true;return op}));
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',list:'tag-list'});
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
+  const rp=repeatRow(billOn(e),()=>dI.value,billOn(e));dI.addEventListener('input',rp.draw);
   const ndI=h('input',{type:'checkbox'}),ndL=h('label',{class:'full st-need'},ndI,'Essential (doesn\u2019t break your streak)');let ndSet=false;ndI.checked=isNeed(e);ndI.onchange=()=>{ndSet=true};
   const ndShow=()=>{ndL.hidden=gS.value!=='spend'};gS.addEventListener('change',ndShow);ndShow();
   const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
@@ -514,9 +515,10 @@ function editRow(e){
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
     if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
     const [yy,mm]=n.date.split('-').map(Number);view=new Date(yy,mm-1,1);
-    state.expenses[e.id]=n;editingExp=null;persistExp(n);render();
+    const rep=repeatChange(n,rp.on(),sp.own());
+    state.expenses[e.id]=n;editingExp=null;persistExp(n);render();if(rep)rep();
   };
-  return h('div',{class:'form card'},...[nmI,amI,dI,gS,ndL,wS,sp.el,tgI,pyI,er].filter(Boolean),
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,ndL,wS,sp.el,tgI,rp.el,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -810,7 +812,6 @@ const SECS=[
   {k:'premium',ic:'⭐',n:'Premium',el:()=>$('premcard'),ok:()=>typeof premOn==='function'&&premOn()},
   {k:'instant',ic:'\u26a1',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
   {k:'look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
-  {k:'bills',ic:'🔁',n:'Bills',el:()=>$('billcard')},
   {k:'data',ic:'📤',n:'Export',el:()=>$('datacard')},
   {k:'help',ic:'🛟',n:'Help',el:()=>$('helpcard')},
   {k:'safe',ic:'🔒',n:'Privacy & security',el:()=>$('safecard')},
@@ -891,7 +892,8 @@ $('form').addEventListener('submit',ev=>{
   setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
-  addExpense(e);toast('Expense added'+payNote(e));
+  const rep=repeatChange(e,fRep.on(),fSplit.own());
+  addExpense(e);toast('Expense added'+payNote(e));if(rep)rep();fRep.set(false);
   fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fSplit.reset();
   if(flowSec.budget==='add')flowOpen('budget','overview');
 });
@@ -1478,6 +1480,7 @@ function billDate(b,key){const [y,m]=key.split('-').map(Number);return key+'-'+p
 function runBills(){
   const today=ymd(new Date()),nowKey=ym(new Date()),skip=state.cfg.billSkip||[];let changed=false;
   bills().forEach(b=>{
+    if(b.off)return;
     let [y,m]=(b.start||nowKey).split('-').map(Number);
     for(let n=0;n<60;n++){
       const key=y+'-'+pad(m);if(key>nowKey)break;
@@ -1493,46 +1496,6 @@ function runBills(){
   });
   if(changed){render();toast('Recurring bills added for this month')}
 }
-let billUI=null;
-function renderBills(){
-  const box=$('billcard');if(!box)return;
-  if(!billUI){
-    const nm_=h('input',{class:'full',placeholder:'Bill name (e.g. Rent, Netflix)',maxlength:'80','aria-label':'Bill name'});
-    const am_=h('input',{inputmode:'decimal',placeholder:'Amount $0.00','aria-label':'Bill amount'});
-    const dy_=h('input',{inputmode:'numeric',placeholder:'Day (1-31)','aria-label':'Day of month'});
-    const gr_=h('select',{class:'full','aria-label':'Group'},GROUPS.map(g=>h('option',{value:g.k},g.n)));gr_.value='fixed';
-    const wh_=h('select',{class:'full','aria-label':'Paid by'});
-    const tg_=h('input',{class:'full',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag'});
-    const er_=h('div',{class:'err'}),bs_=splitLine(wh_,()=>parseMoney(am_.value)||0);am_.addEventListener('input',()=>bs_.redraw());
-    const add=h('button',{type:'button',class:'addbtn',style:'grid-column:1/-1',onclick:()=>{
-      const c=parseMoney(am_.value),d=parseInt(dy_.value,10);
-      if(!nm_.value.trim()){er_.textContent='Give the bill a name.';return}
-      if(isNaN(c)||c<=0){er_.textContent='Enter an amount greater than 0.';return}
-      if(!(d>=1&&d<=31)){er_.textContent='Enter a day of the month from 1 to 31.';return}
-      er_.textContent='';blurNow();
-      const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:nm_.value.trim().slice(0,80),cents:c,day:d,group:gr_.value,who:wh_.value,start:ym(new Date())};
-      const tg=tg_.value.trim().slice(0,30);if(tg)b.tag=tg;
-      if(bs_.bad()){er_.textContent='The split must add up to 100%.';return}
-      if(b.who==='shared'&&bs_.own())b.pcts={...bs_.own()};
-      bs_.reset();
-      setCfg({bills:[...bills(),b]});
-      nm_.value=am_.value=dy_.value=tg_.value='';runBills();
-    }},'Add recurring bill');
-    billUI={list:h('div'),wh:wh_,form:h('div',{class:'billform'},nm_,am_,dy_,gr_,wh_,bs_.el,tg_,er_,add),sp:bs_};
-    box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Recurring bills'),
-      h('div',{class:'hint',style:'margin:0 0 6px'},'Rent, subscriptions and other fixed payments. They are added to your budget automatically on their day each month.'),
-      billUI.list,billUI.form);
-  }
-  const ui=billUI;
-  if(!typingIn(box)){const cur=ui.wh.value;
-    ui.wh.replaceChildren(...people().map(p=>h('option',{value:p.id},p.name)),...(solo()?[]:[h('option',{value:'shared'},togName())]));
-    ui.wh.value=(cur==='shared'&&!solo())||person(cur)?cur:myPerson().id;ui.sp.draw()}
-  ui.list.replaceChildren(...(bills().length?bills().map(b=>{const g=GROUPS.find(x=>x.k===b.group)||GROUPS[0];
-    return h('div',{class:'billrow'},h('b',{},b.name+' \u00b7 '+fmt(b.cents)),
-      h('button',{type:'button',class:'x',onclick:()=>askConfirm('Remove this recurring bill?',b.name+' \u00b7 '+fmt(b.cents)+' on day '+b.day+'. Past expenses stay.',()=>setCfg({bills:bills().filter(x=>x.id!==b.id)}))},'Remove'),
-      h('small',{},'Day '+b.day+' \u00b7 '+g.n+' \u00b7 '+(b.who==='shared'?'Together':(person(b.who)||{name:'?'}).name)+(b.tag?' \u00b7 #'+b.tag:'')))}):[h('div',{class:'hint'},'No recurring bills yet.')]));
-}
-
 /* quick add: your most repeated expenses become one-tap buttons */
 function quickList(){
   const cutoff=ymd(new Date(Date.now()-90*864e5)),map={};
@@ -1633,7 +1596,7 @@ function openWizard(){
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(a.value);if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
         const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(n.value.trim()||'Expense').slice(0,80),cents:c,group:g.value,who:P.id,date:ymd(new Date()),created:Date.now()};
         view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);addExpense(e);s3()}},'Add expense'),skip)};
-  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'You earned your first XP. Add expenses as you spend, set up recurring bills in Settings, and watch your level grow.'),
+  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'You earned your first XP. Add expenses as you spend, switch on \u201cRepeats every month\u201d for bills, and watch your level grow.'),
     h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:finish},'Start budgeting'))};
   wizOv=h('div',{class:'ov',style:'z-index:45',role:'dialog','aria-label':'Welcome'},h('div',{class:'sheet wiz'}));
   document.body.append(wizOv);s0();
@@ -1653,7 +1616,7 @@ function renderAddons(){
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
-  renderBills();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderRepeat();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -2007,7 +1970,7 @@ function renderIncome(){
 const REMK='cc-rem',REMD='cc-rem-dismissed';
 function remGet(){try{return {nudge:false,time:'20:00',...JSON.parse(localStorage.getItem(REMK)||'{}')}}catch(e){return{nudge:false,time:'20:00'}}}
 function remSet(o){try{localStorage.setItem(REMK,JSON.stringify({...remGet(),...o}))}catch(e){}}
-function loggedToday(){const t=ymd(new Date());return Object.values(state.expenses).some(e=>e.date===t&&!e.bill)}
+function loggedToday(){const t=ymd(new Date());return Object.values(state.expenses).some(e=>e.date===t&&!posted(e))}
 function remICS(time){
   const [hh,mm]=time.split(':').map(Number),d=new Date();
   if(d.getHours()*60+d.getMinutes()>=hh*60+mm)d.setDate(d.getDate()+1);
