@@ -32,6 +32,10 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 Budget > Overview shows how many days in a row you've gone without an extra purchase, and your best run. Bills, savings, investing, payoff payments and essentials (groceries, gas, medicine and similar) don't break it. To correct a guess, edit the expense and tick or untick **Essential**.
 
+## Quick add
+
+The round + on Overview: type an amount and tap Extra, Essential, Fixed cost, Savings or Investing to save it for today. A name is optional. Things you buy often appear as one-tap buttons.
+
 ## Weekly check-in
 
 Every Sunday, and through Monday if it isn't dismissed, a card on Overview compares the week's extra spending with the week before. Weeks run Monday to Sunday. While it shows, it replaces the streak card and includes the streak.

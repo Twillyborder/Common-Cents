@@ -1538,7 +1538,7 @@ function quickList(){
     const k=e.name.toLowerCase()+'|'+e.group,o=map[k]||(map[k]={name:e.name,group:e.group,who:e.who,tag:e.tag,n:0,last:-1,cents:0});
     o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need}
   });
-  return Object.values(map).filter(o=>o.n>=2).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
+  return Object.values(map).filter(o=>o.n>=2&&!qkPlain(o.name)).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
 }
 function quickAdd(o){
   const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:o.name,cents:o.cents,group:o.group,who:fixWho(o.who),date:ymd(now),created:Date.now()};
@@ -1651,7 +1651,7 @@ function renderAddons(){
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
-  renderBills();renderQuick();renderTags();renderData();renderIncome();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderBills();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1927,7 +1927,7 @@ function renderRepList(){
 const q1=s=>document.querySelector(s);
 const FLOW={
   budget:{main:'p-budget',secs:[
-    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget')]},
+    {k:'overview',ic:'\ud83d\udcb5',n:'Overview',els:()=>[$('prem-review'),$('credit-nudge'),$('nudge'),$('weekcard'),$('streak'),$('incline'),q1('#p-budget .tot'),$('groups'),$('prem-ad-budget'),$('fab')]},
     {k:'add',ic:plusIcon,n:'Add expense',els:()=>[$('form').closest('.card')]},
     {k:'tags',ic:'\ud83c\udff7\ufe0f',n:'Tags',els:()=>[$('tagsum')]}]},
   calendar:{main:'p-cal',secs:[
@@ -2042,7 +2042,7 @@ function renderNudge(){
   box.hidden=!show;
   if(!show){box.replaceChildren();return}
   box.replaceChildren(h('span',{},'\u23f0 You haven\u2019t logged an expense today.'),
-    h('button',{type:'button',class:'link',onclick:()=>{flowOpen('budget','add')}},'Add one'),
+    h('button',{type:'button',class:'link',onclick:openQuick},'Add one'),
     h('button',{type:'button',class:'ib','aria-label':'Dismiss for today',onclick:()=>{try{localStorage.setItem(REMD,ymd(new Date()))}catch(e){}renderNudge()}},'\u2715'));
 }
 setInterval(()=>{try{renderNudge()}catch(e){}},60000);
