@@ -388,3 +388,4 @@ body.game .nav #t-cal::before{content:none}
 .st-need{display:flex;align-items:center;gap:8px;font-size:14px}.st-need input{width:20px;height:20px;flex:none;margin:0}
 .streak{cursor:pointer}.st-all{margin-top:8px;color:var(--acc);font-weight:650;font-size:14px}
 .ex-tot{display:flex;align-items:baseline;gap:8px;margin:0 4px 12px}.ex-tot b{font-size:24px}
+.g.tap{cursor:pointer}.bk-open{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-width:0}.bk-open .n{display:block}

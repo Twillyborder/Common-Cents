@@ -32,6 +32,10 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 Budget > Overview shows how many days in a row you've gone without an extra purchase, and your best run. Bills, savings, investing, payoff payments and essentials (groceries, gas, medicine and similar) don't break it. To correct a guess, edit the expense and tick or untick **Essential**.
 
+## What's in each bucket
+
+On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Spending is split into extras and essentials. Tap an item to edit it.
+
 ## Rank tab
 
 Enter age, assets and debts to see where your net worth ranks among US families your age (Federal Reserve 2025 Survey of Consumer Finances). The Net worth guide button explains how. Settings > Layout switches between Game mode and Classic.

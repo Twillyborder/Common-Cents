@@ -221,10 +221,11 @@ function renderGroups(key,tot){
   $('groups').replaceChildren(...GROUPS.map(g=>{
     const b=budgetOf(g,scope),a=tot[g.k],isOk=!isOver(g,a,b);
     const used=b>0?Math.min(100,a/b*100):(a>0?100:0);
-    return h('div',{class:'g'},
+    const open=()=>openBucket(g.k);
+    return h('div',{class:'g tap',role:'button',tabindex:'0','aria-label':g.n+', '+fmt(a)+' of '+fmt(b)+'. See what\u2019s in it',onclick:open,onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}},
       h('div',{class:'row'},
         h('span',{class:'nm'},h('span',{class:'dot',style:'background:'+g.c}),g.n),
-        h('span',{class:'pct'},pct(g)+'%')),
+        h('span',{class:'pct'},pct(g)+'% \u203a')),
       h('div',{class:'nums'},
         h('span',{class:isOk?'ok':'over'},fmt(a)),
         h('span',{class:'sl'},'/'),h('span',{},fmt(b))),

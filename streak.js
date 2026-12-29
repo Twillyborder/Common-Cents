@@ -17,31 +17,42 @@ function streakData(sc,today){
 }
 function setNeed(id,v){const e=state.expenses[id];if(!e)return;const n={...e,need:v};state.expenses[id]=n;persistExp(n);render()}
 const markNeed=e=>{setNeed(e.id,true);toast(e.name+' marked essential',()=>setNeed(e.id,false))};
-/* every extra purchase in the month on screen */
-let exOv=null;
-function closeExtras(){if(exOv){exOv.remove();exOv=null}removeEventListener('keydown',exKey)}
-function exKey(e){if(e.key==='Escape')closeExtras()}
-function drawExtras(){
-  if(!exOv)return;
-  const key=ym(view),today=ymd(new Date()),list=monthData(key,scope).list.filter(e=>isExtra(e)&&e.date<=today).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
-  exOv.querySelector('.ex-body').replaceChildren(...(list.length?[
-    h('div',{class:'ex-tot'},h('b',{},fmt(list.reduce((s,e)=>s+amt(e,scope),0))),h('span',{class:'rp-sub'},list.length+(list.length===1?' purchase':' purchases')+' in '+repName(key))),
-    ...list.map(e=>h('div',{class:'ex'},h('div',{class:'bar4',style:'background:var(--spend)'}),
-      h('div',{},h('div',{class:'n'},e.name),h('div',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:''))),
-      h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),h('button',{type:'button',class:'x','aria-label':'Mark '+e.name+' essential',onclick:()=>markNeed(e)},'Mark essential')))),
-    h('div',{class:'hint'},'Marking something essential takes it off this list and out of your streak.')]
-    :[h('div',{class:'empty'},'No extra spending in '+repName(key)+'.')]));
+/* pop-up lists for the month on screen: one bucket (fixed, spend, save, invest), or only the extras from the streak card.
+   Tapping an item opens the same edit form the Calendar uses. */
+let bkOv=null,bkMode=null;
+function closeBucket(){if(bkOv){bkOv.remove();bkOv=null;if(editingExp){editingExp=null;render()}}removeEventListener('keydown',bkKey)}
+function bkKey(e){if(e.key==='Escape'&&!document.querySelector('[role=alertdialog]'))closeBucket()}
+function bkRow(e,g){
+  if(editingExp===e.id)return editRow(e);
+  const edit=()=>{blurNow();editingExp=e.id;render()},fixed=g.k!=='spend'||e.bill||e.pay,extra=isExtra(e);
+  return h('div',{class:'ex'},h('div',{class:'bar4',style:'background:'+g.c}),
+    h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
+      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(e.bill?' \u00b7 recurring':''))),
+    h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),
+      fixed?null:h('button',{type:'button',class:'x','aria-label':'Mark '+e.name+(extra?' essential':' as extra'),onclick:()=>extra?markNeed(e):(setNeed(e.id,false),toast(e.name+' marked as extra',()=>setNeed(e.id,true)))},extra?'Mark essential':'Mark as extra')));
 }
-function openExtras(){
-  closeExtras();blurNow();
-  exOv=h('div',{class:'ov',style:'z-index:40',role:'dialog','aria-label':'Extra spending',onclick:e=>{if(e.target===exOv)closeExtras()}},
-    h('div',{class:'sheet'},h('div',{class:'sh'},h('h2',{},'Extra spending'),h('button',{class:'ib',type:'button','aria-label':'Close',onclick:closeExtras},'\u2715')),h('div',{class:'ex-body'})));
-  document.body.append(exOv);addEventListener('keydown',exKey);drawExtras();
+function drawBucket(){
+  if(!bkOv||(editingExp&&typingIn(bkOv)))return;
+  const key=ym(view),only=bkMode==='extras',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
+  const list=monthData(key,scope).list.filter(e=>e.group===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
+  const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+' in '+repName(key),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
+  if(!list.length){body.replaceChildren(h('div',{class:'empty'},(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'));return}
+  const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
+  body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),
+    ...(bkMode==='spend'?[...part('Extras',list.filter(isExtra)),...part('Essentials and bills',list.filter(e=>!isExtra(e)))]:list.map(e=>bkRow(e,g))),
+    h('div',{class:'hint'},'Tap an item to edit it.'+(g.k==='spend'?' Only extras break your streak.':'')));
+}
+function openBucket(mode){
+  closeBucket();blurNow();editingExp=null;bkMode=mode;
+  const t=mode==='extras'?'Extra spending':GROUPS.find(g=>g.k===mode).n;
+  bkOv=h('div',{class:'ov',style:'z-index:30',role:'dialog','aria-label':t,onclick:e=>{if(e.target===bkOv)closeBucket()}},
+    h('div',{class:'sheet'},h('div',{class:'sh'},h('h2',{},t),h('button',{class:'ib',type:'button','aria-label':'Close',onclick:closeBucket},'\u2715')),h('div',{class:'ex-body'})));
+  document.body.append(bkOv);addEventListener('keydown',bkKey);drawBucket();
 }
 function renderStreak(){
-  drawExtras();
+  drawBucket();
   let box=$('streak');
-  if(!box){const a=q1('#p-budget .tot');if(!a)return;box=h('div',{id:'streak',class:'card streak',onclick:e=>{if(!e.target.closest('button'))openExtras()}});a.before(box)}
+  if(!box){const a=q1('#p-budget .tot');if(!a)return;box=h('div',{id:'streak',class:'card streak',onclick:e=>{if(!e.target.closest('button'))openBucket('extras')}});a.before(box)}
   const S=streakData(scope,ymd(new Date()));box.hidden=!S;if(!S)return;
   const n=x=>x+(x===1?' day':' days'),L=S.last;
   box.replaceChildren(h('span',{class:'st-ic','aria-hidden':'true'},'\ud83c\udf31'),
@@ -49,5 +60,5 @@ function renderStreak(){
       h('div',{class:'hint'},S.cur&&S.cur===S.best?'This is your best streak yet.':'Best streak: '+n(S.best)+'.',' Bills and essentials don\u2019t break it.'),
       L?h('div',{class:'hint'},'Last extra: '+L.name+', '+dayLabel(L.date)+'. ',
         h('button',{type:'button',class:'link',onclick:()=>markNeed(L)},'It was essential')):null,
-      h('button',{type:'button',class:'link st-all',onclick:openExtras},'See all extra spending')));
+      h('button',{type:'button',class:'link st-all',onclick:()=>openBucket('extras')},'See all extra spending')));
 }
