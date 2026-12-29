@@ -19,7 +19,7 @@ function repeatChange(n,on,own){
   if(had)return()=>{setBillOn(had.id,true);note()};
   const nx=nextKey(n.date.slice(0,7)),now=ym(new Date());
   const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:n.name,cents:n.cents,day:+n.date.slice(8,10),group:n.group,who:n.who,start:nx>now?nx:now};
-  if(typeof n.need==='boolean')b.need=n.need;if(n.tag)b.tag=n.tag;if(n.who==='shared'&&own)b.pcts={...own};
+  if(typeof n.need==='boolean')b.need=n.need;if(n.goal)b.goal=n.goal;if(n.tag)b.tag=n.tag;if(n.who==='shared'&&own)b.pcts={...own};
   n.bill=b.id;return()=>{setCfg({bills:[...bills(),b]});note()};
 }
 /* a labelled on/off switch. note(on) gives the small line under it */
@@ -53,5 +53,5 @@ function billSection(){
             b.off?h('button',{type:'button',class:'x',onclick:()=>askConfirm('Remove '+b.name+'?','It is taken off this list. Past months stay.',()=>setCfg({bills:bills().filter(x=>x.id!==b.id)}))},'Remove'):null)),
         h('div',{class:'r bill-r'},h('div',{class:'a'},fmt(b.cents)),sw.el));
     }):[h('div',{class:'hint'},'Nothing repeats yet. Rent, subscriptions and loan payments are good ones to add.')]),
-    h('button',{type:'button',class:'link st-all',onclick:()=>{closeBucket();openFull('','','');$('f-group').value='fixed';fGrpSet=true;fRep.set(true)}},'Add a repeating expense')];
+    h('button',{type:'button',class:'link st-all',onclick:()=>{closeBucket();openFull('','','');$('f-group').value='fixed';fGrpSet=true;fGoal.draw('');fRep.set(true)}},'Add a repeating expense')];
 }

@@ -48,6 +48,10 @@ Every Sunday, and through Monday if it isn't dismissed, a card on Overview compa
 
 On Budget > Overview, tap Fixed costs, Spending, Savings or Investing to list what's in it for the month on screen. Tap an item to edit or delete it. Deleting can be undone from the message that appears.
 
+## Goals that grow
+
+The next goal shows inside the Savings bucket as a plant that grows with it. Savings can be logged toward a goal (quick add asks which one), and a monthly repeat keeps feeding the same goal. A goal's total is the amount typed on the Goals tab plus every Savings entry linked to it.
+
 ## Your month as a story
 
 At the start of each month, last month plays as a short story: tap or swipe through it. The last screen is a recap with no dollar amounts, so it is safe to share. Replay any past month from its report (Calendar > Reports).

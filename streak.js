@@ -48,7 +48,7 @@ function bkRow(e,g){
   const edit=()=>{blurNow();editingExp=e.id;render()},to=g.k==='spend'?'fixed':g.k==='fixed'?'spend':'';
   return h('div',{class:'ex'},h('div',{class:'bar4',style:'background:'+g.c}),
     h('button',{type:'button',class:'bk-open','aria-label':'Edit '+e.name,onclick:edit},h('span',{class:'n'},e.name),
-      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(billOn(e)?' \u00b7 repeats':''))),
+      h('span',{class:'d'},dayLabel(e.date)+(solo()?'':' \u00b7 '+nm(e.who||'a'))+(e.tag?' \u00b7 #'+e.tag:'')+(e.goal&&state.goals[e.goal]?' \u00b7 '+state.goals[e.goal].name:'')+(billOn(e)?' \u00b7 repeats':''))),
     h('div',{class:'r'},h('div',{class:'a'},fmt(amt(e,scope))),
       to?h('button',{type:'button',class:'x','aria-label':'Move '+e.name+' to '+(to==='fixed'?'Fixed costs':'Spending'),onclick:()=>moveTo(e,to)},'Move to '+(to==='fixed'?'Fixed costs':'Spending')):null));
 }
@@ -57,7 +57,7 @@ function drawBucket(){
   const key=ym(view),W=bkMode==='week'?weekSpan(new Date()):null,only=bkMode==='extras'||bkMode==='week',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
   const list=(W?weekExtras(scope,W.start,W.end):monthData(key,scope).list).filter(e=>grp(e)===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+(W?', '+dayLabel(W.start)+' to '+dayLabel(W.end):' in '+repName(key)),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
-  const more=bkMode==='fixed'?billSection():[];
+  const more=bkMode==='fixed'?billSection():bkMode==='save'?goalSection():[];
   if(!list.length){body.replaceChildren(h('div',{class:'empty'},W?'No extra spending that week':(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'),...more);return}
   const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
   body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),

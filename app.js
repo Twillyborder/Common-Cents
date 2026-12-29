@@ -231,6 +231,7 @@ function renderGroups(key,tot){
         h('span',{class:'sl'},'/'),h('span',{},fmt(b))),
       h('div',{class:'bar'},h('i',{style:`width:${used}%;background:${isOk?'var(--ok)':'var(--bad)'}`})),
       h('div',{class:'sub'},isOk?(a>b?extraText(g,a-b):fmt(b-a)+' left'):fmt(a-b)+' over budget'),
+      g.k==='save'?goalLine():null,
       (people().length>1&&sp.pers[g.k]+sp.sh[g.k]>0)?h('div',{class:'split'},h('span',{},'Personal '+fmt(sp.pers[g.k])),h('span',{},chip('shared'),fmt(sp.sh[g.k])+(scope==='all'?'':' your share'))):null,
       each?h('div',{class:'split'},each.map(x=>h('span',{},chip(x.p.id),fmt(x.tot[g.k])+' / '+fmt(budgetOf(g,x.p.id))))):null);
   }));
@@ -501,6 +502,7 @@ function editRow(e){
   const gS=h('select',{class:'full','aria-label':'Group'},GROUPS.map(o=>{const op=h('option',{value:o.k},o.n);if(o.k===grp(e))op.selected=true;return op}));
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',autocomplete:'off'}),tp=tagPick(tgI);
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
+  const gp=goalPick(gS,e.goal);
   const rp=repeatRow(billOn(e),()=>dI.value,billOn(e));dI.addEventListener('input',rp.draw);
   const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
   const save=()=>{
@@ -508,7 +510,7 @@ function editRow(e){
     if(isNaN(c)||c<=0){er.textContent='Enter an amount greater than 0.';return}
     blurNow();
     const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
-    const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;setGroup(n,gS.value);
+    const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;setGroup(n,gS.value);gp.put(n);
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
     if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
@@ -516,7 +518,7 @@ function editRow(e){
     const rep=repeatChange(n,rp.on(),sp.own());
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();if(rep)rep();
   };
-  return h('div',{class:'form card'},...[nmI,amI,dI,gS,wS,sp.el,tgI,tp.el,rp.el,pyI,er].filter(Boolean),
+  return h('div',{class:'form card'},...[nmI,amI,dI,gS,gp.el,wS,sp.el,tgI,tp.el,rp.el,pyI,er].filter(Boolean),
     h('div',{class:'btns full'},
       h('button',{type:'button',class:'txtb',onclick:()=>{blurNow();editingExp=null;render()}},'Cancel'),
       h('button',{type:'button',class:'addbtn',onclick:save},'Save changes')));
@@ -533,7 +535,7 @@ function monthsUntil(ds){
 }
 function renderGoals(){
   const list=Object.values(state.goals).filter(goalVisible).sort((a,b)=>(a.created||0)-(b.created||0));
-  const ts=list.reduce((t,g)=>t+g.saved,0),tt=list.reduce((t,g)=>t+g.target,0);
+  const ts=list.reduce((t,g)=>t+gSaved(g),0),tt=list.reduce((t,g)=>t+g.target,0);
   $('g-total').replaceChildren(
     h('b',{class:tt>0&&ts>=tt?'ok':''},fmt(ts)),h('span',{style:'color:var(--mute)'},' / '),h('b',{},fmt(tt)));
   if(typingIn($('goals')))return;
@@ -545,8 +547,8 @@ function renderGoals(){
 }
 function goalCard(g){
   if(editingGoal===g.id)return goalEditRow(g);
-  const done=g.target>0&&g.saved>=g.target,rem=Math.max(0,g.target-g.saved);
-  const pc=g.target>0?Math.min(100,g.saved/g.target*100):0;
+  const sv=gSaved(g),done=goalDone(g),rem=Math.max(0,g.target-sv);
+  const pc=goalPc(g);
   const owner=g.who==='shared'?h('span',{class:'gown'},'Shared'):h('span',{class:'gown'},chip(g.who),nm(g.who));
   const info=[];
   if(g.date&&!done){
@@ -558,11 +560,11 @@ function goalCard(g){
   const amt=h('input',{inputmode:'decimal',placeholder:'$0.00','aria-label':'Amount'});
   const move=sign=>()=>{
     const c=parseMoney(amt.value);if(isNaN(c)||c<=0)return;
-    blurNow();const n={...g,saved:Math.max(0,g.saved+sign*c)};state.goals[g.id]=n;persistGoal(n);render();
+    blurNow();const n={...g,saved:Math.max(-goalLinked(g),(g.saved||0)+sign*c)};state.goals[g.id]=n;persistGoal(n);render();
   };
   return h('div',{class:'g'},
-    h('div',{class:'row'},h('span',{class:'nm'},g.name),owner),
-    h('div',{class:'nums'},h('span',{class:done?'ok':''},fmt(g.saved)),h('span',{class:'sl'},'/'),h('span',{},fmt(g.target))),
+    h('div',{class:'row'},h('span',{class:'nm'},h('span',{'aria-hidden':'true'},plantOf(pc)),g.name),owner),
+    h('div',{class:'nums'},h('span',{class:done?'ok':''},fmt(sv)),h('span',{class:'sl'},'/'),h('span',{},fmt(g.target))),
     h('div',{class:'bar'},h('i',{style:`width:${pc}%;background:${done?'var(--ok)':'var(--inv)'}`})),
     h('div',{class:'sub'},done?'Goal reached':fmt(rem)+' to go \u00b7 '+Math.floor(pc)+'%'),
     info.map(t=>h('div',{class:'ginfo'},t)),
@@ -570,12 +572,12 @@ function goalCard(g){
       h('button',{type:'button',class:'txtb',onclick:move(1)},'Add'),
       h('button',{type:'button',class:'txtb',onclick:move(-1)},'Take out'),
       h('button',{type:'button',class:'link',onclick:()=>{blurNow();editingGoal=g.id;render()}},'Edit'),
-      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this goal?',g.name+' \u00b7 '+fmt(g.saved)+' saved',()=>{delete state.goals[g.id];removeGoal(g.id);render()})},'Delete')));
+      h('button',{type:'button',class:'link',onclick:()=>askConfirm('Delete this goal?',g.name+' \u00b7 '+fmt(sv)+' saved',()=>{delete state.goals[g.id];removeGoal(g.id);render()})},'Delete')));
 }
 function goalEditRow(g){
   const n=h('input',{class:'full',value:g.name,maxlength:'80','aria-label':'Goal name'});
   const t=h('input',{value:(g.target/100).toFixed(2),inputmode:'decimal','aria-label':'Target'});
-  const sv_=h('input',{value:(g.saved/100).toFixed(2),inputmode:'decimal','aria-label':'Saved so far'});
+  const sv_=h('input',{value:(gSaved(g)/100).toFixed(2),inputmode:'decimal','aria-label':'Saved so far'});
   const d=h('input',{class:'full',type:'date',value:g.date||'','aria-label':'Target date'});
   const w=h('select',{class:'full','aria-label':'Owner'},
     [...(solo()?[]:[h('option',{value:'shared'},'Shared (together)')]),...people().map(p=>h('option',{value:p.id},p.name))].map(o=>{if(o.value===g.who)o.selected=true;return o}));
@@ -587,7 +589,7 @@ function goalEditRow(g){
         const tc=parseMoney(t.value),sc=parseMoney(sv_.value);
         if(isNaN(tc)||tc<=0){er.textContent='Enter a target greater than 0.';return}
         blurNow();
-        const ng={...g,name:(n.value.trim()||'Goal').slice(0,80),target:tc,saved:isNaN(sc)||sc<0?0:sc,date:d.value||'',who:w.value};
+        const ng={...g,name:(n.value.trim()||'Goal').slice(0,80),target:tc,saved:(isNaN(sc)||sc<0?0:sc)-goalLinked(g),date:d.value||'',who:w.value};
         state.goals[g.id]=ng;editingGoal=null;persistGoal(ng);render();
       }},'Save changes')));
 }
@@ -890,8 +892,8 @@ $('form').addEventListener('submit',ev=>{
   setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
-  setGroup(e,$('f-group').value);const rep=repeatChange(e,fRep.on(),fSplit.own());
-  addExpense(e);toast('Expense added'+payNote(e));if(rep)rep();fRep.set(false);fGrpSet=false;$('f-group').value='spend';
+  setGroup(e,$('f-group').value);fGoal.put(e);const rep=repeatChange(e,fRep.on(),fSplit.own());
+  addExpense(e);toast((e.group==='save'||e.group==='invest'?'Added':'Expense added')+payNote(e)+goalNote(e));if(rep)rep();fRep.set(false);fGrpSet=false;$('f-group').value='spend';fGoal.draw('');
   fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fTag.draw();fSplit.reset();
   if(flowSec.budget==='add')flowOpen('budget','overview');
 });
@@ -1302,7 +1304,7 @@ function gameStats(){
     if(cur==='met')streak++;
     for(let i=1;i<36;i++){if(monthStatus(keyAt(i),sc)==='met')streak++;else break}
   }
-  const goalsDone=Object.values(state.goals).filter(g=>g.target>0&&g.saved>=g.target).length;
+  const goalsDone=Object.values(state.goals).filter(goalDone).length;
   const payDone=Object.values(state.payoffs).filter(p=>p.total>0&&leftOf(p)<=0).length;
   const hasNW=!!(P.age&&(assetsOf(P)||debtsOf(P)));
   const nw=assetsOf(P)-debtsOf(P);
@@ -1485,7 +1487,7 @@ function runBills(){
       const id='r-'+b.id+'-'+key,date=billDate(b,key);
       if(date<=today&&!state.expenses[id]&&!skip.includes(id)){
         const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
-        if(b.tag)e.tag=b.tag;if(typeof b.need==='boolean')e.need=b.need;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
+        if(b.tag)e.tag=b.tag;if(typeof b.need==='boolean')e.need=b.need;if(b.goal)e.goal=b.goal;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
         setPay(e,guessPay(e.name));
         state.expenses[id]=e;persistExp(e);changed=true;
       }
@@ -1499,15 +1501,15 @@ function quickList(){
   const cutoff=ymd(new Date(Date.now()-90*864e5)),map={};
   Object.values(state.expenses).filter(e=>e.date>=cutoff&&!e.bill).forEach(e=>{
     const k=e.name.toLowerCase()+'|'+e.group,o=map[k]||(map[k]={name:e.name,group:e.group,who:e.who,tag:e.tag,n:0,last:-1,cents:0});
-    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need}
+    o.n++;if((e.created||0)>=o.last){o.last=e.created||0;o.cents=e.cents;o.who=e.who;o.tag=e.tag;o.need=e.need;o.goal=e.goal}
   });
   return Object.values(map).filter(o=>o.n>=2&&!qkPlain(o.name)).sort((a,b)=>b.n-a.n||b.last-a.last).slice(0,6);
 }
 function quickAdd(o){
   const now=new Date(),e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:o.name,cents:o.cents,group:o.group,who:fixWho(o.who),date:ymd(now),created:Date.now()};
-  if(o.tag)e.tag=o.tag;if(typeof o.need==='boolean')e.need=o.need;stampSplit(e);
+  if(o.tag)e.tag=o.tag;if(typeof o.need==='boolean')e.need=o.need;if(o.goal&&state.goals[o.goal])e.goal=o.goal;stampSplit(e);
   view=new Date(now.getFullYear(),now.getMonth(),1);addExpense(e);
-  toast('Added '+o.name+' '+fmt(o.cents),()=>deleteExpense(e.id));
+  toast('Added '+o.name+' '+fmt(o.cents)+goalNote(e),()=>deleteExpense(e.id));
 }
 function renderQuick(){
   const box=$('quickchips');if(!box)return;const q=quickList();box.hidden=!q.length;
@@ -1614,7 +1616,7 @@ function renderAddons(){
   if(typeof renderCredit==='function')renderCredit();
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
-  renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});

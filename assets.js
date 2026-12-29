@@ -39,7 +39,7 @@ const move=(v,base)=>h('small',{class:v>=0?'up':'down'},(v>=0?'\u25b2 ':'\u25bc 
 function renderAssets(){
   const box=$('rk-assetcard');if(!box)return;
   const P=nwPerson(),list=assetList(P),total=assetsOf(P);
-  const goalsSaved=Object.values(state.goals).filter(g=>g.who===P.id||g.who==='shared').reduce((t,g)=>t+(g.who==='shared'?g.saved/Math.max(1,people().length):g.saved),0)/100;
+  const goalsSaved=Object.values(state.goals).filter(g=>g.who===P.id||g.who==='shared').reduce((t,g)=>t+(g.who==='shared'?gSaved(g)/Math.max(1,people().length):gSaved(g)),0)/100;
   const priced=list.some(a=>a.hold&&a.hold.length),ups=list.map(dayMove).filter(x=>x!==null),up=ups.reduce((s,x)=>s+x,0);
   box.replaceChildren(...[
     h('div',{class:'rkhead'},h('div',{class:'lbl'},'What you own'),priced&&canPrice()?h('button',{type:'button',class:'txtb',id:'as-refresh',onclick:()=>refreshPrices(true)},'Update prices'):null),
