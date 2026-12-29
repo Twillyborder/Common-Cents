@@ -65,12 +65,12 @@ function askConfirm(title,detail,onContinue){
   const close=()=>{ov.remove();removeEventListener('keydown',key)};
   const key=e=>{if(e.key==='Escape')close()};
   const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'alertdialog','aria-label':title,onclick:e=>{if(e.target===ov)close()}},
-    h('div',{style:'background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%'},
+    h('div',{style:'background:var(--pop);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%'},
       h('div',{style:'font-size:18px;font-weight:700;margin-bottom:6px'},title),
       h('div',{style:'color:var(--mute);font-size:14px;margin-bottom:16px;overflow-wrap:anywhere'},detail),
       h('div',{class:'btns'},
         h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:close},'Cancel'),
-        h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--bad);color:#fff;padding:0;height:44px',onclick:()=>{close();onContinue()}},'Continue'))));
+        h('button',{type:'button',class:'addbtn',style:'flex:1;background:var(--danger);color:#fff;padding:0;height:44px',onclick:()=>{close();onContinue()}},'Continue'))));
   addEventListener('keydown',key);
   document.body.append(ov);
 }
@@ -1970,7 +1970,7 @@ function openIncome(){
     toast('Income updated');
   };
   const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'dialog','aria-label':'Edit income',onclick:e=>{if(e.target===ov)close()}},
-    h('div',{style:'background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:380px;width:100%'},
+    h('div',{style:'background:var(--pop);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:380px;width:100%'},
       h('div',{style:'font-size:18px;font-weight:700;margin-bottom:4px'},'Monthly income'),
       h('div',{style:'color:var(--mute);font-size:13px;margin-bottom:12px'},'Take-home pay per month. Your budgets update right away. Past months keep the report they were saved with.'),
       ...P.map((p,i)=>h('label',{style:'display:block;margin-bottom:10px;font-size:13px;color:var(--mute)'},p.name,inputs[i])),

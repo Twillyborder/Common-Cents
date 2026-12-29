@@ -1,4 +1,4 @@
-.leavebox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%}
+.leavebox{background:var(--pop);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%}
 .leavebox .pswitch,.gcard .pswitch{display:flex;align-items:flex-start;gap:12px;margin:12px 0 0;padding:0;border:0;text-align:left}
 .leavebox .pswitch input,.gcard .pswitch input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#15803d}
 .leavebox .pswitch b,.leavebox .pswitch small,.gcard .pswitch b,.gcard .pswitch small{display:block}.pswitch small{color:var(--mute);font-size:13px;font-weight:400}
@@ -30,6 +30,7 @@ body:not(.rkother) #rk-other{display:none}
 .fairex{margin:8px 0 6px;font-size:15px;font-weight:600}
 .vidbox{align-items:center;justify-content:center;padding:16px}
 .vidbox>div{display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-height:100%}
+.vidbox .txtb{background:var(--pop)}
 .vidbox video{display:block;max-width:100%;max-height:calc(100vh - 90px);border-radius:18px;background:#0f5f4a}
 
 .safelist{margin:10px 0 4px}.saferow{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.saferow:last-child{border-bottom:0}
