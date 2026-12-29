@@ -214,6 +214,7 @@ function askNewCode(hid){
   askSheet('Get a new code?',['Your old code and any invite links you sent will stop working right away.','Everyone already in the budget stays in it, and nothing in it changes.'],'Get a new code',async()=>{await backend.newCode(hid);toast('Your code was changed')});
 }
 function askRemove(hid,uid){
+  const pid=(state.cfg.links||{})[uid];if(hid===activeHid&&pid&&person(pid)&&people().length>1){removePerson(pid);return}
   const n=nameOfUser(uid);
   askSheet('Remove '+n+'?',[n+' will lose access to \u201c'+houseNamed(hid)+'\u201d right away. Your code will change too, so the old one can\u2019t be used to get back in.','Everything already in the budget stays, including what '+n+' added. '+n+' keeps their own account and private budget.'],'Remove',async()=>{
     await backend.removeMember(hid,uid);WHO.key='';
@@ -266,12 +267,7 @@ const phoneData=()=>{
   let s=store(LS);if(!s||typeof s!=='object'||!s.expenses)s={cfg:{},expenses:{}};
   const cfg=normCfg(s.cfg),rows={'cfg/main':cfg};
   [['expense',s.expenses],['goal',s.goals],['payoff',s.payoffs]].forEach(([k,m])=>Object.entries(m||{}).forEach(([id,d])=>{rows[k+'/'+id]=d}));
-  // the starter "Partner" nobody ever named or used isn't a person: leave it behind
-  const all=[...split(rows).map(x=>x.data),...(cfg.bills||[])],ghost=cfg.people.find(p=>p.id==='b'&&p.name==='Partner'&&!(p.income>0));
-  if(ghost&&cfg.people.length===2&&!all.some(d=>d.who==='b')){
-    cfg.people=cfg.people.filter(p=>p!==ghost);
-    all.forEach(d=>{if(Array.isArray(d.split))d.split=d.split.filter(x=>x!=='b');delete d.pcts});
-  }
+  dropGhost(cfg,split(rows).map(x=>x.data));
   const cash=Object.values(cashLocal()).filter(okCash),cr=store(CLS),scores=sortCredit((cr&&cr.list)||[]);
   const n=countOf(rows);if(cfg.people.some(p=>(p.assetList||[]).length||p.assets>0))n.push('net worth');
   if(cash.length)n.push(cash.length+(cash.length===1?' cash entry':' cash entries'));if(scores.length)n.push(plural(scores.length,'credit score'));
@@ -283,7 +279,7 @@ async function bringPhone(){
   const me_=mineIn(dc),src=sc.people.find(p=>p.id===mineIn(sc))||{},all=patch.people||dc.people;
   patch.people=all.map(p=>{if(p.id!==me_)return p;const o={...p};NWF.forEach(f=>{if(src[f]!==undefined&&(o[f]===undefined||o[f]===0||Array.isArray(o[f])&&!o[f].length))o[f]=src[f]});return o});
   // just you in it: nothing is "together" any more
-  if(all.length===1){const alone=d=>{if(d.who==='shared')d.who=me_;delete d.split;delete d.pcts};plan.docs.forEach(x=>alone(x.data));(patch.bills||[]).forEach(alone)}
+  if(all.length===1){plan.docs.forEach(x=>alone(x.data,me_));(patch.bills||[]).forEach(b=>alone(b,me_))}
   if(!split(D).length&&!dc.people.some(p=>p.income>0))GROUPS.forEach(g=>{patch[g.f]=sc[g.f]});   // a brand new budget also takes the split
   patch.onboarded=true;
   const docs=[...plan.docs,...S.cash.map(e=>({kind:'cfg',id:'cash-'+e.id,data:e}))],scores=S.scores.length&&!((D['cfg/credit']||{}).list||[]).length;
@@ -314,4 +310,55 @@ function gatePhone(n){
 function phoneNote(){
   if(!phoneReady())return null;const n=phoneData().n;if(!n.length)return null;
   return h('div',{class:'notice',style:'margin-bottom:12px'},'Saved on this phone only: '+listOf(n)+'. ',h('button',{type:'button',class:'link',onclick:()=>{$('settings').hidden=true;gatePhone(n)}},'Add to my account'));
+}
+
+/* ---------- taking someone off a budget ---------- */
+/* you: the person linked to this account, or the first one when there is no account */
+const selfId=()=>{const l=authUser&&!localOnly()&&(state.cfg.links||{})[authUser.uid];return l&&person(l)?l:authUser&&!localOnly()&&person(me)?me:people()[0].id};
+const PCOLS=[['expense','expenses'],['goal','goals'],['payoff','payoffs']];
+/* Anyone but you can be removed at any time. What they logged stays under your name unless you choose to delete it.
+   Shared expenses always stay. Someone using the budget on their own phone loses access too, which only the owner can do. */
+async function removePerson(id){
+  if(stillLoading()){loadingNote();return}
+  const p=person(id),you=selfId(),hid=activeHid;if(!p||people().length<2||id===you)return;
+  let uid='';
+  if(dbm){
+    const l=Object.entries(state.cfg.links||{}).filter(([,v])=>v===id).map(([u])=>u);
+    if(l.length)try{const m=await backend.members(hid);uid=l.find(u=>m.includes(u))||''}catch(e){toast('Could not check who is in this budget. Try again.');return}
+    if(activeHid!==hid||!person(id))return;
+    if(uid&&!isOwner(hid)){toast(p.name+' uses this budget on their own phone, so only the budget\u2019s owner can remove them.');return}
+  }
+  const own=PCOLS.map(([k,c])=>[k,Object.values(state[c]).filter(d=>(d.who||'a')===id).length]),nb=bills().filter(b=>b.who===id).length;
+  const has=[...own.filter(x=>x[1]).map(([k,n])=>plural(n,k)),...(nb?[plural(nb,'repeating expense')]:[])],to=nm(you)==='Me'?'your name':nm(you);
+  let del=false;const pick=(v,t,s)=>{const r=h('input',{type:'radio',name:'rm-what',onchange:()=>{del=v}});r.checked=v===del;return h('label',{class:'pswitch'},r,h('span',{},h('b',{},t),h('small',{},s)))};
+  const extra=has.length?h('div',{role:'radiogroup','aria-label':'What to do with what '+p.name+' logged'},pick(false,'Keep them, under '+to,'Your totals stay the same.'),pick(true,'Delete them','Takes them out of past months too.')):null;
+  askSheet('Remove '+p.name+'?',[...(uid?[p.name+' will lose access to \u201c'+houseNamed(hid)+'\u201d right away, and your code will change.']:[]),
+    ...(has.length?[p.name+' has '+listOf(has)+' here. What should happen to them?']:[]),
+    ...(p.income>0?['Their income of '+fmt(p.income)+' a month comes off this budget.']:[]),'Anything you logged together stays.'],'Remove',async()=>{
+    if(uid)await backend.removeMember(hid,uid);
+    const last=people().length===2,put=[],gone=[],was=[],cfg0=JSON.parse(JSON.stringify(state.cfg)),copy=d=>JSON.parse(JSON.stringify(d));
+    PCOLS.forEach(([kind,col])=>Object.values(state[col]).forEach(d=>{
+      const mine=(d.who||'a')===id;
+      if(mine&&del){was.push({kind,id:d.id,data:copy(d)});gone.push({kind,col,id:d.id});return}
+      if(!mine&&!(last&&d.who==='shared'))return;
+      was.push({kind,id:d.id,data:copy(d)});const n=copy(d);if(mine)n.who=you;else alone(n,you);put.push({kind,id:n.id,data:n});
+    }));
+    const nextBills=bills().filter(b=>!(del&&b.who===id)).map(b=>{const n=copy(b);if(n.who===id)n.who=you;if(last)alone(n,you);if(n.pcts&&id in n.pcts)delete n.pcts;return n});
+    const links={...(state.cfg.links||{})};Object.keys(links).forEach(u=>{if(links[u]===id)delete links[u]});
+    await putMany(put);
+    gone.forEach(x=>{delete state[x.col][x.id];if(dbm)Promise.resolve(dbm.doc(x.col+'/'+x.id).delete()).catch(fail)});
+    if(scope===id){scope='all';scopeTouched=false}
+    WHO.key='';setCfg({people:people().filter(x=>x.id!==id),links,...(bills().length?{bills:nextBills}:{})});syncFields();renderAccount();
+    toast(p.name+' was removed'+(uid?' and your code was changed':''),uid?null:async()=>{
+      if(activeHid!==hid)return;
+      try{await putMany(was);setCfg({people:[...people(),p],links:{...(state.cfg.links||{}),...Object.fromEntries(Object.entries(cfg0.links||{}).filter(([,v])=>v===id))},...(cfg0.bills?{bills:cfg0.bills}:{})});syncFields();renderAccount()}catch(e){fail()}
+    });
+  },extra);
+}
+/* save many records together: all of them, or an error and nothing changed on screen */
+async function putMany(l){
+  if(!l.length)return;
+  if(dbm)await backend.addAll(activeHid,l);
+  l.forEach(x=>{state[PCOLS.find(c=>c[0]===x.kind)[1]][x.id]=x.data});
+  if(!dbm)localSave();
 }

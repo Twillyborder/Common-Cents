@@ -43,9 +43,18 @@ function normCfg(d){
   const c={...DEF,...(d||{})};
   if(d&&d.pInvest===undefined&&d.pSave!==undefined){c.pSave=Math.round(d.pSave/2);c.pInvest=d.pSave-c.pSave}
   if(!Array.isArray(c.people)||!c.people.length){
-    c.people=[{id:'a',name:(d&&d.nameA)||'Me',income:(d&&d.incomeA)||0},{id:'b',name:(d&&d.nameB)||'Partner',income:(d&&d.incomeB)||0}];
+    c.people=[{id:'a',name:(d&&d.nameA)||'Me',income:(d&&d.incomeA)||0}];   // just you, until you add someone
+    if(d&&(d.nameB||d.incomeB))c.people.push({id:'b',name:d.nameB||'Partner',income:d.incomeB||0});
   }
   return c;
+}
+/* one person left: nothing is "together" any more */
+const alone=(d,id)=>{if(d.who==='shared'){d.who=id;delete d.split;delete d.pcts}return d};
+/* older versions started everyone with a "Partner". If nobody named it, gave it income or logged anything for it, it was never a person. */
+function dropGhost(cfg,docs){
+  const P=cfg.people,g=P.find(p=>p.id==='b'&&p.name==='Partner'&&!(p.income>0)),all=[...docs,...(cfg.bills||[])];
+  if(!g||P.length!==2||Object.values(cfg.links||{}).includes('b')||all.some(d=>d.who==='b'))return;
+  cfg.people=P.filter(p=>p!==g);all.forEach(d=>alone(d,cfg.people[0].id));
 }
 let state={cfg:normCfg({}),expenses:{},goals:{},payoffs:{}};
 let editingExp=null,editingGoal=null,editingPay=null;
@@ -82,6 +91,7 @@ const pct=g=>state.cfg[g.f];
 
 /* ---------- storage ---------- */
 function localLoad(){if(DEMO){state=window.CC_DEMO_STATE(normCfg);return}try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.expenses)state={cfg:normCfg(s.cfg),expenses:s.expenses,goals:s.goals||{},payoffs:s.payoffs||{}}}catch(e){}}
+function ghostless(){dropGhost(state.cfg,[state.expenses,state.goals,state.payoffs].flatMap(m=>Object.values(m)))}
 function localSave(){if(DEMO)return;try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}}
 function fail(){if(typeof toast==='function')toast('That change could not be saved. Your earlier data is safe.');$('status').textContent='That change could not be saved. Your earlier data is safe.'}
 function persistCfg(fields){
@@ -469,20 +479,16 @@ function renderWhoSelects(){
   pw.replaceChildren(...(solo()?[]:[h('option',{value:'shared'},'Shared (together)')]),...P.map(p=>h('option',{value:p.id},p.name)));
   pw.value=((pc==='shared'&&!solo())||person(pc))?pc:(solo()?P[0].id:'shared');
 }
-function hasData(id){
-  return Object.values(state.expenses).some(e=>(e.who||'a')===id)||Object.values(state.expenses).some(e=>e.who==='shared'&&splitIds(e).includes(id))||Object.values(state.goals).some(g=>g.who===id)||Object.values(state.payoffs).some(g=>g.who===id);
-}
 function buildPeopleUI(){
-  const P=people(),sig=P.map(p=>p.id+(hasData(p.id)?'1':'0')).join('|');
+  const P=people(),sig=P.map(p=>p.id).join('|')+'>'+selfId();
   if(sig===peopleSig)return;peopleSig=sig;
   $('people-list').replaceChildren(...P.map((p,i)=>h('div',{class:'pc','data-id':p.id},
     h('div',{class:'lbl',style:'margin-bottom:6px;display:flex;align-items:center;gap:6px'},chip(p.id),'Person '+(i+1)),
     h('div',{class:'prow2'},
       h('input',{id:'name-'+p.id,'data-id':p.id,'data-f':'name',placeholder:'Name',maxlength:'20',autocomplete:'off'}),
       h('input',{id:'income-'+p.id,'data-id':p.id,'data-f':'income',inputmode:'decimal',placeholder:'Monthly income $',autocomplete:'off'})),
-    P.length>1?(hasData(p.id)
-      ?h('div',{class:'hint'},'Has expenses or goals, so they can\u2019t be removed.')
-      :h('button',{type:'button',class:'link',style:'margin-top:6px',onclick:()=>removePerson(p.id)},'Remove')):null)));
+    P.length<2?null:p.id===selfId()?h('div',{class:'hint'},'This is you.')
+      :h('button',{type:'button',class:'link',style:'margin-top:6px;padding:6px 0',onclick:()=>removePerson(p.id)},'Remove from budget'))));
 }
 function setPerson(id,field,val){
   setCfg({people:people().map(p=>p.id===id?{...p,[field]:val}:p)});
@@ -492,11 +498,6 @@ function addPerson(){
   setCfg({people:[...people(),{id,name:'Person '+(people().length+1),income:0}]});
   syncFields();
   setTimeout(()=>{const el=$('name-'+id);if(el){el.focus();el.select()}},0);
-}
-function removePerson(id){
-  if(hasData(id)||people().length<2)return;
-  if(scope===id)scope='all';
-  setCfg({people:people().filter(p=>p.id!==id)});
 }
 $('add-person').onclick=addPerson;
 $('people-list').addEventListener('change',e=>{
@@ -2058,7 +2059,7 @@ $('t-plan').onclick=()=>go('plan');
 let started=false;   // true once we know this device is used without an account
 function startLocal(){
   started=true;
-  dbm=null;state=emptyState();localLoad();syncFields();render();setStatus();renderAccount();
+  dbm=null;state=emptyState();localLoad();ghostless();syncFields();render();setStatus();renderAccount();
 }
 async function init(){
   showPage(location.hash.slice(1));
