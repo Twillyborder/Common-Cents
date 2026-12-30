@@ -199,12 +199,12 @@ test('jobs can hold what they paid and be compared, without guessing what is mis
   await expect(cmp.getByRole('button',{name:'Add hours a week for Manager'})).toBeVisible();
   await cmp.getByRole('button',{name:'Add pay for Server'}).click();
   const edit=page.getByRole('dialog',{name:'Edit milestone'});
-  await expect(edit.getByLabel('What it paid')).toBeFocused();
-  await edit.getByLabel('What it paid').fill('about 20');
+  await expect(edit.getByLabel('Starting pay')).toBeFocused();
+  await edit.getByLabel('Starting pay').fill('about 20');
   await edit.getByLabel('Hours a week').fill('200');
   await edit.getByRole('button',{name:'Save'}).click();
   await expect(edit.getByRole('alert')).not.toBeEmpty();
-  await edit.getByLabel('What it paid').fill('20.50');
+  await edit.getByLabel('Starting pay').fill('20.50');
   await edit.getByRole('button',{name:'Save'}).click();
   await expect(edit.getByRole('alert')).toContainText('between 1 and 100');
   await edit.getByLabel('Hours a week').fill('30');
@@ -215,11 +215,55 @@ test('jobs can hold what they paid and be compared, without guessing what is mis
   await expect(cmp).toContainText('$8.50 more an hour');
 });
 
+test('a raise can be added to a job you still have, and that job is at the top',async({page,neon})=>{
+  const docs=sampleDocs();
+  docs['cfg/cash-jr-1']={id:'jr-1',t:'jr',k:'job',n:'QA support',d:'2021-04',ts:1};
+  docs['cfg/cash-jr-2']={id:'jr-2',t:'jr',k:'cert',n:'First aid',d:'2024-02',ts:2};
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/#journey');
+  const rows=page.locator('#p-journey .jr-row'),item=page.getByRole('dialog',{name:'QA support'}),sheet=page.getByRole('dialog',{name:'Add a raise'});
+  await expect(rows.first()).toContainText('Now');
+  await expect(rows.first()).toContainText('since Apr 2021');
+  await expect(rows.last()).toContainText('Started');
+  await rows.first().getByRole('button').click();
+  await item.getByRole('button',{name:'Add a raise'}).click();
+  await sheet.getByLabel('Pay before the raise',{exact:true}).fill('20');
+  await sheet.getByLabel('New pay',{exact:true}).fill('25');
+  await sheet.getByLabel('When it started, month').selectOption('04');
+  await sheet.getByLabel('When it started, year').fill('2020');
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect(sheet.getByRole('alert')).toContainText('before you started');
+  await sheet.getByLabel('When it started, year').fill('2026');
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect.poll(()=>neon.saved('cfg',e=>e.id==='jr-1'&&e.p===2000&&e.r?.[0].p===2500&&e.r[0].d==='2026-04')).toBe(true);
+  await expect(rows.first()).toContainText('$25 an hour');
+  await expect(rows.nth(1)).toContainText('+$5');
+  await page.getByRole('button',{name:'Compare your pay'}).click();
+  await expect(page.getByRole('dialog',{name:'Compare your pay'})).toContainText('$5 more an hour');
+  const graph=page.getByRole('img',{name:/from \$20 in 2021 to \$25 now/});
+  await expect(graph).toBeVisible();
+  await graph.click({position:{x:60,y:60}});
+  await expect(page.locator('.jr-say')).toContainText('QA support $20');
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  // hours are added later: 5 years at $800 a week, then 1 at $1,000
+  await rows.first().getByRole('button').click();
+  await item.getByRole('button',{name:'Edit',exact:true}).click();
+  await page.getByLabel('Hours a week').fill('40');
+  await page.getByRole('button',{name:'Save'}).click();
+  await rows.first().getByRole('button').click();
+  await expect(item).toContainText('About $260,000');
+  await item.getByRole('button',{name:'Edit raise from Apr 2026'}).click();
+  await page.getByRole('button',{name:'Remove this raise'}).click();
+  await expect.poll(()=>neon.saved('cfg',e=>e.id==='jr-1'&&!e.r&&e.hw===40)).toBe(true);
+  await expect(rows).toHaveCount(3);
+});
+
 test('the year story plays, and its last screen has no dollar amounts',async({page,neon})=>{
   const docs=sampleDocs(),put=(id,date,cents,group)=>docs['expense/'+id]={id,name:id,cents,group,who:'a',date,created:1};
   put('y1','2026-02-03',30000,'save');put('y2','2026-06-03',50000,'invest');put('y3','2025-06-03',20000,'save');
   docs['cfg/cash-y4']={id:'y4',t:'in',k:'tips',cents:45000,d:'2026-07-04',ts:1};
-  docs['cfg/cash-jr-1']={id:'jr-1',t:'jr',k:'job',n:'Host',d:'2020',e:'2026',p:1200,u:'h',ts:1};
+  docs['cfg/cash-jr-1']={id:'jr-1',t:'jr',k:'job',n:'Host',d:'2020',e:'2026',p:1200,u:'h',ts:1,r:[{i:'a',d:'2026-02',p:1400,u:'h'}]};
   docs['cfg/cash-jr-2']={id:'jr-2',t:'jr',k:'job',n:'Lead server',d:'2026-05',p:1850,u:'h',ts:2};
   neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
   await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
@@ -235,7 +279,7 @@ test('the year story plays, and its last screen has no dollar amounts',async({pa
   const story=page.getByRole('dialog',{name:'2026 story'}),next=story.getByRole('button',{name:'Next'});
   await expect(story).toContainText('Your 2026');let seen='';
   while(await next.isVisible()){await next.click();seen+=await story.innerText()}
-  for(const t of ['Bought my first home','Lead server','$18.50 an hour','$450','$800','$600 more than in 2025'])expect(seen).toContain(t);
+  for(const t of ['Bought my first home','Lead server','$18.50 an hour','$14 an hour','Up from $12 an hour','$450','$800','$600 more than in 2025'])expect(seen).toContain(t);
   await expect(story).toContainText('My 2026');
   expect(await story.innerText()).not.toMatch(/\$\d/);
   await story.getByRole('button',{name:'Done'}).click();

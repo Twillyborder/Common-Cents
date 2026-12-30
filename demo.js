@@ -13,7 +13,7 @@ if(window.CC_DEMO){
   };
   window.CC_DEMO_CREDIT=()=>({remind:true,list:[[190,668],[158,674],[127,671],[95,689],[64,702],[33,711]].map(([n,s],i)=>({id:'c'+i,d:old(n),s,b:'Experian',t:i}))});
   window.CC_DEMO_CASH=()=>{const o={};[[9,'adj','adj',12000,'Starting balance'],[8,'in','tips',14200,'Closing shift'],[6,'in','tips',18650],[6,'out','tipout',2800,'Bar and host'],[5,'out','bank',20000],[3,'in','tips',9700,'Lunch shift'],[2,'in','commission',15000,'Two extra sales'],[1,'in','tips',21100,'Dinner shift'],[1,'out','tipout',3100],[0,'out','spent',2450,'Groceries']].forEach(([n,t,k,cents,note],i)=>{const e={id:'m'+i,t,k,cents,d:old(n),ts:i};if(note)e.n=note;o[e.id]=e});[[8,360],[6,420],[3,300],[1,390]].forEach(([n,min])=>{const d=old(n),id='hrs-'+d;o[id]={id,t:'hrs',d,min,ts:n}});
-    [['job','Host','Blue Door Cafe','2019-06','2021-03',1250,28],['job','Server','Blue Door Cafe','2021-03','',2400,32],['cert','Wine certificate','','2024-02'],['big','Bought my first home','','2026-05']].forEach(([k,n,w,d,e,p,hw],i)=>{const x={id:'jr-'+i,t:'jr',k,n,d,ts:i};if(p)Object.assign(x,{p,u:'h',hw});if(w)x.w=w;if(e)x.e=e;o[x.id]=x});return o};
+    [['job','Host','Blue Door Cafe','2019-06','2021-03',1250,28],['job','Server','Blue Door Cafe','2021-03','',2400,32],['cert','Wine certificate','','2024-02'],['big','Bought my first home','','2026-05']].forEach(([k,n,w,d,e,p,hw],i)=>{const x={id:'jr-'+i,t:'jr',k,n,d,ts:i};if(p)Object.assign(x,{p,u:'h',hw});if(p===2400)x.r=[{i:'a',d:'2023-04',p:2650,u:'h'}];if(w)x.w=w;if(e)x.e=e;o[x.id]=x});return o};
   /* stands in for the server: same calls, invented transactions */
   window.CC_DEMO_BANK=()=>{
     let sub=null,conns=[],inbox=[],set={household_id:null,auto_log:false,rules:{}};
