@@ -57,7 +57,7 @@ function drawBucket(){
   const key=ym(view),W=bkMode==='week'?weekSpan(new Date()):null,only=bkMode==='extras'||bkMode==='week',g=GROUPS.find(x=>x.k===(only?'spend':bkMode)),sum=l=>l.reduce((s,e)=>s+amt(e,scope),0);
   const list=(W?weekExtras(scope,W.start,W.end):monthData(key,scope).list).filter(e=>grp(e)===g.k&&(!only||isExtra(e))).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
   const count=list.length+(only?(list.length===1?' purchase':' purchases'):(list.length===1?' item':' items'))+(W?', '+dayLabel(W.start)+' to '+dayLabel(W.end):' in '+repName(key)),bud=budgetOf(g,scope),body=bkOv.querySelector('.ex-body');
-  const more=bkMode==='fixed'?billSection():bkMode==='save'?goalSection():[];
+  const more=bkMode==='fixed'?billSection():bkMode==='save'?goalSection():bkMode==='invest'?kpSection():[];
   if(!list.length){body.replaceChildren(h('div',{class:'empty'},W?'No extra spending that week':(only?'No extra spending in ':'Nothing in '+g.n+' for ')+repName(key)+'.'),...more);return}
   const part=(t,l)=>l.length?[h('div',{class:'dh'},h('span',{},t),h('b',{},fmt(sum(l)))),...l.map(e=>bkRow(e,g))]:[];
   body.replaceChildren(h('div',{class:'ex-tot'},h('b',{},fmt(sum(list))),h('span',{class:'rp-sub'},(!only&&bud>0?'of '+fmt(bud)+' \u00b7 ':'')+count)),

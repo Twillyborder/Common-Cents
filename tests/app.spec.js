@@ -612,3 +612,76 @@ test('Together uses everyone\u2019s fixed costs, and a shared goal is only chang
   await step(page).getByRole('button',{name:'Make $15,000 our goal'}).click();
   await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.target===1500000&&g.who==='shared')).toBe(true);
 });
+
+/* a 401(k) that comes out of each paycheck */
+test('401(k) from a paycheck adds itself up, and never touches income or the budget',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{});
+  const k=page.getByRole('dialog',{name:'Max your 401(k)'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'});
+  const money=()=>page.evaluate(()=>[income('all'),JSON.stringify(monthData('2027-02','all').tot),Object.keys(state.expenses).length]);
+  await page.locator('#fieldbox').getByText('Max your Roth IRA').first().waitFor();
+  const before=await money();
+  await page.evaluate(()=>openStep('k401'));
+  await k.getByRole('button',{name:'Add it from my paycheck'}).click();
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(kp.getByRole('alert')).toContainText('Enter the amount');
+  await kp.getByLabel('Taken out of each paycheck').fill('250');
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(kp.getByRole('alert')).toContainText('payday');
+  await kp.getByLabel('Your last payday').fill('2027-02-05');
+  await kp.getByRole('button',{name:'It\u2019s been the same since January'}).click();
+  await expect(kp.getByLabel('In so far for 2027')).toHaveValue('750.00');        // Jan 8, Jan 22, Feb 5
+  await expect(kp).toContainText('you\u2019ll have $6,500.00 in by the end of 2027');
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(k).toContainText('$750.00 in');
+  await expect(k).toContainText('$250.00 every 2 weeks');
+  await expect(k).toContainText('Next: Fri, Feb 19');
+  await expect.poll(()=>neon.saved('cfg',e=>e.field?.pay?.c===25000&&e.field.put[2027].k401===75000)).toBe(true);
+  expect(await money()).toEqual(before);
+  await page.clock.setSystemTime(new Date('2027-02-19T10:00:00-06:00'));
+  await page.evaluate(()=>openStep('k401'));
+  await expect(k).toContainText('$1,000.00 in');
+  await k.getByLabel('Fix the total for 2027').fill('900');                       // typed on a payday, so that payday is already in it
+  await k.getByRole('button',{name:'Save'}).click();
+  await expect(k).toContainText('$900.00 in');
+  await k.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
+  await kp.getByRole('button',{name:'Stop adding it'}).click();
+  await expect(k).toContainText('$900.00 in');
+  await expect(k.getByRole('button',{name:'Add it from my paycheck'})).toBeVisible();
+});
+
+test('401(k) from a paycheck can be added from Investing or income, before the field is set up',async({app:page,neon})=>{
+  const kp=page.getByRole('dialog',{name:'401(k) from my paycheck'}),inv=page.getByRole('dialog',{name:'Investing',exact:true});
+  await page.getByRole('button',{name:/Edit income/}).click();
+  await page.getByRole('button',{name:'My 401(k) comes out before this'}).click();
+  await expect(kp).toBeVisible();
+  await kp.getByRole('button',{name:'Close'}).click();
+  await page.evaluate(()=>openBucket('invest'));
+  await inv.getByRole('button',{name:'Add it from my paycheck'}).click();
+  await kp.getByLabel('Taken out of each paycheck').fill('100');
+  await kp.getByLabel('How often you\u2019re paid').selectOption('w');
+  await kp.getByLabel('Your last payday').fill('2027-04-16');
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(inv).toContainText('$100.00 in 2027');                              // no total typed: starts with the last payday
+  await expect.poll(()=>neon.saved('cfg',e=>e.field?.pay?.c===10000&&!e.field.start)).toBe(true);
+  await inv.getByRole('button',{name:'Close'}).click();
+  await tab(page,'Plan');await page.locator('#fieldcard').click();
+  await expect(page.locator('#fieldbox')).toContainText('What have you already grown?');
+  await page.getByRole('button',{name:/^Start at/}).click();
+  await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.start&&e.field.pay?.c===10000&&e.field.put[2027].k401===0)).toBe(true);
+});
+
+test('paydays are counted right for every schedule, across years and up to the limit',async({app:page})=>{
+  const days=(f,d,a,b)=>page.evaluate(([f,d,a,b])=>kpDays({c:1,f,d},a,b),[f,d,a,b]);
+  expect((await days('w','2027-01-01','2026-12-31','2027-12-31')).length).toBe(53);
+  expect(await days('b','2027-06-04','2026-12-31','2027-02-05')).toEqual(['2027-01-01','2027-01-15','2027-01-29']);
+  expect(await days('b','2027-01-01','2027-03-01','2027-04-01')).toEqual(['2027-03-12','2027-03-26']);   // across the clock change
+  expect(await days('s','2027-01-15','2027-01-31','2027-03-31')).toEqual(['2027-02-15','2027-02-28','2027-03-15','2027-03-30']);
+  expect(await days('s','2027-01-31','2027-01-31','2027-03-31')).toEqual(['2027-02-16','2027-02-28','2027-03-16','2027-03-31']);
+  expect(await days('m','2026-11-30','2026-12-01','2027-02-28')).toEqual(['2026-12-30','2027-01-30','2027-02-28']);
+  const total=(F,y,t)=>page.evaluate(([F,y,t])=>kpTotal(F,y,2550000,t),[F,y,t]);
+  const F={pay:{c:100000,f:'b',d:'2026-12-18'},put:{2026:{k401:900000,at:'2026-12-10'}}};
+  expect(await total(F,2026,'2027-03-01')).toBe(1000000);     // last year stays as it ended
+  expect(await total(F,2027,'2027-01-01')).toBe(100000);      // and the new one starts from zero
+  expect(await total({pay:{c:300000,f:'w',d:'2027-01-08'}},2027,'2027-12-31')).toBe(2550000);
+  expect(await total({pay:{c:'x',f:'w',d:'2027-01-08'},put:{2027:{k401:500}}},2027,'2027-12-31')).toBe(500);
+});

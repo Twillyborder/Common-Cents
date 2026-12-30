@@ -38,3 +38,8 @@
 .lm-y{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.lm-y button{min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}.lm-y .on{border-color:var(--ok);background:var(--okbg)}
 .lm-f{margin-top:14px}.lm-f>label{display:block;margin-bottom:6px;font-weight:650;font-size:15px}.lm-f>div:not(.err){display:flex;gap:8px}.lm-f input{flex:1;min-width:0;margin:0}.lm-f .addbtn{flex:none;margin:0;padding:0 22px}.lm-f .err:empty{display:none}
 .hint.lm-over{color:var(--ink);font-weight:600}
+/* 401(k) from each paycheck */
+.kp-r{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.kp-r b{display:block;font-size:16px}.kp-r small{color:var(--mute);font-size:13px}.kp-r .txtb{flex:none;min-height:44px}
+.kp-add{width:100%;margin-top:12px}
+.kp-f>label{display:block;margin:12px 0 6px;font-weight:650;font-size:15px}.kp-f input,.kp-f select{margin:0}.kp-f .addbtn{width:100%;margin-top:12px}.kp-f .err:empty{display:none}
+.kp-f select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}.kp-f input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;min-height:44px}

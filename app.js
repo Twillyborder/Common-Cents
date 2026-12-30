@@ -1974,6 +1974,7 @@ function openIncome(){
       h('div',{style:'font-size:18px;font-weight:700;margin-bottom:4px'},'Monthly income'),
       h('div',{style:'color:var(--mute);font-size:13px;margin-bottom:12px'},'Take-home pay per month. Your budgets update right away. Past months keep the report they were saved with.'),
       ...P.map((p,i)=>h('label',{style:'display:block;margin-bottom:10px;font-size:13px;color:var(--mute)'},p.name,inputs[i])),
+      h('button',{type:'button',class:'link st-all',style:'margin-bottom:12px',onclick:()=>{close();openKp()}},'My 401(k) comes out before this'),
       err,
       h('div',{class:'btns'},
         h('button',{type:'button',class:'txtb',style:'flex:1;height:44px',onclick:close},'Cancel'),
