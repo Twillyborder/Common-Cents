@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test';
 import {parse} from 'acorn';
 import {readFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {stamped} from './stamp.js';
 const root=fileURLToPath(new URL('..',import.meta.url)),read=f=>readFileSync(root+f,'utf8');
 const html=read('index.html'),scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
 
@@ -23,4 +24,8 @@ test('every file the app loads or saves for offline use exists, and offline has 
   const styles=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]),used=[...scripts,...styles];
   expect([...used,...shell].filter(f=>!existsSync(root+f)),'missing files').toEqual([]);
   expect(used.filter(f=>!shell.includes(f)),'not in the SHELL list in sw.js').toEqual([]);
+});
+
+test('sw.js knows what every file of this version should be',()=>{
+  expect(stamped()===read('sw.js'),'A file changed. Bump CACHE in sw.js, then run: node tests/stamp.js').toBe(true);
 });
