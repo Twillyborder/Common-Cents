@@ -30,9 +30,16 @@ function parseHours(v){
   return m<=1440?m:NaN;
 }
 const HRSBAD='Enter hours like 6, 6.5 or 6:30, up to 24.';
-function setHours(d,min){
-  if(min===hrsOn(d))return;const id='hrs-'+d;
-  if(min){putCash({id,t:'hrs',d,min,ts:Date.now()});return}
+/* Start and end times are optional: s=[["17:00","01:00"],...]. "min" is always the total that counts, so a break can be taken off by hand. */
+const okTime=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t||'');
+const hrsShifts=d=>{const e=CASH.list['hrs-'+d];return okHrs(e)&&Array.isArray(e.s)?e.s.filter(x=>Array.isArray(x)&&okTime(x[0])&&okTime(x[1])):[]};
+const clockMin=t=>+t.slice(0,2)*60+ +t.slice(3);
+const shiftMin=(a,b)=>(clockMin(b)-clockMin(a)+1440)%1440;              // an end before the start is the next day: 5 PM to 1 AM is 8 hours
+const clockText=t=>new Date(2000,0,1,+t.slice(0,2),+t.slice(3)).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const shiftsText=l=>l.map(x=>clockText(x[0])+' \u2013 '+clockText(x[1])).join(', ');
+function setHours(d,min,s){
+  s=min&&s?s:[];if(min===hrsOn(d)&&JSON.stringify(s)===JSON.stringify(hrsShifts(d)))return;const id='hrs-'+d;
+  if(min){putCash({id,t:'hrs',d,min,ts:Date.now(),...(s.length?{s}:{})});return}
   if(CASH.key!=='device')Promise.resolve(backend.db(CASH.key).doc('cash/'+id).delete()).catch(cashFail);
   else{const l={...CASH.list};delete l[id];CASH.list=l;cashLocalSave()}
   renderCash();
@@ -128,7 +135,7 @@ function moveCash(dev){
 function exportCash(){
   const rows=[['Date','Type','Category','Amount','Note','Hours']];
   cashAll().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)).forEach(e=>rows.push([e.d,e.t==='in'?'Cash in':e.t==='out'?'Cash out':'Cash count',cashKind(e)[2],(cashSign(e)/100).toFixed(2),e.n||'','']));
-  hrsAll().sort((a,b)=>a.d<b.d?-1:1).forEach(e=>rows.push([e.d,'Hours worked','','','',(e.min/60).toFixed(2)]));
+  hrsAll().sort((a,b)=>a.d<b.d?-1:1).forEach(e=>rows.push([e.d,'Hours worked','','',shiftsText(hrsShifts(e.d)),(e.min/60).toFixed(2)]));
   download('sown-cash.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
 
@@ -139,7 +146,7 @@ function cashSheet(title,kids,onsave,btn){
   const key=e=>{if(e.key==='Escape')close()};
   let done=false;
   const ov=h('div',{class:'ov',style:'z-index:40',role:'dialog','aria-label':title,onclick:e=>{if(e.target===ov)close()}},
-    h('form',{class:'sheet asform cashform',autocomplete:'off',onsubmit:e=>{e.preventDefault();if(done)return;if(onsave()){done=true;close()}}},
+    h('form',{class:'sheet asform cashform',autocomplete:'off',oninput:()=>{const x=ov.querySelector('.err');if(x)x.textContent=''},onsubmit:e=>{e.preventDefault();if(done)return;if(onsave()){done=true;close()}}},
       h('div',{class:'sh'},h('h2',{},title),h('button',{type:'button',class:'ib','aria-label':'Close',onclick:close},'\u2715')),...kids,h('button',{class:'addbtn',type:'submit',style:'width:100%'},btn)));
   addEventListener('keydown',key);document.body.append(ov);
   const f=ov.querySelector('input');setTimeout(()=>f&&f.focus(),50);
@@ -150,31 +157,55 @@ function openCash(t,old,on){
   const d=h('input',{id:'cash-date',type:'date',value:old?old.d:on||today,max:today}),n=h('input',{id:'cash-note',maxlength:'60',placeholder:t==='in'?'Friday night shift':'What was it for?',value:old&&old.n||''});
   const err=h('div',{class:'err',role:'alert'});
   /* hours belong to the day, not to one entry: a second entry that day shows what is already there */
-  const hr=t==='in'&&!old?h('input',{id:'cash-hrs',maxlength:'12',placeholder:'6.5 or 6:30',value:hrsOn(on||today)?hrsText(hrsOn(on||today)):''}):null;
-  const hrBox=hr?h('div',{},h('label',{for:'cash-hrs'},'Hours worked that day (optional)'),hr):null;let hrTyped=false;
-  if(hr){hr.oninput=()=>{hrTyped=true};d.onchange=()=>{if(!hrTyped)hr.value=hrsOn(d.value)?hrsText(hrsOn(d.value)):''}}
+  const hrs=t==='in'&&!old?hoursField(on||today):null;
+  if(hrs)d.onchange=()=>hrs.day(d.value);
   const canBudget=t==='out'&&!old&&!stillLoading();
   const also=h('input',{type:'checkbox',id:'cash-also'}),grp=h('select',{id:'cash-grp','aria-label':'Budget category'},GROUPS.map(g=>h('option',{value:g.k},g.n)));grp.value='spend';
   const bud=canBudget?h('div',{},h('label',{class:'pswitch'},also,h('span',{},h('b',{},'Also add to my budget'),h('small',{},'Counts it as an expense this month.'))),grp):null;
   const chips=h('div',{class:'cashchips',role:'radiogroup','aria-label':'Category'});
-  const draw=()=>{chips.replaceChildren(...kinds.map(x=>h('button',{type:'button',role:'radio','aria-checked':String(x[0]===k),class:x[0]===k?'on':'',onclick:()=>{k=x[0];draw()}},h('span',{},x[1]),x[2])));if(bud){bud.hidden=k!=='spent';grp.hidden=!also.checked}if(hrBox)hrBox.hidden=!CEARN.includes(k)};
+  const draw=()=>{chips.replaceChildren(...kinds.map(x=>h('button',{type:'button',role:'radio','aria-checked':String(x[0]===k),class:x[0]===k?'on':'',onclick:()=>{k=x[0];draw()}},h('span',{},x[1]),x[2])));if(bud){bud.hidden=k!=='spent';grp.hidden=!also.checked}if(hrs)hrs.el.hidden=!CEARN.includes(k)};
   also.onchange=draw;draw();
-  cashSheet((old?'Edit cash ':'Cash ')+t,[amt,chips,h('label',{for:'cash-date'},'Date'),d,hrBox,h('label',{for:'cash-note'},'Note (optional)'),n,bud,old&&old.exp?h('div',{class:'hint'},'The matching expense in your budget won\u2019t change.'):null,err].filter(Boolean),()=>{
+  cashSheet((old?'Edit cash ':'Cash ')+t,[amt,chips,h('label',{for:'cash-date'},'Date'),d,hrs&&hrs.el,h('label',{for:'cash-note'},'Note (optional)'),n,bud,old&&old.exp?h('div',{class:'hint'},'The matching expense in your budget won\u2019t change.'):null,err].filter(Boolean),()=>{
     const c=cashMoney(amt.value);
     if(!(c>0)||c>1e8){err.textContent='Enter an amount like 85 or 85.50.';amt.focus();return false}
     if(!d.value||d.value>today){err.textContent='Choose today or an earlier date.';return false}
-    const min=hrBox&&!hrBox.hidden&&hrTyped?parseHours(hr.value):null;if(min!==null&&isNaN(min)){err.textContent=HRSBAD;hr.focus();return false}
+    const w=hrs&&!hrs.el.hidden&&hrs.changed()?hrs.read():null;if(w&&w.err){err.textContent=w.err;return false}
     const note=n.value.trim(),e={...(old||{}),id:old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t,k,cents:c,d:d.value,ts:old?old.ts:Date.now()};
     if(note)e.n=note;else delete e.n;
     if(bud&&k==='spent'&&also.checked){const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:note||'Cash spending',cents:c,group:grp.value,who:myPerson().id,date:d.value,created:Date.now(),tag:'Cash'};e.exp=x.id;setGroup(x,x.group);addExpense(x)}
-    putCash(e);if(min!==null)setHours(e.d,min);toast(old?'Cash entry updated':(t==='in'?'Added ':'Took out ')+fmt(c)+(e.exp&&!old?' and logged the expense':''));return true;
+    putCash(e);if(w)setHours(e.d,w.min,w.s);toast(old?'Cash entry updated':(t==='in'?'Added ':'Took out ')+fmt(c)+(e.exp&&!old?' and logged the expense':''));return true;
   },old?'Save changes':t==='in'?'Add cash':'Take out cash');
 }
+/* the hours part of a form: start and end times fill in the hours, or the hours can be typed */
+function hoursField(d0){
+  let d=d0,touched=false,auto=false,rows=[];
+  const list=h('div',{}),tot=h('input',{id:'cash-hrs',maxlength:'12',autocomplete:'off',placeholder:'6.5 or 6:30'}),note=h('div',{class:'hint','aria-live':'polite'});
+  const more=h('button',{type:'button',class:'link hrsmore',onclick:()=>{add();draw();rows[rows.length-1][0].focus()}},'+ Add another shift');
+  const full=()=>rows.filter(r=>okTime(r[0].value)&&okTime(r[1].value));
+  const tell=()=>{const f=full(),over=f.some(r=>r[1].value<r[0].value),same=f.some(r=>r[1].value===r[0].value);
+    more.hidden=!f.length||f.length<rows.length||rows.length>3;
+    note.textContent=same?'Start and end are the same time.':over?'Ends the next day. All of it counts for '+dayLabel(d)+'.':f.length?'Took a break? Change the hours to what you were on the clock.':''};
+  const calc=()=>{touched=true;const f=full(),m=f.reduce((t,r)=>t+shiftMin(r[0].value,r[1].value),0);if(m||auto)tot.value=m?hrsText(m):'';auto=!!m;tell()};   // half a pair never wipes hours that were typed
+  const add=(a,b)=>{const t=(v,n)=>h('input',{type:'time',value:v||'','aria-label':n+' time',onchange:calc,oninput:calc});rows.push([t(a,'Start'),t(b,'End')])};
+  const draw=()=>{list.replaceChildren(...rows.map((r,i)=>h('div',{class:'hrsrow'},h('label',{},rows.length>1?'Start, shift '+(i+1):'Start',r[0]),h('label',{},rows.length>1?'End, shift '+(i+1):'End',r[1]))));tell()};
+  const load=()=>{rows=[];const l=hrsShifts(d);if(l.length)l.forEach(x=>add(x[0],x[1]));else add();tot.value=hrsOn(d)?hrsText(hrsOn(d)):'';auto=l.length>0;draw()};
+  tot.oninput=()=>{touched=true;auto=false;if(!tot.value.trim()){rows=[];add();draw()}};       // clearing the hours clears the times too
+  load();
+  return{el:h('div',{class:'hrsbox'},h('div',{class:'hrshead'},'Hours worked that day (optional)'),list,more,h('label',{for:'cash-hrs'},'Hours (filled in from the times, or type them)'),tot,note),
+    changed:()=>touched,day:v=>{d=v||d;if(touched)tell();else load()},
+    read:()=>{
+      const half=rows.find(r=>okTime(r[0].value)!==okTime(r[1].value));
+      if(half){half[okTime(half[0].value)?1:0].focus();return{err:'Add both a start and an end time, or clear both.'}}
+      if(full().some(r=>r[0].value===r[1].value))return{err:'Start and end are the same time. Change one of them.'};
+      const min=parseHours(tot.value);if(isNaN(min)){tot.focus();return{err:HRSBAD}}
+      return{min,s:full().map(r=>[r[0].value,r[1].value])};
+    }};
+}
 function openHours(d){
-  const had=hrsOn(d),i=h('input',{id:'hrs-amt',class:'cashbig',maxlength:'12',placeholder:'6.5 or 6:30','aria-label':'Hours worked',value:had?hrsText(had):''}),err=h('div',{class:'err',role:'alert'});
-  cashSheet('Hours worked',[h('div',{class:'gmute',style:'margin-bottom:8px'},dayLabel(d)+'. Add up every shift you worked that day.'+(had?' Clear it to remove the hours.':'')),i,err],()=>{
-    const m=parseHours(i.value);if(isNaN(m)||(!m&&!had)){err.textContent=HRSBAD;i.focus();return false}
-    setHours(d,m);toast(m?'Hours saved':'Hours removed');return true;
+  const had=hrsOn(d),f=hoursField(d),err=h('div',{class:'err',role:'alert'});f.el.querySelector('.hrshead').textContent=dayLabel(d);
+  cashSheet('Hours worked',[f.el,had?h('div',{class:'hint'},'Clear the hours to remove them.'):null,err].filter(Boolean),()=>{
+    const w=f.read();if(!w.err&&!w.min&&!had)w.err=HRSBAD;if(w.err){err.textContent=w.err;return false}
+    setHours(d,w.min,w.s);toast(w.min?'Hours saved':'Hours removed');return true;
   },'Save hours');
 }
 function countCash(){
@@ -256,7 +287,7 @@ function drawCashCal(){
 /* the day's hours, under its total */
 function hoursRow(d){
   const m=hrsOn(d),r=cashPay(x=>x===d);
-  return h('button',{type:'button',class:'cchrs','data-f':'hrs',onclick:()=>openHours(d)},h('span',{class:'cashic'},'\ud83d\udd52'),h('span',{},m?hrsText(m)+' worked':'Add hours worked'),h('b',{},m?cashRate(r.rate):'+'));
+  return h('button',{type:'button',class:'cchrs','data-f':'hrs',onclick:()=>openHours(d)},h('span',{class:'cashic'},'\ud83d\udd52'),h('span',{},m?hrsText(m)+' worked':'Add hours worked',m&&hrsShifts(d).length?h('small',{},shiftsText(hrsShifts(d))):null),h('b',{},m?cashRate(r.rate):'+'));
 }
 /* pay per hour by week, month or day of the week */
 function cashPayCard(C,key,today,left){

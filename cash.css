@@ -34,3 +34,8 @@ body.look-soft .cashcal .day.sel,body.look-soft .cashcal .day.sel .amt{color:var
 .ccpay{background:var(--pop);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:16px}
 .ccrate{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:7px 0;font-size:15px}.ccrate small{color:var(--mute);font-size:12px;margin-left:8px}.ccrate b{font-variant-numeric:tabular-nums}.ccrate b.down{color:var(--bad)}
 .ccrate>i{grid-column:1/-1;height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:4px}.ccrate>i>i{display:block;height:100%;border-radius:9px;background:var(--fixed)}.ccrate.best>i>i{background:var(--ok)}
+.hrsbox{border:1px solid var(--line);border-radius:14px;padding:12px;margin:4px 0 12px;background:var(--pop)}.hrsbox .hint{margin:0}
+.hrshead{font-weight:650;font-size:15px;margin-bottom:8px}.hrsbox label{display:block;font-size:13px;color:var(--mute)}
+.hrsrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.sheet .hrsrow input{margin:4px 0 8px;min-height:46px;-webkit-appearance:none;appearance:none;padding:0 8px;font-family:inherit;text-align:left}.sheet .hrsbox #cash-hrs{margin:4px 0 6px;font-weight:700}
+.hrsmore{min-height:36px;display:block}.cchrs small{display:block;color:var(--mute);font-size:12px}
+@media(prefers-color-scheme:dark){body.look-classic .cashform input{color-scheme:dark}}
