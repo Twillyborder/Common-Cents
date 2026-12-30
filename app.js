@@ -530,7 +530,7 @@ function editRow(e){
     const c=parseMoney(amI.value);
     if(isNaN(c)||c<=0){er.textContent=unclear(amI.value)?UNCLEAR:'Enter an amount greater than 0.';return}
     blurNow();
-    const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};
+    const n={...e,name:(nmI.value.trim()||'Expense').slice(0,80),cents:c,date:dI.value||e.date,who:wS.value,group:gS.value};delete n.ask;   // saving it here counts as checking it
     if(e.mine!==undefined){if(c===part(e)&&n.who!=='shared')n.cents=e.cents;else delete n.mine}   // untouched: keep the full price it came with
     const tgv=cleanTag(tgI.value);if(tgv)n.tag=tgv;else delete n.tag;setGroup(n,gS.value);gp.put(n);
     if(pyI&&(pyI.value||e.pay!==undefined))n.pay=pyI.value;
@@ -1502,7 +1502,7 @@ const fixWho=w=>(w==='shared'&&!solo())||person(w)?w:myPerson().id;
 const bills=()=>state.cfg.bills||[];
 function billDate(b,key){const [y,m]=key.split('-').map(Number);return key+'-'+pad(Math.min(Math.max(1,b.day||1),new Date(y,m,0).getDate()))}
 function runBills(){
-  const today=ymd(new Date()),nowKey=ym(new Date()),skip=state.cfg.billSkip||[];let changed=false;
+  const today=ymd(new Date()),nowKey=ym(new Date()),skip=state.cfg.billSkip||[];let changed=false,asks=false;
   bills().forEach(b=>{
     if(b.off)return;
     let [y,m]=(b.start||nowKey).split('-').map(Number);
@@ -1511,6 +1511,7 @@ function runBills(){
       const id='r-'+b.id+'-'+key,date=billDate(b,key);
       if(date<=today&&!state.expenses[id]&&!skip.includes(id)){
         const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
+        if(!b.auto){e.ask=true;asks=true}
         if(b.tag)e.tag=b.tag;if(typeof b.need==='boolean')e.need=b.need;if(b.goal)e.goal=b.goal;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
         setPay(e,guessPay(e.name));
         state.expenses[id]=e;persistExp(e);changed=true;
@@ -1518,7 +1519,7 @@ function runBills(){
       m++;if(m>12){m=1;y++}
     }
   });
-  if(changed){render();toast('Recurring bills added for this month')}
+  if(changed){render();if(!asks)toast('Recurring bills added for this month')}   // otherwise billPop (bills.js) asks about them
 }
 /* quick add: your most repeated expenses become one-tap buttons */
 function quickList(){
@@ -1644,7 +1645,7 @@ function renderAddons(){
   try{renderOther()}catch(e){console.error(e)}
   try{renderField()}catch(e){console.error(e)}
   try{renderJourney()}catch(e){console.error(e)}
-  renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderBillAsk();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
@@ -1847,7 +1848,7 @@ function celebrate(key,sc){
 /* each new month: save last month's report to the calendar and show it */
 function repSeenKey(){return 'cc-repseen:'+(typeof activeHid!=='undefined'&&activeHid?activeHid:'local')}
 function maybeMonthlyReport(){
-  if(repOv||wizOv||stOv||document.querySelector('.rp-cele'))return;
+  if(repOv||wizOv||stOv||billOv||document.querySelector('.rp-cele'))return;
   const gate=$('gate');if(gate&&!gate.hidden)return;
   if(!state||!state.cfg||!Object.keys(state.cfg).length)return;
   if(typeof activeHid!=='undefined'&&typeof backend!=='undefined'&&backend&&!localOnly()&&!activeHid)return;
