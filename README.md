@@ -78,6 +78,8 @@ Enter age, assets and debts to see where your net worth ranks among US families 
 
 Cash > **View calendar**, or the link under Monthly income on Budget > Overview, shows what was earned each day: tips, commission and cash jobs, less tip outs. Tap a day to see, add or fix entries, or a month below to open it. It reads the same private cash log, so in a shared budget each person sees only their own.
 
+Hours worked are optional, one total per day, typed on a day in the calendar or while adding cash. Pay per hour is shown for the day, week, month and day of the week, and uses only days that have hours, for both the money and the time. Hours are saved as `cfg/cash-hrs-<date>`, so the owner-only rule for cash records covers them.
+
 ## Instant alerts
 
 Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private link in the app. The screen also shows what last arrived from their phone.

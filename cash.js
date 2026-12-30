@@ -13,6 +13,38 @@ const cashAll=()=>Object.values(CASH.list).filter(okCash);
 const cashBalance=()=>cashAll().reduce((t,e)=>t+cashSign(e),0);
 /* what was really earned: money in from work, less what was tipped out */
 const cashEarn=(from,to)=>cashAll().filter(e=>e.d>=from&&e.d<=to).reduce((t,e)=>t+(e.t==='in'&&CEARN.includes(e.k)?e.cents:e.t==='out'&&e.k==='tipout'?-e.cents:0),0);
+/* Hours worked: one record per day, saved beside the cash entries so the same owner-only lock covers them.
+   Its type is "hrs", which okCash turns down, so it never touches the balance, the log or the earnings. */
+const okHrs=e=>!!e&&e.t==='hrs'&&/^\d{4}-\d\d-\d\d$/.test(e.d||'')&&e.id==='hrs-'+e.d&&e.min>0&&e.min<=1440;
+const okMine=e=>okCash(e)||okHrs(e);
+const hrsAll=()=>Object.values(CASH.list).filter(okHrs);
+const hrsOn=d=>{const e=CASH.list['hrs-'+d];return okHrs(e)?e.min:0};
+const hrsText=m=>[Math.floor(m/60)?Math.floor(m/60)+'h':'',m%60?m%60+'m':''].filter(Boolean).join(' ')||'0h';
+/* 6, 6.5, 6:30, 6h 30m, 45 min. Blank is 0; anything unclear is NaN. */
+function parseHours(v){
+  const t=String(v||'').trim().toLowerCase().replace(',','.');if(!t)return 0;let m;
+  if(m=/^(\d{1,2}):([0-5]\d)$/.exec(t))m=m[1]*60+ +m[2];
+  else if(m=/^(\d{1,2}|\d{0,2}\.\d{1,2}|\d{1,2}\.)( ?(h|hr|hrs|hour|hours))?$/.exec(t))m=Math.round(parseFloat(m[1])*60);
+  else if(m=/^(?:(\d{1,2}) ?(?:h|hr|hrs|hour|hours) ?)?(\d{1,3}) ?(?:m|min|mins|minutes)$/.exec(t))m=(m[1]||0)*60+ +m[2];
+  else return NaN;
+  return m<=1440?m:NaN;
+}
+const HRSBAD='Enter hours like 6, 6.5 or 6:30, up to 24.';
+function setHours(d,min){
+  if(min===hrsOn(d))return;const id='hrs-'+d;
+  if(min){putCash({id,t:'hrs',d,min,ts:Date.now()});return}
+  if(CASH.key!=='device')Promise.resolve(backend.db(CASH.key).doc('cash/'+id).delete()).catch(cashFail);
+  else{const l={...CASH.list};delete l[id];CASH.list=l;cashLocalSave()}
+  renderCash();
+}
+/* Pay per hour. Only days with hours count, for the money as well as the time, so a day without hours can't push it up or down. */
+function cashPay(test){
+  const H={},r={c:0,min:0,n:0,rate:null};
+  hrsAll().forEach(e=>{if(test(e.d)){H[e.d]=1;r.min+=e.min;r.n++}});
+  cashAll().forEach(e=>{if(H[e.d]&&cashCounts(e))r.c+=cashSign(e)});
+  if(r.min)r.rate=Math.round(r.c*60/r.min);return r;
+}
+const cashRate=r=>r===null?'\u2013':cashNeg(r)+'/h';
 const cashDay=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return ymd(d)};
 const cashMoney=s=>{const c=parseMoney(s);return c>=0?c:NaN};
 const signed=c=>(c<0?'\u2212':'+')+fmt(Math.abs(c));
@@ -63,11 +95,12 @@ function renderCash(){
   const L=cashAll().sort((a,b)=>a.d===b.d?(b.ts||0)-(a.ts||0):a.d<b.d?1:-1),bal=cashBalance(),today=cashDay(0);
   const wk=cashDay(new Date().getDay()),mo=today.slice(0,8)+'01';
   const days=new Set(L.filter(e=>e.t==='in'&&CEARN.includes(e.k)&&e.d>=cashDay(29)&&e.d<=today).map(e=>e.d));
+  hrsAll().forEach(e=>{if(e.d>=cashDay(29)&&e.d<=today)days.add(e.d)});const p30=cashPay(d=>d>=cashDay(29)&&d<=today);
   const top=h('div',{class:'card cashtop'},h('div',{class:'lbl'},'Cash on hand'),h('div',{class:'cashbal'+(bal<0?' down':''),id:'cash-bal'},(bal<0?'\u2212':'')+fmt(Math.abs(bal))),
     bal<0?h('div',{class:'hint',style:'margin:0 0 10px'},'More cash went out than was logged coming in. Count your cash to fix it.'):null,
     h('div',{class:'cashbtns'},h('button',{type:'button',class:'cashin',onclick:()=>openCash('in')},'+ Cash in'),h('button',{type:'button',class:'cashout',onclick:()=>openCash('out')},'\u2212 Cash out')),
     h('button',{type:'button',class:'link',onclick:countCash},'Count my cash'));
-  const dev=CASH.key!=='device'?Object.values(cashLocal()).filter(okCash):[];
+  const dev=CASH.key!=='device'?Object.values(cashLocal()).filter(okMine):[];
   const move=dev.length?h('div',{class:'notice'},dev.length+(dev.length===1?' cash entry is':' cash entries are')+' saved on this phone only. ',h('button',{type:'button',class:'link',onclick:()=>moveCash(dev)},'Add to my account')):null;
   if(!L.length){box.replaceChildren(...[move,top,h('div',{class:'card'},h('div',{class:'phero'},'Keep track of the cash you bring home'),h('div',{class:'gmute'},'Log tips, commission or cash jobs after each shift. Take it out when you spend it or put it in the bank.'),
     h('div',{class:'gmute',style:'margin-top:8px'},'Already have cash? Tap \u201cCount my cash\u201d to set your starting balance.')),h('div',{class:'hint',style:'text-align:center'},cashWho())].filter(Boolean));return}
@@ -77,7 +110,7 @@ function renderCash(){
   const earn=h('div',{class:'card'},h('div',{class:'lh',style:'margin:0 0 8px'},h('span',{class:'lbl'},'Cash earned'),h('button',{type:'button',class:'link cc-open',onclick:()=>openCashCal()},'\ud83d\udcc5 View calendar')),
     h('div',{class:'stats'},stat('Today',cashEarn(today,today)),stat('This week',cashEarn(wk,today)),stat('This month',cashEarn(mo,today))),
     h('div',{class:'cashbars',role:'img','aria-label':'Last 7 days: '+seven.map(x=>dayLabel(x.d)+' '+fmt(x.v)).join(', ')},seven.map(x=>h('div',{},h('small',{},x.v>0?'$'+Math.round(x.v/100):''),h('i',{style:'height:'+(x.v>0?Math.max(4,Math.round(x.v/mx*70)):2)+'px',class:x.v>0?'':'zero'}),h('span',{},new Date(x.d+'T12:00').toLocaleDateString('en-US',{weekday:'narrow'}))))),
-    h('div',{class:'hint'},(days.size?'You average '+fmt(Math.round(m30/days.size))+' per day worked over the last 30 days. ':'')+'Tip outs are subtracted.'));
+    h('div',{class:'hint'},(days.size?'You average '+fmt(Math.round(m30/days.size))+' per day worked over the last 30 days. ':'')+(p30.n?'That is '+cashRate(p30.rate).replace('/h',' an hour')+' on '+(p30.n===1?'the day':'the '+p30.n+' days')+' with hours logged. ':'')+'Tip outs are subtracted.'));
   const show=L.slice(0,25+CASH.more);let last='';
   const rows=show.flatMap(e=>{const hd=e.d!==last?h('div',{class:'lbl cashday'},e.d===today?'Today':dayLabel(e.d)):null;last=e.d;return[hd,cashRow(e)]}).filter(Boolean);
   const log=h('div',{class:'card'},h('div',{class:'lbl'},'Cash log'),rows,
@@ -93,8 +126,9 @@ function moveCash(dev){
   renderCash();toast('Added to your account');
 }
 function exportCash(){
-  const rows=[['Date','Type','Category','Amount','Note']];
-  cashAll().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)).forEach(e=>rows.push([e.d,e.t==='in'?'Cash in':e.t==='out'?'Cash out':'Cash count',cashKind(e)[2],(cashSign(e)/100).toFixed(2),e.n||'']));
+  const rows=[['Date','Type','Category','Amount','Note','Hours']];
+  cashAll().sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.ts||0)-(b.ts||0)).forEach(e=>rows.push([e.d,e.t==='in'?'Cash in':e.t==='out'?'Cash out':'Cash count',cashKind(e)[2],(cashSign(e)/100).toFixed(2),e.n||'','']));
+  hrsAll().sort((a,b)=>a.d<b.d?-1:1).forEach(e=>rows.push([e.d,'Hours worked','','','',(e.min/60).toFixed(2)]));
   download('sown-cash.csv',rows.map(r=>r.map(csvCell).join(',')).join('\n'),'text/csv');
 }
 
@@ -115,21 +149,33 @@ function openCash(t,old,on){
   const amt=h('input',{id:'cash-amt',class:'cashbig',inputmode:'decimal',placeholder:'$0.00','aria-label':'Amount',value:old?(old.cents/100).toFixed(2):''});
   const d=h('input',{id:'cash-date',type:'date',value:old?old.d:on||today,max:today}),n=h('input',{id:'cash-note',maxlength:'60',placeholder:t==='in'?'Friday night shift':'What was it for?',value:old&&old.n||''});
   const err=h('div',{class:'err',role:'alert'});
+  /* hours belong to the day, not to one entry: a second entry that day shows what is already there */
+  const hr=t==='in'&&!old?h('input',{id:'cash-hrs',maxlength:'12',placeholder:'6.5 or 6:30',value:hrsOn(on||today)?hrsText(hrsOn(on||today)):''}):null;
+  const hrBox=hr?h('div',{},h('label',{for:'cash-hrs'},'Hours worked that day (optional)'),hr):null;let hrTyped=false;
+  if(hr){hr.oninput=()=>{hrTyped=true};d.onchange=()=>{if(!hrTyped)hr.value=hrsOn(d.value)?hrsText(hrsOn(d.value)):''}}
   const canBudget=t==='out'&&!old&&!stillLoading();
   const also=h('input',{type:'checkbox',id:'cash-also'}),grp=h('select',{id:'cash-grp','aria-label':'Budget category'},GROUPS.map(g=>h('option',{value:g.k},g.n)));grp.value='spend';
   const bud=canBudget?h('div',{},h('label',{class:'pswitch'},also,h('span',{},h('b',{},'Also add to my budget'),h('small',{},'Counts it as an expense this month.'))),grp):null;
   const chips=h('div',{class:'cashchips',role:'radiogroup','aria-label':'Category'});
-  const draw=()=>{chips.replaceChildren(...kinds.map(x=>h('button',{type:'button',role:'radio','aria-checked':String(x[0]===k),class:x[0]===k?'on':'',onclick:()=>{k=x[0];draw()}},h('span',{},x[1]),x[2])));if(bud){bud.hidden=k!=='spent';grp.hidden=!also.checked}};
+  const draw=()=>{chips.replaceChildren(...kinds.map(x=>h('button',{type:'button',role:'radio','aria-checked':String(x[0]===k),class:x[0]===k?'on':'',onclick:()=>{k=x[0];draw()}},h('span',{},x[1]),x[2])));if(bud){bud.hidden=k!=='spent';grp.hidden=!also.checked}if(hrBox)hrBox.hidden=!CEARN.includes(k)};
   also.onchange=draw;draw();
-  cashSheet((old?'Edit cash ':'Cash ')+t,[amt,chips,h('label',{for:'cash-date'},'Date'),d,h('label',{for:'cash-note'},'Note (optional)'),n,bud,old&&old.exp?h('div',{class:'hint'},'The matching expense in your budget won\u2019t change.'):null,err].filter(Boolean),()=>{
+  cashSheet((old?'Edit cash ':'Cash ')+t,[amt,chips,h('label',{for:'cash-date'},'Date'),d,hrBox,h('label',{for:'cash-note'},'Note (optional)'),n,bud,old&&old.exp?h('div',{class:'hint'},'The matching expense in your budget won\u2019t change.'):null,err].filter(Boolean),()=>{
     const c=cashMoney(amt.value);
     if(!(c>0)||c>1e8){err.textContent='Enter an amount like 85 or 85.50.';amt.focus();return false}
     if(!d.value||d.value>today){err.textContent='Choose today or an earlier date.';return false}
+    const min=hrBox&&!hrBox.hidden&&hrTyped?parseHours(hr.value):null;if(min!==null&&isNaN(min)){err.textContent=HRSBAD;hr.focus();return false}
     const note=n.value.trim(),e={...(old||{}),id:old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),t,k,cents:c,d:d.value,ts:old?old.ts:Date.now()};
     if(note)e.n=note;else delete e.n;
     if(bud&&k==='spent'&&also.checked){const x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:note||'Cash spending',cents:c,group:grp.value,who:myPerson().id,date:d.value,created:Date.now(),tag:'Cash'};e.exp=x.id;setGroup(x,x.group);addExpense(x)}
-    putCash(e);toast(old?'Cash entry updated':(t==='in'?'Added ':'Took out ')+fmt(c)+(e.exp&&!old?' and logged the expense':''));return true;
+    putCash(e);if(min!==null)setHours(e.d,min);toast(old?'Cash entry updated':(t==='in'?'Added ':'Took out ')+fmt(c)+(e.exp&&!old?' and logged the expense':''));return true;
   },old?'Save changes':t==='in'?'Add cash':'Take out cash');
+}
+function openHours(d){
+  const had=hrsOn(d),i=h('input',{id:'hrs-amt',class:'cashbig',maxlength:'12',placeholder:'6.5 or 6:30','aria-label':'Hours worked',value:had?hrsText(had):''}),err=h('div',{class:'err',role:'alert'});
+  cashSheet('Hours worked',[h('div',{class:'gmute',style:'margin-bottom:8px'},dayLabel(d)+'. Add up every shift you worked that day.'+(had?' Clear it to remove the hours.':'')),i,err],()=>{
+    const m=parseHours(i.value);if(isNaN(m)||(!m&&!had)){err.textContent=HRSBAD;i.focus();return false}
+    setHours(d,m);toast(m?'Hours saved':'Hours removed');return true;
+  },'Save hours');
 }
 function countCash(){
   const amt=h('input',{id:'cash-count',class:'cashbig',inputmode:'decimal',placeholder:'$0.00','aria-label':'Cash you have right now'}),err=h('div',{class:'err',role:'alert'});
@@ -156,7 +202,7 @@ function openCashCal(){
   const x=h('button',{type:'button',class:'ib','aria-label':'Close',onclick:closeCashCal},'\u2715');
   const ov=h('div',{class:'ov',style:'z-index:40',role:'dialog','aria-modal':'true','aria-label':'Tips and commission calendar',onclick:e=>{if(e.target===ov)closeCashCal()}},
     h('div',{class:'sheet cashcal'},h('div',{class:'sh'},h('h2',{},'Tips and commission'),x),box));
-  cashCal={ov,box,key,y:now.getFullYear(),m:now.getMonth(),day:'',home:null};
+  cashCal={ov,box,key,y:now.getFullYear(),m:now.getMonth(),day:'',home:null,by:'week'};
   addEventListener('keydown',key);document.body.append(ov);x.focus({preventScroll:true});
   loadCash();drawCashCal();
 }
@@ -169,7 +215,8 @@ function drawCashCal(){
   const today=cashDay(0),nowM=today.slice(0,7),key=C.y+'-'+pad(C.m+1),all=cashAll(),L=all.filter(e=>e.d.startsWith(key)&&cashCounts(e));
   const by={},kinds={tips:0,commission:0,job:0};let outs=0;
   L.forEach(e=>{const d=by[e.d]=by[e.d]||{v:0,k:new Set()};d.v+=cashSign(e);if(cashWorks(e)){d.k.add(e.k);kinds[e.k]+=e.cents}else outs+=e.cents});
-  const total=L.reduce((t,e)=>t+cashSign(e),0),worked=Object.keys(by).filter(d=>by[d].k.size),best=worked.reduce((b,d)=>!b||by[d].v>by[b].v?d:b,'');
+  const total=L.reduce((t,e)=>t+cashSign(e),0),H={};hrsAll().forEach(e=>{H[e.d]=e.min});
+  const paid=Object.keys(by).filter(d=>by[d].k.size),worked=[...new Set([...paid,...Object.keys(H).filter(d=>d.startsWith(key))])],pay=cashPay(d=>d.startsWith(key)),best=paid.reduce((b,d)=>!b||by[d].v>by[b].v?d:b,'');
   const focus=C.box.contains(document.activeElement)?document.activeElement.dataset.f:'';
   const to=(y,m)=>{const d=new Date(y,m,1);if(ym(d)>nowM)return;C.y=d.getFullYear();C.m=d.getMonth();C.day='';drawCashCal()};
   const arrow=(f,label,txt,step,off)=>h('button',{type:'button',class:'ib','data-f':f,'aria-label':label,...(off?{disabled:''}:{}),onclick:()=>to(C.y,C.m+step)},txt);
@@ -179,7 +226,7 @@ function drawCashCal(){
   for(let n=1,end=new Date(C.y,C.m+1,0).getDate();n<=end;n++){
     const ds=key+'-'+pad(n),d=by[ds],off=ds>today;
     cells.push(h('button',{type:'button','data-f':ds,class:'day'+(d&&d.v>0?' made':'')+(ds===today?' today':'')+(ds===C.day?' sel':''),'aria-pressed':String(ds===C.day),
-      'aria-label':dayLabel(ds)+(d?', '+cashNeg(d.v):''),...(off?{disabled:''}:{}),onclick:()=>{C.day=C.day===ds?'':ds;drawCashCal();const p=C.box.querySelector('.ccday');if(C.day&&p)p.scrollIntoView({block:'nearest'})}},
+      'aria-label':dayLabel(ds)+(d?', '+cashNeg(d.v):'')+(H[ds]?', '+hrsText(H[ds]):''),...(off?{disabled:''}:{}),onclick:()=>{C.day=C.day===ds?'':ds;drawCashCal();const p=C.box.querySelector('.ccday');if(C.day&&p)p.scrollIntoView({block:'nearest'})}},
       h('span',{},n),h('span',{class:'amt'+(d&&d.v<0?' neg':'')},d?cashTiny(d.v):'\u00a0'),
       h('span',{class:'dots'},d?CEARN.filter(k=>d.k.has(k)).map(k=>h('i',{style:'background:'+CCOL[k]})):null)));
   }
@@ -187,6 +234,7 @@ function drawCashCal(){
   if(C.day){
     const D=all.filter(e=>e.d===C.day&&cashCounts(e)).sort((a,b)=>(b.ts||0)-(a.ts||0));
     day=h('div',{class:'ccday'},h('div',{class:'dh',style:'margin:0 0 2px'},h('span',{},C.day===today?'Today':dayLabel(C.day)),h('b',{},cashNeg(by[C.day]?by[C.day].v:0))),
+      hoursRow(C.day),
       D.length?D.map(cashRow):h('div',{class:'hint'},'Nothing logged on this day.'),
       h('button',{type:'button',class:'txtb','data-f':'add',style:'width:100%;height:44px;margin-top:10px',onclick:()=>openCash('in',null,C.day)},'+ Add for this day'));
   }
@@ -195,14 +243,41 @@ function drawCashCal(){
   if(outs)parts.push(h('span',{},'Tip outs ',h('b',{},'\u2212'+fmt(outs))));
   C.box.replaceChildren(
     h('div',{class:'ccnav'},arrow('prev','Previous month','\u2039',-1),h('b',{'aria-live':'polite'},MONTHS[C.m]+' '+C.y),arrow('next','Next month','\u203a',1,key>=nowM)),
-    h('div',{class:'stats'},stat('Earned',cashNeg(total),total<0),stat('Daily avg',worked.length?cashNeg(Math.round(total/worked.length)):'\u2013',worked.length&&total<0),stat('Worked',worked.length+(worked.length===1?' day':' days'))),
+    h('div',{class:'stats ccstats'},stat('Earned',cashNeg(total),total<0),stat('Per hour',cashRate(pay.rate),pay.rate<0),stat('Daily avg',worked.length?cashNeg(Math.round(total/worked.length)):'\u2013',worked.length&&total<0),stat('Worked',worked.length+(worked.length===1?' day':' days')+(pay.min?', '+hrsText(pay.min):''))),
     ...(parts.length?[h('div',{class:'ccparts'},parts)]:[]),
     h('div',{class:'dow'},['S','M','T','W','T','F','S'].map(d=>h('div',{},d))),h('div',{class:'days'},cells),day,
     ...(best&&!C.day?[h('div',{class:'hint',style:'text-align:center'},'Best day: '+dayLabel(best)+', '+fmt(by[best].v))]:[]),
+    payCard(C,key,today,worked.length-pay.n),
     h('div',{class:'lbl',style:'margin:18px 0 8px'},C.y+': '+cashNeg(Object.values(year).reduce((a,b)=>a+b,0))),
     h('div',{class:'year',style:'margin-top:0'},MONTHS.map((n,i)=>{const k=C.y+'-'+pad(i+1);return h('button',{type:'button','data-f':'m'+i,class:'ym'+(i===C.m?' cur':''),'aria-label':n+(year[k]?', '+cashNeg(year[k]):''),...(k>nowM?{disabled:''}:{}),onclick:()=>to(C.y,i)},h('span',{},n.slice(0,3)),h('small',{},year[k]?cashTiny(year[k]):'\u2013'))})),
     h('div',{class:'hint',style:'text-align:center;margin-top:12px'},'Tips, commission and cash jobs, less tip outs. The average is per day worked. ',cashWho()));
   if(focus){const f=C.box.querySelector('[data-f="'+focus+'"]');if(f)f.focus({preventScroll:true})}
+}
+/* the day's hours, under its total */
+function hoursRow(d){
+  const m=hrsOn(d),r=cashPay(x=>x===d);
+  return h('button',{type:'button',class:'cchrs','data-f':'hrs',onclick:()=>openHours(d)},h('span',{class:'cashic'},'\ud83d\udd52'),h('span',{},m?hrsText(m)+' worked':'Add hours worked'),h('b',{},m?cashRate(r.rate):'+'));
+}
+/* pay per hour by week, month or day of the week */
+function payCard(C,key,today,left){
+  const md=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}),rows=[];let note='';
+  if(C.by==='week'){
+    const end=new Date(C.y,C.m+1,0);                                  // whole weeks, Sunday to Saturday, even where they cross into another month
+    for(let s=new Date(C.y,C.m,1-new Date(C.y,C.m,1).getDay());s<=end;s=new Date(s.getFullYear(),s.getMonth(),s.getDate()+7)){
+      const a=ymd(s),b=ymd(new Date(s.getFullYear(),s.getMonth(),s.getDate()+6));if(a<=today)rows.push([md(a)+' \u2013 '+md(b),cashPay(d=>d>=a&&d<=b)])}
+    note='Weeks run Sunday to Saturday.';
+  }else if(C.by==='month')MONTHS.forEach((n,i)=>{const k=C.y+'-'+pad(i+1);if(k<=today.slice(0,7))rows.push([n,cashPay(d=>d.startsWith(k))])});
+  else{
+    const from=cashDay(89);['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].forEach((n,i)=>rows.push([n,cashPay(d=>d>=from&&d<=today&&new Date(d+'T12:00').getDay()===i)]));
+    note='From the last 90 days.';
+  }
+  const some=rows.filter(r=>r[1].n),mx=Math.max(1,...some.map(r=>r[1].rate)),top=some.length>1?Math.max(...some.map(r=>r[1].rate)):null;
+  const tab=(k,n)=>h('button',{type:'button','data-f':'by-'+k,class:C.by===k?'on':'','aria-pressed':String(C.by===k),onclick:()=>{C.by=k;drawCashCal()}},n);
+  return h('div',{class:'ccpay'},h('div',{class:'lbl',style:'margin-bottom:8px'},'Pay per hour'),
+    h('div',{class:'seg'},tab('week','Weeks'),tab('month','Months'),tab('dow','Weekdays')),
+    some.length?some.map(([n,p])=>h('div',{class:'ccrate'+(p.rate===top?' best':'')},h('span',{},n,h('small',{},hrsText(p.min)+' over '+p.n+(p.n===1?' day':' days'))),h('b',{class:p.rate<0?'down':''},cashRate(p.rate)),h('i',{},h('i',{style:'width:'+Math.max(0,Math.round(p.rate/mx*100))+'%'}))))
+      :h('div',{class:'hint'},'Tap a day and add the hours you worked to see this.'),
+    h('div',{class:'hint'},(note?note+' ':'')+'Only days with hours logged count toward pay per hour.'+(C.by==='week'&&left>0&&hrsAll().length?' '+left+(left===1?' day you worked in ':' days you worked in ')+MONTHS[C.m]+(left===1?' has':' have')+' no hours, so '+(left===1?'it is':'they are')+' left out.':'')));
 }
 $('t-cash').onclick=()=>go('cash');
 showPage(location.hash.slice(1));renderCash();
