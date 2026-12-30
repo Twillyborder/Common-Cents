@@ -269,39 +269,47 @@ function fundBase(d){
       h('div',{class:'hint'},'Basics like groceries and gas count as fixed costs. To change something here, edit it in '+rg.when.replace(' so far','')+' on the Calendar tab.')));
 }
 const fundHint=(k,d)=>h('div',{class:'hint'},'This turns green when what\u2019s saved reaches '+(k==='first'?'$1,000.':d.guess?'a goal you pick. Set one on the Goals tab, or log your fixed costs to see 3 to 6 months.':d.rg&&!d.set?'the goal you pick. Until you pick one, that\u2019s 6 months.':'the goal.')+' If it drops below, it goes back to not done.');
-/* the full fund, opened: the range from what was logged, and a tap to make 3, 4, 5 or 6 months the goal */
-function fundPick(d,onPick){
-  const rg=d.rg,ours=d.view==='joint',out=[fundBase(d)];
+/* the full fund, opened: the range from what was logged, and 3, 4, 5 or 6 months to choose from. A tap is the whole choice: it is saved right away,
+   so what is lit up is always the goal the step goes by */
+function fundPick(d){
+  const rg=d.rg,out=[fundBase(d)];
   if(!d.canPick)return out;
-  const now=d.set?d.full:0,row=h('div',{class:'ef-row',role:'group','aria-label':'How many months to save'});
-  let n=[3,4,5,6].find(x=>rg.to(x)===now)||(now?0:3);
-  const b=h('button',{type:'button',class:'txtb gwide ef-go',onclick:()=>{
-    const t=rg.to(n),g=d.goalReal&&state.goals[d.goalReal.id];closeStep();
-    if(!g){startFund(t);return}
-    const put=c=>{const x=state.goals[g.id];if(!x)return;state.goals[g.id]={...x,target:c};persistGoal(state.goals[g.id]);render()};
-    put(t);toast(g.name+' goal is now '+fmtD(t/100),()=>put(g.target))}});
-  const tiles=[3,4,5,6].map(x=>h('button',{type:'button',onclick:()=>{n=x;draw();onPick(x)}},h('b',{},fmtD(rg.to(x)/100)),h('small',{},x+' months')));
-  const draw=()=>{tiles.forEach((t,i)=>{const on=n===i+3;t.className=on?'on':'';t.setAttribute('aria-pressed',String(on))});b.hidden=!n||rg.to(n)===now;if(n)b.textContent='Make '+fmtD(rg.to(n)/100)+(ours?' our goal':' my goal')};
-  row.append(...tiles);draw();return[...out,row,b];
+  const now=d.set?d.full:0;
+  return[...out,h('div',{class:'ef-h'},now?(d.view==='joint'?'Our goal':'Your goal'):'Pick '+(d.view==='joint'?'our':'your')+' goal'),h('div',{class:'ef-row',role:'group','aria-label':'How many months to save'},[3,4,5,6].map(x=>{const on=rg.to(x)===now;
+    return h('button',{type:'button',class:on?'on':'','aria-pressed':String(on),'data-m':x,onclick:()=>{if(!on)fundGoalTo(d,rg.to(x),x)}},h('b',{},fmtD(rg.to(x)/100)),h('small',{},x+' months'))}))];
+}
+const fundNew=(d,target,saved)=>({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'Emergency fund',target,saved,date:'',who:d.view==='joint'?'shared':myPerson().id,created:Date.now()});
+const fundPut=x=>{state.goals[x.id]=x;persistGoal(x)};
+/* the window stays open with the new goal in it, and an amount that was typed but not saved yet stays in its box */
+function fundGoalTo(d,target,n){
+  if(!fReady()){toast('Still loading your budget. Try again in a moment.');return}
+  const old=d.goalReal&&state.goals[d.goalReal.id],g=old?{...old,target}:fundNew(d,target,0),am=$('fund-amt'),typed=am&&am.value!==am.defaultValue?am.value:null,top=fdOv?fdOv.firstChild.scrollTop:0;
+  fundPut(g);render();openStep('full');
+  if(typed!==null&&$('fund-amt'))$('fund-amt').value=typed;
+  fdOv.firstChild.scrollTop=top;const b=fdOv.querySelector('[data-m="'+n+'"]');if(b)b.focus({preventScroll:true});
+  toast(g.name+' goal is now '+fmtD(target/100),()=>{
+    const open=!!fdOv&&!!$('fund-amt'),x=state.goals[g.id];
+    if(!old){delete state.goals[g.id];removeGoal(g.id)}else if(x)fundPut({...x,target:old.target});
+    render();if(open)openStep('full');
+  });
 }
 /* the first $1,000 and the full fund, opened: how close it is, and a box to update it. The amount is the emergency goal's own total, so the Goals tab always agrees.
    what the money is heading for: $1,000, the goal's amount, or with only a range 3 months and then 6 */
 const fundAim=(k,d,saved)=>k==='first'?FFUND:d.rg&&!d.set&&saved>=d.rg.to(3)?Math.max(d.rg.to(6),FFUND*3):d.full;
 function fundTrack(k,d,s){
-  if(k==='first'&&s.done)return{out:[h('div',{class:'lm-c'},h('div',{class:'fd-chk'},h('span',{'aria-hidden':'true'},'\u2713'),'Checked off'),h('small',{},d.view==='joint'?'We\u2019ve saved':'You\u2019ve saved'),h('b',{},'$1,000'),
-    h('div',{class:'bar'},h('i',{style:'width:100%;background:var(--ok)'}))),h('div',{class:'hint'},'The rest of '+(d.view==='joint'?'our':'your')+' emergency savings is on the Full emergency fund step.')],pick:()=>{}};   // the whole amount belongs to that step
+  if(k==='first'&&s.done)return[h('div',{class:'lm-c'},h('div',{class:'fd-chk'},h('span',{'aria-hidden':'true'},'\u2713'),'Checked off'),h('small',{},d.view==='joint'?'We\u2019ve saved':'You\u2019ve saved'),h('b',{},'$1,000'),
+    h('div',{class:'bar'},h('i',{style:'width:100%;background:var(--ok)'}))),h('div',{class:'hint'},'The rest of '+(d.view==='joint'?'our':'your')+' emergency savings is on the Full emergency fund step.')];   // the whole amount belongs to that step
   const ours=d.view==='joint',sv=d.saved,aim=fundAim(k,d,sv),left=aim-sv,rg=k==='full'&&d.rg,mo=rg?Math.floor(sv/rg.m*10)/10:0;
-  const goal='The goal is '+fmtD(aim/100)+(rg&&!d.set?aim===rg.to(3)?' for 3 months':' for 6 months':'')+'.';
+  const at=rg&&[3,4,5,6].find(x=>rg.to(x)===aim),goal='The goal is '+fmtD(aim/100)+(at?' for '+at+' months':'')+'.',
+    togo=rg&&!d.set?' to go to '+(aim===rg.to(3)?3:6)+' months, '+fmtD(aim/100)+'.'+(d.canPick?' Pick your goal below.':''):' to go. '+goal;   // no goal picked yet, so don't say there is one
   const out=[h('div',{class:'lm-c'},s.done?h('div',{class:'fd-chk'},h('span',{'aria-hidden':'true'},'\u2713'),'Checked off'):null,h('small',{},ours?'We\u2019ve saved':'You\u2019ve saved'),h('b',{},fmt(sv)),
     h('div',{class:'bar'},h('i',{style:'width:'+fCap(sv/aim*100)+'%;background:var(--ok)'})),
-    h('small',{},k==='full'&&d.guess&&left<=0?'A good start. Pick your goal next.':left<=0?(k==='full'?'Fully funded. '+goal:'You reached $1,000'):fmt(left)+' to go. '+goal),
+    h('small',{},k==='full'&&d.guess&&left<=0?'A good start. Pick your goal next.':left<=0?(k==='full'?'Fully funded. '+goal:'You reached $1,000'):fmt(left)+togo),
     mo>=.1?h('small',{style:'display:block'},'Covers about '+mo+(mo===1?' month':' months')+' at '+fmtD(rg.m/100)+' a month'):null)];
-  const none={out,pick:()=>{}};
-  if(!d.canPick){out.push(h('div',{class:'hint'},ours?'This comes from the emergency goals on the Goals tab.':'This is a shared goal, so change it on the Together tab.'));return none}
+  if(!d.canPick){out.push(h('div',{class:'hint'},ours?'This comes from the emergency goals on the Goals tab.':'This is a shared goal, so change it on the Together tab.'));return out}
   const am=h('input',{class:'money',inputmode:'decimal',placeholder:'$0.00',id:'fund-amt',autocomplete:'off'}),er=h('div',{class:'err',role:'alert'}),say=h('div',{class:'hint'});
-  let months=0;   // the tile that was tapped
-  /* a new goal is for the months picked, or the most months the amount already covers */
-  const target=c=>k==='first'||d.guess?FFUND:rg?rg.to(months||[6,5,4].find(x=>c>=rg.to(x))||3):d.full;
+  /* a new goal is for the most months the amount already covers */
+  const target=c=>k==='first'||d.guess?FFUND:rg?rg.to([6,5,4].find(x=>c>=rg.to(x))||3):d.full;
   const tell=()=>{const c=parseMoney(am.value);say.textContent=d.goalReal?'This updates '+d.goalReal.name+' on the Goals tab too.':'This starts an Emergency fund goal of '+fmtD(target(c>0?c:0)/100)+' on the Goals tab.'+(solo()?'':' Everyone in this budget can see goals.')};
   if(sv)am.value=(sv/100).toFixed(2);am.oninput=()=>{er.textContent='';tell()};tell();
   const save=e=>{
@@ -311,15 +319,14 @@ function fundTrack(k,d,s){
     fundSave(k,d,c,target(c));
   };
   out.push(h('form',{class:'lm-f',onsubmit:save},h('label',{for:'fund-amt'},'Saved so far'),h('div',{},am,h('button',{type:'submit',class:'addbtn'},'Save')),er),say);
-  return{out,pick:n=>{months=n;tell()}};
+  return out;
 }
 function fundSave(k,d,c,target){
   const old=d.goalReal&&state.goals[d.goalReal.id];
-  const g=old?{...old,saved:c-goalLinked(old)}:{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'Emergency fund',target,saved:c,date:'',who:d.view==='joint'?'shared':myPerson().id,created:Date.now()};
-  const put=x=>{state.goals[x.id]=x;persistGoal(x)},left=(old?fundAim(k,d,c):target)-c;
-  put(g);closeStep();render();
+  const g=old?{...old,saved:c-goalLinked(old)}:fundNew(d,target,c),left=(old?fundAim(k,d,c):target)-c;
+  fundPut(g);closeStep();render();
   toast(k==='full'&&d.guess?'Saved':left>0?'Saved. '+fmt(left)+' to go.':k==='first'?'You reached $1,000':'Your emergency fund is fully funded',()=>{
-    if(!old){delete state.goals[g.id];removeGoal(g.id)}else if(state.goals[g.id])put({...state.goals[g.id],saved:old.saved||0});
+    if(!old){delete state.goals[g.id];removeGoal(g.id)}else if(state.goals[g.id])fundPut({...state.goals[g.id],saved:old.saved||0});
     render();
   });
 }
@@ -333,7 +340,7 @@ function openStep(k){
   closeStep();blurNow();const d=viewData();if(d.shut)return;if(d.view!=='me'){openOther(d,k);return}
   const s=d.S[k],kids=[],wide='width:100%;margin-top:12px',go2=p=>()=>{closeStep();go(p)};
   const lim=LMK.includes(k);if(lim)kids.push(...lmSheet(k,d));
-  const track=k==='full'||k==='first'?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
+  const track=k==='full'||k==='first'?fundTrack(k,d,s):null;if(track)kids.push(...track);
   if(k==='match'){
     if(s.done)kids.push(h('div',{class:'fd-chk',style:'margin-top:14px'},h('span',{'aria-hidden':'true'},'\u2713'),'You get the whole match'));
     if(kpOf(d.F))kids.push(kpRow(()=>openStep('match'),true));
@@ -344,7 +351,7 @@ function openStep(k){
   if((s.done&&!track&&k!=='match')||(!s.done&&!lim&&!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));
   if(k==='debt'&&d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
   if(k==='debt')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what I owe'));
-  const pick=k==='full'&&!s.done&&d.rg;if(pick)kids.push(...fundPick(d,track.pick));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
+  const pick=k==='full'&&d.rg;if(pick)kids.push(...fundPick(d));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
   if((k==='first'||k==='full')&&!s.done&&!(track&&!d.g)&&!(pick&&d.canPick&&!d.set))kids.push(h('button',{type:'button',class:track&&d.canPick?'txtb gwide':'addbtn',style:wide,onclick:()=>{closeStep();if(d.g)go('goals');else startFund(k==='first'?FFUND:d.full)}},d.g?'Add to '+d.g.name:'Start an emergency fund goal'));
   const calc=FCALC.includes(k),auto=FNUM.includes(k)||(k==='debt'&&d.D.length>0);   // the numbers decide these
   if((k==='first'||k==='full')&&!s.done)kids.push(fundHint(k,d));
@@ -365,7 +372,7 @@ function stepSheet(s,kids){
 /* a step on the Together tab, or on someone else's, which can only be looked at */
 function openOther(d,k){
   const s=d.S[k],wide='width:100%;margin-top:12px',kids=[],go2=p=>()=>{closeStep();go(p)};
-  const track=d.view==='joint'&&(k==='full'||k==='first')?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
+  const track=d.view==='joint'&&(k==='full'||k==='first')?fundTrack(k,d,s):null;if(track)kids.push(...track);
   if(!s.done&&!track&&!s.parts&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
   if(d.view==='other'){kids.push(h('div',{class:'sub'},s.done?'Done':s===d.cur?fStatus(d,s):'Not yet'),h('div',{class:'hint'},'Only '+d.p.name+' can change this.'));stepSheet(s,kids);return}
   if(s.parts){
@@ -382,7 +389,7 @@ function openOther(d,k){
     kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what we owe'));
   }
   const fund=k==='first'||k==='full',auto=fund||(k==='debt'&&d.D.length>0);
-  const pick=k==='full'&&!s.done&&d.rg;if(pick)kids.push(...fundPick(d,track.pick));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
+  const pick=k==='full'&&d.rg;if(pick)kids.push(...fundPick(d));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
   if(fund&&!s.done&&!(track&&!d.g)&&!(pick&&d.canPick&&!d.set))kids.push(h('button',{type:'button',class:track&&d.canPick?'txtb gwide':'addbtn',style:wide,onclick:()=>{closeStep();if(d.goalReal)go('goals');else startFund(k==='first'?FFUND:d.full)}},d.goalReal?'Add to our savings':'Start an emergency fund goal'));
   if((k==='first'||k==='full')&&!s.done)kids.push(fundHint(k,d));
   if(!s.done&&!auto)kids.push(h('button',{type:'button',class:fund||k==='debt'?'txtb gwide':'addbtn',style:wide,onclick:()=>markJoint(k,true)},k==='debt'?'We don\u2019t owe anything':k==='harvest'?'We\u2019ve retired':'We\u2019ve done this'));
