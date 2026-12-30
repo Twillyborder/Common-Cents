@@ -22,7 +22,7 @@ export function sampleDocs(){
 }
 
 export class Neon{
-  constructor(){this.users={};this.houses={};this.signedIn=null;this.unknown=[]}
+  constructor(){this.users={};this.houses={};this.signedIn=null;this.inbox=[];this.settings=null;this.unknown=[]}
   addUser(id,name,email,password,ok=true){return this.users[email]={id,name,email,password,emailVerified:ok,createdAt:'2027-04-20T15:00:00Z'}}
   addHouse(id,owner,docs={}){return this.houses[id]={id,name:'My budget',owner,personal:true,code:'TESTCODE'+id,docs:new Map(Object.entries(docs).map(([k,data])=>[k,{data,updated_at:'t0'}]))}}
   saved(kind,test){return Object.values(this.houses).flatMap(h=>[...h.docs]).some(([k,r])=>k.startsWith(kind+'/')&&test(r.data))}
@@ -52,7 +52,11 @@ export class Neon{
       case'POST /rpc/ensure_personal_household':{
         const have=Object.values(this.houses).find(h=>h.owner===this.signedIn.id),h=have||this.addHouse('h'+this.signedIn.id,this.signedIn.id);
         return{body:[{pid:h.id,is_new:!have}]}}
-      case'GET /spend_keys':case'GET /bank_inbox':case'GET /bank_settings':case'GET /bank_connections':case'GET /subscriptions':return{body:[]};
+      case'GET /spend_keys':case'GET /bank_connections':case'GET /subscriptions':return{body:[]};
+      case'GET /bank_inbox':return{body:this.inbox.filter(x=>x.status==='new')};
+      case'PATCH /bank_inbox':this.inbox.forEach(x=>{if(q.get('id').includes('"'+x.id+'"'))x.status=data.status});return{status:204,body:null};
+      case'GET /bank_settings':return{body:this.settings?[this.settings]:[]};
+      case'POST /bank_settings':this.settings={household_id:null,auto_log:false,rules:{},...this.settings,...data};return{status:201,body:null};
     }
     if(url.pathname.endsWith('/docs')){
       if(method==='POST'){
