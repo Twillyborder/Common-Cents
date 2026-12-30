@@ -1,5 +1,5 @@
 /* Your field: the money steps from a first $1,000 to retirement, drawn as land that turns green as you finish them.
-   What is stored: nwPerson().field = {start, done:{step: day}, debtFirst, put} (put is for limits.js). It sits beside net worth, so in a shared budget it stays in your own
+   What is stored: nwPerson().field = {start, done:{step: day}, debtFirst, put, pay} (put and pay are for limits.js and paycheck.js, and can be there before the field is started). It sits beside net worth, so in a shared budget it stays in your own
    private one. Progress is never stored: debts come from Payoffs, emergency savings from the goal with "emergency" or "rainy day" in its name.
    With more than one person, each tab has its own field. Yours is private until you share it: sharing puts person.fs = {o, done, cur, pc} in the
    shared budget, which is only steps and percentages, never an amount. Together is the whole household: debts and savings already in the shared budget,
@@ -86,7 +86,7 @@ function markJoint(k,on){
 const fName=k=>(FJOINT[k]&&fView()==='joint'&&FJOINT[k].n)||FSTEPS[k].n;
 const fCap=v=>Math.max(0,Math.min(100,v));
 function fieldData(){
-  const P=nwPerson(),F=P&&P.field||null,done=(F&&F.done)||{},debts=P?fDebts(P):[],g=P?fFundGoal(P):null,saved=g?gSaved(g):0;
+  const P=nwPerson(),F=P&&P.field&&P.field.start?P.field:null,done=(F&&F.done)||{},debts=P?fDebts(P):[],g=P?fFundGoal(P):null,saved=g?gSaved(g):0;
   const D=debts.map(p=>{const left=leftOf(p);return{name:p.name,left,total:p.total,pc:left<=0?100:Math.min(99,fCap((p.total-left)/p.total*100)),id:p.id}});
   const owed=D.reduce((s,d)=>s+d.left,0),tot=D.reduce((s,d)=>s+d.total,0),ft=fFull(g?g.target||0:0,solo()?'all':myPerson().id),full=ft.full;
   const S={};Object.keys(FSTEPS).forEach(k=>{S[k]={k,...FSTEPS[k],done:!!done[k],pc:done[k]?100:0}});

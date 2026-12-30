@@ -11,7 +11,7 @@ const GD_TXT={
     tip:'Moving money to savings counts. Log it on the day you move it.'},
   invest:{r:'about 10%',t:'Money you\u2019re growing for the long run.',
     yes:['Retirement accounts, like an IRA','Index funds, stocks and other investments','College savings'],
-    tip:'If your 401(k) comes out before you\u2019re paid, don\u2019t log it. Your income here is take-home pay.'}
+    tip:'If your 401(k) comes out before you\u2019re paid, don\u2019t log it here. Tap Investing, then add it under 401(k) from your paycheck. Your income in Sown is take-home pay.'}
 };
 let gdOv=null;
 function closeGuide2(){if(gdOv){gdOv.remove();gdOv=null}removeEventListener('keydown',gdKey)}
