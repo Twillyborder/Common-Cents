@@ -489,3 +489,68 @@ test('a purchase pays the nearest every-2-weeks repeat',async({page,neon})=>{
   expect(ids).toEqual(['r-x-2027-10-25','r-x-2027-11-08','r-x-2027-11-08','r-x-2027-11-22']);
   expect(await page.evaluate(()=>billIdFor({id:'x'},'2027-11-09'))).toBe('r-x-2027-11');
 });
+
+/* the full emergency fund: a range from logged fixed costs */
+const fundField={start:'2027-01-02',done:{first:'2027-02-01',match:'2027-02-01',debt:'2027-03-01'}};
+const fixedIn=(month,cents,who='a')=>({['expense/f-'+month+who]:{id:'f-'+month+who,name:'Rent',cents,group:'fixed',who,date:month+'-01',created:1}});
+const fundGoal=(o={})=>({'goal/ef':{id:'ef',name:'Emergency fund',target:100000,saved:100000,who:'a',created:2,...o}});
+const openFund=async(page,neon,more,cfg={})=>{
+  const docs=sampleDocs(),blank=Object.fromEntries(Object.keys(docs).filter(k=>k.startsWith('expense/')).map(k=>[k,{...docs[k],group:'spend',need:false}]));
+  await withBills(page,neon,[],{...blank,'cfg/main':{...docs['cfg/main'],...cfg},'cfg/cash-nw':{...docs['cfg/cash-nw'],field:fundField},'payoff/p1':{...docs['payoff/p1'],bal:0,paid:1200000},...more});
+  await tab(page,'Plan');await page.locator('#fieldcard').click();
+};
+const step=page=>page.getByRole('dialog',{name:/emergency fund/i});
+
+test('the full emergency fund offers 3 to 6 months of logged fixed costs',async({page,neon})=>{
+  await openFund(page,neon,{...fixedIn('2027-03',200000),...fixedIn('2027-04',90000),...fundGoal()});
+  await expect(page.locator('#fieldbox .fd-p')).toHaveText('Your range: $6,000 to $12,000');
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  await expect(step(page)).toContainText('From the $2,000 in fixed costs you logged in March.');
+  await step(page).getByRole('button',{name:'6 months'}).click();
+  await step(page).getByRole('button',{name:'Make $12,000 my goal'}).click();
+  await expect(page.locator('#fieldbox .fd-p')).toHaveText('$1,000 of $12,000');
+  await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.target===1200000&&g.saved===100000)).toBe(true);
+  await page.getByRole('button',{name:'Undo'}).click();
+  await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.target===100000)).toBe(true);
+});
+
+test('with no emergency goal, picking an amount starts one',async({page,neon})=>{
+  await openFund(page,neon,fixedIn('2027-04',201234));
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  await expect(step(page)).toContainText('logged in April so far.');
+  await step(page).getByRole('button',{name:'4 months'}).click();
+  await step(page).getByRole('button',{name:'Make $8,050 my goal'}).click();
+  await expect(page.locator('#g-name')).toHaveValue('Emergency fund');
+  await expect(page.locator('#g-target')).toHaveValue('8050.00');
+});
+
+test('savings only finish the full fund by themselves at 6 months, or at the amount picked',async({page,neon})=>{
+  await openFund(page,neon,{...fixedIn('2027-03',200000),...fundGoal({saved:700000})});
+  await expect(page.locator('#fieldbox .fd-h')).toHaveText('Full emergency fund');
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  await step(page).getByRole('button',{name:'Make $6,000 my goal'}).click();
+  await expect(page.locator('#fieldbox .fd-h')).toHaveText('Max your Roth IRA');
+});
+
+test('with almost no fixed costs logged, the fund goes by the budget as before',async({page,neon})=>{
+  await openFund(page,neon,{...fixedIn('2027-03',5000),...fundGoal()});
+  await expect(page.locator('#fieldbox .fd-p')).toHaveText('$1,000 of $6,300');
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  await expect(step(page).locator('.ef-r')).toHaveCount(0);
+  await expect(step(page).getByRole('button',{name:'Add to Emergency fund'})).toBeVisible();
+});
+
+test('Together uses everyone\u2019s fixed costs, and a shared goal is only changed there',async({page,neon})=>{
+  const people=[{id:'a',name:'Maya',income:420000},{id:'b',name:'Lee',income:300000}];
+  await openFund(page,neon,{...fixedIn('2027-03',200000),...fixedIn('2027-03',100000,'b'),...fundGoal({who:'shared'})},{people,links:{u1:'a',u2:'b'},jointField:{done:{first:'2027-02-01',debt:'2027-02-01'}}});
+  const at=n=>page.evaluate(id=>{scope=id;scopeTouched=true;render()},n);
+  await at('a');await page.evaluate(()=>openStep('full'));
+  await expect(step(page)).toContainText('$6,000 to $12,000');
+  await expect(step(page).locator('.ef-row')).toHaveCount(0);
+  await step(page).getByRole('button',{name:'Close'}).click();
+  await at('all');await page.evaluate(()=>openStep('full'));
+  await expect(step(page)).toContainText('Our range$9,000 to $18,000From the $3,000 in fixed costs we logged in March.');
+  await step(page).getByRole('button',{name:'5 months'}).click();
+  await step(page).getByRole('button',{name:'Make $15,000 our goal'}).click();
+  await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.target===1500000&&g.who==='shared')).toBe(true);
+});
