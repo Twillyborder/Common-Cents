@@ -74,6 +74,10 @@ Enter age, assets and debts to see where your net worth ranks among US families 
 - Rank > Net worth: age, assets and net worth are private, kept in your own budget in a record only you can open (`cfg/cash-nw`). In a shared budget, **Show my net worth** shares totals there, off unless you turn it on. Older versions kept them in the budget's settings; the app moves them the first time you open it.
 - Rank > Credit: type in a credit score from any free app and see it over time. Scores are kept in your own private budget, never in a shared one.
 
+## Tips and commission calendar
+
+Cash > **View calendar**, or the link under Monthly income on Budget > Overview, shows what was earned each day: tips, commission and cash jobs, less tip outs. Tap a day to see, add or fix entries, or a month below to open it. It reads the same private cash log, so in a shared budget each person sees only their own.
+
 ## Instant alerts
 
 Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private link in the app. The screen also shows what last arrived from their phone.

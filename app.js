@@ -1985,7 +1985,8 @@ function renderIncome(){
   let box=$('incline');
   if(!box){const t=document.querySelector('#p-budget .tot');if(!t)return;box=h('div',{id:'incline',class:'incline'});t.before(box)}
   const inc=income(scope);
-  box.replaceChildren(h('span',{},'Monthly income ',h('b',{},fmt(inc))),h('button',{type:'button',class:'link',onclick:openIncome},'\u270f\ufe0f Edit income'));
+  box.replaceChildren(h('span',{},'Monthly income ',h('b',{},fmt(inc))),h('button',{type:'button',class:'link',onclick:openIncome},'\u270f\ufe0f Edit income'),
+    ...(scope==='all'||scope===myPerson().id?[h('button',{type:'button',class:'link cc-open',onclick:()=>openCashCal()},'\ud83d\udcc5 '+(solo()?'Tips':'My tips')+' and commission calendar')]:[]));   // your own private log, so never on someone else's tab
 }
 
 
