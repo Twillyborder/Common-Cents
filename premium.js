@@ -84,16 +84,16 @@ function learn(x,c){
 /* a repeating bill in the budget that this purchase is paying */
 const labelKeys=x=>{const r=ruleOf(x);return[ruleKey(x.name),r&&r.n?ruleKey(r.n):'']};
 const billOf=x=>(state.cfg.bills||[]).find(b=>labelKeys(x).includes(ruleKey(b.name)));
-const billExpId=(b,x)=>'r-'+b.id+'-'+x.tx_date.slice(0,7);
+const billExpId=(b,x)=>billIdFor(b,x.tx_date);
 const sameName=(x,e)=>labelKeys(x).includes(ruleKey(e.name));
-/* already in the budget: this month's copy of the same bill, or the same amount typed in within 3 days */
+/* already in the budget: this month's (or week's) copy of the same bill, or the same amount typed in within 3 days */
 function twin(x,list){
   const b=billOf(x),paid=b&&list.find(e=>e.id===billExpId(b,x));if(paid)return paid;
   const t=new Date(x.tx_date+'T12:00').getTime();
   return list.find(e=>!e.bank&&e.cents===x.cents&&e.date&&Math.abs(new Date(e.date+'T12:00').getTime()-t)<=3*864e5);
 }
 function toExpense(x,c){
-  const b=billOf(x),pays=b&&!state.expenses[billExpId(b,x)]?b:null;   // paying a bill takes that bill's place for the month, so it can't be counted twice
+  const b=billOf(x),pays=b&&!state.expenses[billExpId(b,x)]?b:null;   // paying a bill takes that bill's place for the month or week, so it can't be counted twice
   const e={id:pays?billExpId(b,x):'bk-'+x.id,...(pays?{bill:b.id}:{}),name:c.n,cents:x.cents,group:c.g,who:c.w,date:x.tx_date,created:Date.now(),bank:true};
   if(c.t)e.tag=c.t;setGroup(e,c.g);setPay(e,c.p!==undefined?c.p:guessPay(c.n));stampSplit(e);return e;
 }
@@ -126,7 +126,7 @@ const addAll=()=>review(async()=>{
   toast(list.length+(list.length===1?' expense':' expenses')+' added');
 });
 /* automatic logging: only fixed expenses that repeat, only into the budget you chose.
-   That means a store you marked "happens every month", or one that pays a fixed bill already in the budget.
+   That means a store you marked "this repeats", or one that pays a fixed bill already in the budget.
    Everything else waits for you to pick where it goes. */
 const repeats=()=>Object.entries(PM.set.rules).filter(([k,r])=>k!=='*'&&r&&r.r&&r.g==='fixed');
 const mayAuto=x=>{const r=ruleOf(x),b=billOf(x);return!!(r&&r.r&&r.g==='fixed')||!!(b&&b.group==='fixed'&&(!r||r.g==='fixed'))};
@@ -173,7 +173,7 @@ function openPop(x,count){
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},togName()));if(who)who.value=c.w;
   const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
   const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
-  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
+  const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'This repeats'),h('small',{},'Every week, every month or any other time. From now on, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
   const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
   if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
   const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};
@@ -234,7 +234,7 @@ function renderPremCard(){
       c.status==='reconnect'?btn('Sign in','Linking\u2026',()=>premDo('Linking\u2026',()=>PM.api.connect(c.id)),'txtb'):null,
       btn('Remove','Removing\u2026',()=>askConfirm('Remove '+c.institution+'?','Expenses already in your budget stay. Transactions waiting for review are deleted.',()=>premDo('Removing\u2026',()=>PM.api.disconnect(c.id))),'txtb'))),
     PM.conns.length?h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeating fixed expenses for me'),
-      h('small',{},auto.checked?'Only fixed expenses you marked \u201cHappens every month\u201d. Everything else pops up for you to sort.':other&&PM.set.auto_log?'Currently logging into \u201c'+other+'\u201d. Turn on to use this budget instead.':'Off: every expense pops up, with repeats already filled in.'))):null,
+      h('small',{},auto.checked?'Only fixed expenses you marked \u201cThis repeats\u201d. Everything else pops up for you to sort.':other&&PM.set.auto_log?'Currently logging into \u201c'+other+'\u201d. Turn on to use this budget instead.':'Off: every expense pops up, with repeats already filled in.'))):null,
     err,
     PM.conns.length<3?btn(PM.conns.length?'Link another bank':'Link your bank','Linking\u2026',()=>premDo('Linking\u2026',async()=>{await PM.api.connect();closeSettings();flowSec.budget='overview';go('budget')}),PM.conns.length?'txtb gwide':'addbtn'):null,
     DEMO&&PM.conns.length?btn('Pretend I just bought gas','Checking\u2026',()=>premDo('Checking\u2026',async()=>{await PM.api.later();closeSettings();flowSec.budget='overview';go('budget')}),'txtb gwide'):null,

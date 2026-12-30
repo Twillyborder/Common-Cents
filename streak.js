@@ -36,7 +36,7 @@ let bkOv=null,bkMode=null;
 /* delete right away and offer Undo, which puts the same entry back (and lets a recurring bill's month count again) */
 function deleteUndo(e){
   deleteExpense(e.id);
-  toast('Deleted '+e.name+' '+fmt(part(e))+(billOn(e)?'. It still repeats next month':''),()=>{
+  toast('Deleted '+e.name+' '+fmt(part(e))+(billOn(e)?'. It still repeats next '+(repeatOf(e).wk?'time':'month'):''),()=>{
     if((state.cfg.billSkip||[]).includes(e.id))setCfg({billSkip:state.cfg.billSkip.filter(x=>x!==e.id)});
     if(!state.expenses[e.id])addExpense(e)});
 }

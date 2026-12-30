@@ -524,7 +524,7 @@ function editRow(e){
   const tgI=h('input',{class:'full',value:e.tag||'',placeholder:'Tag (optional)',maxlength:'30','aria-label':'Tag',autocomplete:'off'}),tp=tagPick(tgI);
   const pyI=Object.keys(state.payoffs).length?paySelect(e.pay,{class:'full'}):null;
   const gp=goalPick(gS,e.goal);
-  const rp=repeatRow(billOn(e),()=>dI.value,billOn(e));dI.addEventListener('input',rp.draw);
+  const rp=repeatRow(()=>dI.value,repeatOf(e));dI.addEventListener('input',rp.draw);
   const er=h('div',{class:'err'}),was=e.who==='shared'?(e.pcts||null):undefined,sp=splitLine(wS,()=>parseMoney(amI.value)||0,was);amI.addEventListener('input',()=>sp.redraw());
   const save=()=>{
     const c=parseMoney(amI.value);
@@ -537,7 +537,7 @@ function editRow(e){
     if(sp.bad()){er.textContent='The split must add up to 100%.';return}
     if(n.who!=='shared'||e.who!=='shared'||!Array.isArray(n.split)||sp.own()!==was)stampSplit(n,sp.own());
     const [yy,mm]=n.date.split('-').map(Number);view=new Date(yy,mm-1,1);
-    const rep=repeatChange(n,rp.on(),sp.own());
+    const rep=repeatChange(n,rp.on(),sp.own(),rp.wk());
     state.expenses[e.id]=n;editingExp=null;persistExp(n);render();if(rep)rep();
   };
   return h('div',{class:'form card'},...[nmI,amI,dI,gS,gp.el,wS,sp.el,tgI,tp.el,rp.el,pyI,er].filter(Boolean),
@@ -934,7 +934,7 @@ $('form').addEventListener('submit',ev=>{
   setPay(e,$('f-pay').value);
   const [yy,mm]=date.split('-').map(Number);
   view=new Date(yy,mm-1,1);
-  setGroup(e,$('f-group').value);fGoal.put(e);const rep=repeatChange(e,fRep.on(),fSplit.own());
+  setGroup(e,$('f-group').value);fGoal.put(e);const rep=repeatChange(e,fRep.on(),fSplit.own(),fRep.wk());
   addExpense(e);toast((e.group==='save'||e.group==='invest'?'Added':'Expense added')+payNote(e)+goalNote(e));if(rep)rep();fRep.set(false);fGrpSet=false;$('f-group').value='spend';fGoal.draw('');
   fPayTouched=false;$('f-name').value='';$('f-amt').value='';$('f-tag').value='';fTag.draw();fSplit.reset();
   if(flowSec.budget==='add')flowOpen('budget','overview');
@@ -1498,28 +1498,24 @@ function toast(msg,undo){
 }
 const fixWho=w=>(w==='shared'&&!solo())||person(w)?w:myPerson().id;
 
-/* recurring bills: each bill posts one expense per month with a fixed id, so several devices never double-post */
+/* recurring bills: each bill posts one expense each time it is due (billTimes in bills.js) with a fixed id, so several devices never double-post */
 const bills=()=>state.cfg.bills||[];
 function billDate(b,key){const [y,m]=key.split('-').map(Number);return key+'-'+pad(Math.min(Math.max(1,b.day||1),new Date(y,m,0).getDate()))}
 function runBills(){
-  const today=ymd(new Date()),nowKey=ym(new Date()),skip=state.cfg.billSkip||[];let changed=false,asks=false;
+  const today=ymd(new Date()),skip=state.cfg.billSkip||[];let changed=false,asks=false;
   bills().forEach(b=>{
     if(b.off)return;
-    let [y,m]=(b.start||nowKey).split('-').map(Number);
-    for(let n=0;n<60;n++){
-      const key=y+'-'+pad(m);if(key>nowKey)break;
-      const id='r-'+b.id+'-'+key,date=billDate(b,key);
-      if(date<=today&&!state.expenses[id]&&!skip.includes(id)){
-        const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
-        if(!b.auto){e.ask=true;asks=true}
-        if(b.tag)e.tag=b.tag;if(typeof b.need==='boolean')e.need=b.need;if(b.goal)e.goal=b.goal;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
-        setPay(e,guessPay(e.name));
-        state.expenses[id]=e;persistExp(e);changed=true;
-      }
-      m++;if(m>12){m=1;y++}
+    for(const{id,date}of billTimes(b)){
+      if(!(date<=today))break;
+      if(state.expenses[id]||skip.includes(id))continue;
+      const e={id,name:b.name,cents:b.cents,group:b.group,who:fixWho(b.who),date,created:Date.now(),bill:b.id};
+      if(!b.auto){e.ask=true;asks=true}
+      if(b.tag)e.tag=b.tag;if(typeof b.need==='boolean')e.need=b.need;if(b.goal)e.goal=b.goal;stampSplit(e,b.pcts&&people().every(p=>p.id in b.pcts)?b.pcts:undefined);
+      setPay(e,guessPay(e.name));
+      state.expenses[id]=e;persistExp(e);changed=true;
     }
   });
-  if(changed){render();if(!asks)toast('Recurring bills added for this month')}   // otherwise billPop (bills.js) asks about them
+  if(changed){render();if(!asks)toast('Your repeating expenses that were due are added')}   // otherwise billPop (bills.js) asks about them
 }
 /* quick add: your most repeated expenses become one-tap buttons */
 function quickList(){
@@ -1623,7 +1619,7 @@ function openWizard(){
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(a.value);if(isNaN(c)||c<=0){er.textContent=unclear(a.value)?UNCLEAR:'Enter an amount greater than 0.';return}
         const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(n.value.trim()||'Expense').slice(0,80),cents:c,group:g.value,who:P.id,date:ymd(new Date()),created:Date.now()};
         view=new Date();view=new Date(view.getFullYear(),view.getMonth(),1);addExpense(e);s3()}},'Add expense'),skip)};
-  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'Add expenses as you spend, and switch on \u201cRepeats every month\u201d for bills. When you\u2019re ready, open Plan and set up your field.'),
+  const s3=()=>{step=2;shell(h('h2',{},'You\u2019re all set \ud83c\udf89'),h('p',{},'Add expenses as you spend, and switch on \u201cRepeats\u201d for bills and subscriptions. When you\u2019re ready, open Plan and set up your field.'),
     h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:finish},'Start budgeting'))};
   wizOv=h('div',{class:'ov',style:'z-index:45',role:'dialog','aria-label':'Welcome'},h('div',{class:'sheet wiz'}));
   document.body.append(wizOv);s0();
