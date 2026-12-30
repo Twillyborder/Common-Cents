@@ -579,7 +579,7 @@ test('the full emergency fund offers 3 to 6 months of logged fixed costs',async(
 
 test('with no emergency goal, picking an amount starts one',async({page,neon})=>{
   await openFund(page,neon,fixedIn('2027-04',201234));
-  await page.getByRole('button',{name:'Work on this step'}).click();
+  await page.evaluate(()=>openStep('full'));
   await expect(step(page)).toContainText('logged in April so far.');
   await step(page).getByRole('button',{name:'4 months'}).click();
   await step(page).getByRole('button',{name:'Make $8,050 my goal'}).click();
@@ -766,13 +766,22 @@ test('once it is done, the first $1,000 says just that, and the whole amount sta
   await expect(step(page).getByLabel('Saved so far')).toHaveValue('5000.00');
 });
 
-test('checking off the first $1,000 by hand leaves the saved total alone',async({page,neon})=>{
-  await openMap(page,neon,fundGoal({saved:40000}));
-  await lab(page,'First $1,000').click();
-  await first(page).getByRole('button',{name:'I\u2019ve done this'}).click();
-  await expect(lab(page,'First $1,000')).toContainText('$1,000 saved');
-  await page.evaluate(()=>openStep('full'));
-  await expect(step(page).getByLabel('Saved so far')).toHaveValue('400.00');
+test('the first $1,000 is green only while $1,000 is saved, even if it was marked done before',async({page,neon})=>{
+  await openMap(page,neon,{...fundGoal({saved:40000}),'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],field:{...early.field,done:{first:'2027-02-01'}}}});
+  const one=lab(page,'First $1,000'),save=async(name,v)=>{await page.evaluate(k=>openStep(k),name);const w=name==='first'?first(page):step(page);await w.getByLabel('Saved so far').fill(v);await w.getByRole('button',{name:'Save'}).click();await expect(w).toHaveCount(0)};
+  await expect(one).toContainText('You are here, 40%$400 of $1,000');
+  await one.click();
+  await expect(first(page).getByRole('button',{name:/done/i})).toHaveCount(0);
+  await expect(first(page)).toContainText('This turns green when what\u2019s saved reaches $1,000.');
+  await first(page).getByRole('button',{name:'Close'}).click();
+  await save('first','999.99');
+  await expect(one).toContainText('You are here');
+  await save('first','1000');
+  await expect(one).toHaveText('First $1,000 saved$1,000 saved');
+  await page.evaluate(()=>fieldSettle());
+  await save('full','600');
+  await expect(one).toContainText('You are here, 60%$600 of $1,000');
+  await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.saved===60000)).toBe(true);
 });
 
 test('Together tracks a shared first $1,000, and each person\u2019s own tab only shows it',async({page,neon})=>{
