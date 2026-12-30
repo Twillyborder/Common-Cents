@@ -33,7 +33,7 @@
 .popg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .popg button{display:flex;align-items:center;gap:8px;height:46px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:15px;cursor:pointer}
 .popg button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
-.poprow{display:flex;gap:10px}.poprow>div{flex:1;min-width:0}
+.pop .tagpick{margin-top:10px}.poprow{display:flex;gap:10px}.poprow>div{flex:1;min-width:0}
 .pop .addbtn{width:100%;margin-top:16px}
 .popact{display:flex;justify-content:space-between;margin-top:6px}.popact .link{min-height:44px;font-size:14px}
 .rmeta .link{padding:8px 4px}

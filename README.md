@@ -89,7 +89,7 @@ Hours worked are optional, one total per day, added on a day in the calendar or 
 
 ## Instant alerts
 
-Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private link in the app. The screen also shows what last arrived from their phone.
+Settings > Instant alerts: a phone automation sends each purchase to the `alerts` Neon Function (`server/alerts`), which saves it for review and sends a notification. Each person makes their own private link in the app. The screen also shows what last arrived from their phone. The pop-up for a new purchase shows your tags as buttons. A store you have logged by the same name before comes with its tag filled in.
 
 ## Payoffs
 

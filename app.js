@@ -1535,7 +1535,6 @@ function quickAdd(o){
 function renderQuick(){
   const box=$('quickchips');if(!box)return;const q=quickList();box.hidden=!q.length;
   box.replaceChildren(...q.map(o=>h('button',{type:'button',class:'chipbtn',onclick:()=>quickAdd(o)},o.name,h('small',{},fmt(o.cents)))));
-  const dl=$('tag-list');if(dl){const tags=[...new Set(Object.values(state.expenses).map(e=>e.tag).filter(Boolean))].sort();dl.replaceChildren(...tags.map(t=>h('option',{value:t})))}
 }
 
 /* spending by tag for the month on screen */

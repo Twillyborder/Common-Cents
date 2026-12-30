@@ -386,6 +386,38 @@ test('in a shared budget, another person\u2019s own bill is left for them to che
   await expect(page.locator('#billcheck')).toContainText('1 amount to check');
 });
 
+/* a purchase the phone reported: a store name and an amount, with no tag */
+const tapped=(id,name,cents)=>({id,name,cents,grp:'spend',tag:null,tx_date:'2027-04-20',account_name:'Instant alert',skip_reason:null,status:'new'});
+const withPurchase=async(page,neon,purchase,more)=>{neon.inbox=[purchase];await withBills(page,neon,[],more);return page.getByRole('dialog',{name:'New expense'})};
+const groceries={'expense/g1':{id:'g1',name:'Food shop',cents:5200,group:'fixed',who:'a',date:'2027-04-03',created:1,tag:'Groceries'}};
+
+test('an Apple Pay purchase offers your tags as buttons, and remembers the one you tap',async({page,neon})=>{
+  const pop=await withPurchase(page,neon,tapped('in-1','Corner Market',6418),groceries),chip=pop.getByRole('button',{name:'#Groceries'});
+  await expect(pop.getByLabel('Tag',{exact:true})).toHaveValue('');
+  await expect(pop.getByRole('button',{name:'Spending'})).toHaveAttribute('aria-pressed','true');
+  await expect(pop.getByRole('button',{name:'#Dining'})).toBeVisible();
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed','true');
+  await expect(pop.getByRole('button',{name:'Fixed costs'})).toHaveAttribute('aria-pressed','true');   // groceries are a fixed cost
+  await pop.getByRole('button',{name:'Add expense'}).click();
+  await expect.poll(()=>neon.saved('expense',e=>e.id==='bk-in-1'&&e.tag==='Groceries'&&e.group==='fixed'&&e.cents===6418)).toBe(true);
+  await expect.poll(()=>neon.settings?.rules['corner market']?.t).toBe('Groceries');
+  neon.inbox.push(tapped('in-2','Corner Market',1999));
+  await page.reload();await expect(page.locator('#gate')).toBeHidden();await page.clock.runFor(5000);
+  await expect(pop.getByLabel('Tag',{exact:true})).toHaveValue('Groceries');
+});
+
+test('a store you logged by hand before comes with its tag, and your own choice of group stays',async({page,neon})=>{
+  const pop=await withPurchase(page,neon,tapped('in-3','CORNER MARKET #12',2750),{'expense/g1':{...groceries['expense/g1'],name:'Corner Market'}});
+  await expect(pop.getByLabel('Tag',{exact:true})).toHaveValue('Groceries');
+  await expect(pop.getByRole('button',{name:'Fixed costs'})).toHaveAttribute('aria-pressed','true');
+  await pop.getByRole('button',{name:'Spending'}).click();
+  await pop.getByLabel('Tag',{exact:true}).fill('groceries');
+  await expect(pop.getByRole('button',{name:'Spending'})).toHaveAttribute('aria-pressed','true');
+  await pop.getByRole('button',{name:'Add expense'}).click();
+  await expect.poll(()=>neon.saved('expense',e=>e.id==='bk-in-3'&&e.tag==='Groceries'&&e.group==='spend')).toBe(true);
+});
+
 /* the app on a later day */
 const reopenOn=async(page,day,seen)=>{
   await page.clock.setFixedTime(new Date(day+'T10:00:00-05:00'));
