@@ -1566,7 +1566,7 @@ function exportCSV(){
 }
 /* a backup never carries what someone else kept to themselves, even if an older version of the app left it in the budget */
 const exportState=()=>({...state,cfg:{...state.cfg,people:people().map(p=>{if(p.id===myPerson().id)return p;const o={...p};PNW.forEach(k=>delete o[k]);return o})}});
-function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...exportState(),...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().length?{cashLog:cashAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
+function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...exportState(),...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().concat(hrsAll()).length?{cashLog:cashAll().concat(hrsAll())}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),

@@ -338,7 +338,7 @@ const phoneData=()=>{
   const cfg=normCfg(s.cfg),rows={'cfg/main':cfg};
   [['expense',s.expenses],['goal',s.goals],['payoff',s.payoffs]].forEach(([k,m])=>Object.entries(m||{}).forEach(([id,d])=>{rows[k+'/'+id]=d}));
   dropGhost(cfg,split(rows).map(x=>x.data));
-  const cash=Object.values(cashLocal()).filter(okCash),cr=store(CLS),scores=sortCredit((cr&&cr.list)||[]);
+  const cash=Object.values(cashLocal()).filter(okMine),cr=store(CLS),scores=sortCredit((cr&&cr.list)||[]);
   const n=countOf(rows);if(cfg.people.some(p=>(p.assetList||[]).length||p.assets>0))n.push('net worth');
   if(cash.length)n.push(cash.length+(cash.length===1?' cash entry':' cash entries'));if(scores.length)n.push(plural(scores.length,'credit score'));
   return{rows,cash,cr,scores,n};
@@ -353,7 +353,7 @@ async function bringPhone(){
   if(!split(D).length&&!dc.people.some(p=>p.income>0))GROUPS.forEach(g=>{patch[g.f]=sc[g.f]});   // a brand new budget also takes the split
   patch.onboarded=true;
   const had=D['cfg/cash-nw']||{},nw={...oldNW(src),...oldNW(dc.people.find(p=>p.id===me_)),...oldNW(had)};   // your net worth goes to your private record
-  const docs=[...plan.docs,...(Object.keys(nw).length?[{kind:'cfg',id:'cash-nw',data:nw}]:[]),...S.cash.map(e=>({kind:'cfg',id:'cash-'+e.id,data:e}))],scores=S.scores.length&&!((D['cfg/credit']||{}).list||[]).length;
+  const docs=[...plan.docs,...(Object.keys(nw).length?[{kind:'cfg',id:'cash-nw',data:nw}]:[]),...S.cash.filter(e=>!(okHrs(e)&&D['cfg/cash-'+e.id])).map(e=>({kind:'cfg',id:'cash-'+e.id,data:e}))],scores=S.scores.length&&!((D['cfg/credit']||{}).list||[]).length;
   if(scores)docs.push({kind:'cfg',id:'credit',data:S.cr});
   if(docs.length)await backend.addAll(to,docs);
   await backend.db(to).doc('budgetcfg/main').update(patch);
