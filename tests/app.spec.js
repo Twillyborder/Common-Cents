@@ -899,7 +899,7 @@ test('the 401(k) steps are green only when the numbers get there, even if they w
 });
 
 test('someone without a 401(k) or a match can skip it, without it turning green',async({page,neon})=>{
-  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',full:'x',debt:'x',roth:'x'}}});
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',full:'x',debt:'x'},no:{roth:'x'}}});
   const m=page.locator('.fd-lab').filter({hasText:'company match'}),k=page.locator('.fd-lab').filter({hasText:'Max your 401(k)'});
   await page.getByRole('button',{name:'Full map'}).click();
   await expect(m).toContainText('You are here');
@@ -909,9 +909,35 @@ test('someone without a 401(k) or a match can skip it, without it turning green'
   await k.click();await page.getByRole('button',{name:'I don\u2019t have a 401(k)'}).click();
   await expect(k).toContainText('No 401(k)');
   await expect(page.locator('.fd-lab').filter({hasText:'Invest beyond that'})).toContainText('You are here');
-  await expect(page.locator('#fieldbox')).toContainText('4 of 8 steps grown');
+  await expect(page.locator('#fieldbox')).toContainText('3 of 8 steps grown');
   await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.no?.match&&!!e.field.no.k401)).toBe(true);
-  expect(await page.evaluate(()=>fRead(fSnap(fieldData())))).toMatchObject({done:['first','debt','full','roth'],no:['match','k401'],cur:'beyond'});
+  expect(await page.evaluate(()=>fRead(fSnap(fieldData())))).toMatchObject({done:['first','debt','full'],no:['match','roth','k401'],cur:'beyond'});
   await m.click();await page.getByRole('button',{name:'My job does offer a match'}).click();
   await expect(m).toContainText('You are here');
+});
+
+test('the Roth IRA step is green only at the limit, and can be skipped without losing what was entered',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',full:'x',debt:'x',roth:'x'},no:{match:'x'},put:{2027:{roth:300000}}}});
+  const r=page.locator('.fd-lab').filter({hasText:'Max your Roth IRA'}),box=page.getByRole('dialog',{name:'Max your Roth IRA'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await expect(r).toContainText('You are here');                                  // marked done before, with $3,000 of $7,500 in
+  await r.click();
+  await expect(box.getByRole('button',{name:/done/i})).toHaveCount(0);
+  await box.getByRole('button',{name:'Skip this step'}).click();
+  await expect(r).toContainText('Skipped, $3,000 in');
+  await expect(page.locator('.fd-lab').filter({hasText:'Max your 401(k)'})).toContainText('You are here');
+  await r.click();await box.getByRole('button',{name:'Put it back on my path'}).click();
+  await expect(r).toContainText('You are here');
+  await r.click();await box.getByLabel('Put in so far for 2027').fill('7500');await box.getByRole('button',{name:'Save'}).click();
+  await expect(r).toContainText('Done');
+  await page.clock.setSystemTime(new Date('2028-01-02T10:00:00-06:00'));await page.evaluate(()=>render());
+  await expect(r).toContainText('You are here');                                  // a new year, a new limit
+});
+
+test('Together opens your own Roth IRA step instead of ticking it',async({page,neon})=>{
+  const people=[{id:'a',name:'Maya',income:420000},{id:'b',name:'Lee',income:300000}];
+  await openFund(page,neon,{},{people,links:{u1:'a',u2:'b'}});
+  await page.evaluate(()=>{scope='all';scopeTouched=true;render();openStep('roth')});
+  await page.getByRole('dialog',{name:'Max your Roth IRAs'}).getByRole('button',{name:'Open mine'}).click();
+  await expect(page.getByRole('dialog',{name:'Max your Roth IRA',exact:true}).getByLabel('Put in so far for 2027')).toBeVisible();
 });

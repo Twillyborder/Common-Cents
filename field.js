@@ -38,8 +38,8 @@ const FJOINT={debt:{n:'Clear our debt'},full:{n:'Our emergency fund'},match:{n:'
 const fView=()=>solo()?'me':scope==='all'?'joint':scope===myPerson().id?'me':'other';
 const fHasAccount=p=>p.id===myPerson().id||Object.values(state.cfg.links||{}).includes(p.id);
 const fOthers=()=>people().filter(p=>p.id!==myPerson().id&&fHasAccount(p));
-/* the 401(k) steps are done only when the numbers say so (limits.js, paycheck.js), never by a tap. F.no marks one that doesn't apply: it isn't green, and the path goes on past it. */
-const FCALC=['match','k401'];
+/* the Roth IRA and 401(k) steps are done only when the numbers say so (limits.js, paycheck.js), never by a tap. F.no marks one that doesn't apply or was skipped: it isn't green, and the path goes on past it. */
+const FCALC=['match','roth','k401'];
 const fNo=(F,k)=>!!(F&&F.no&&F.no[k])&&FCALC.includes(k);
 /* the match: done when the percentage going in is enough to get all of it */
 function matchStep(s,F){
@@ -87,7 +87,7 @@ function jointData(){
   return fFinish({view:'joint',F:J,S,D,owed,tot,g:all.length===1?all[0]:all.length?{name:'Emergency savings'}:null,goalReal:all[0]||null,canPick:!all.length||(all.length===1&&all[0].who==='shared'),saved,...ft,mine},fOrder(J).map(k=>S[k]));
 }
 const viewData=()=>{const v=fView();return v==='joint'?jointData():v==='other'?otherData():{...fieldData(),view:'me'}};
-const fPart=x=>x.st==='done'?'Done':x.st==='none'?'Doesn\u2019t have one':x.st==='private'?'Private':x.st==='new'?'Not set up':'Not yet';
+const fPart=x=>x.st==='done'?'Done':x.st==='none'?'Skipped':x.st==='private'?'Private':x.st==='new'?'Not set up':'Not yet';
 function markJoint(k,on){
   const was=(state.cfg.jointField||{}).done||{},put=v=>setCfg({jointField:{...(state.cfg.jointField||{}),done:{...was,[k]:v}}});
   put(on?ymd(new Date()):null);closeStep();toast(on?(k==='harvest'?'Happy harvest. You made it.':fName(k)+' is fully grown'):fName(k)+' is back to growing',()=>put(was[k]||null));
@@ -102,7 +102,7 @@ function fieldData(){
   if(!S.first.done&&g){S.first.pc=fCap(saved/FFUND*100);S.first.done=saved>=FFUND}
   if(!S.full.done&&g&&S.first.done){S.full.done=fFullDone(ft,saved);S.full.pc=S.full.done?100:Math.min(99,fCap(saved/full*100))}
   if(D.length){S.debt.done=owed<=0;S.debt.pc=owed<=0?100:Math.min(99,fCap((tot-owed)/tot*100))}   // Payoffs always has the last word
-  LMK.forEach(k=>lmStep(S[k],P||{},F));matchStep(S.match,F);FCALC.forEach(k=>{if(!S[k].done&&fNo(F,k)){S[k].skip=true;S[k].s=k==='match'?'No company match':'No 401(k)'}});
+  LMK.forEach(k=>lmStep(S[k],P||{},F));matchStep(S.match,F);FCALC.forEach(k=>{if(!S[k].done&&fNo(F,k)){S[k].skip=true;S[k].s=k==='match'?'No company match':k==='k401'?'No 401(k)':'Skipped'+(S[k].put?', '+fmtD(S[k].put/100)+' in':'')}});
   const L=fOrder(F).map(k=>S[k]),cur=L.find(s=>!s.done&&!s.skip)||null;
   return{P,F,S,L,cur,i:cur?L.indexOf(cur):L.length,D,owed,tot,g,goalReal:g,canPick:!g||solo()||g.who!=='shared',saved,...ft,n:L.filter(s=>s.done).length};
 }
@@ -312,8 +312,8 @@ function openStep(k){
   if((k==='first'||k==='full')&&!s.done&&!(track&&!d.g)&&!(pick&&d.canPick&&!d.set))kids.push(h('button',{type:'button',class:track&&d.canPick?'txtb gwide':'addbtn',style:wide,onclick:()=>{closeStep();if(d.g)go('goals');else startFund(k==='first'?FFUND:d.full)}},d.g?'Add to '+d.g.name:'Start an emergency fund goal'));
   const calc=FCALC.includes(k),auto=calc||(k==='debt'&&d.D.length>0);   // the numbers decide these
   if(calc&&!s.done){
-    kids.push(h('div',{class:'hint'},s.skip?'This is skipped, so your path goes past it.':k==='match'?'This turns green when the percentage you put in is enough to get all of your company\u2019s match. Your HR team or 401(k) plan can tell you how the match works.':'This turns green when what you\u2019ve put in reaches the limit for the year. It starts over each January.'));
-    kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>skipStep(k,!s.skip)},k==='match'?(s.skip?'My job does offer a match':'My job doesn\u2019t offer a match'):s.skip?'I do have a 401(k)':'I don\u2019t have a 401(k)'));
+    kids.push(h('div',{class:'hint'},s.skip?'This is skipped, so your path goes past it.':k==='match'?'This turns green when the percentage you put in is enough to get all of your company\u2019s match. Your HR team or 401(k) plan can tell you how the match works.':'This turns green when what you\u2019ve put in reaches the limit for the year. It starts over each January.'+(k==='roth'?' If you earn too much to put in the full amount, or don\u2019t want one, skip it. What you\u2019ve entered stays.':'')));
+    kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>skipStep(k,!s.skip)},k==='match'?(s.skip?'My job does offer a match':'My job doesn\u2019t offer a match'):k==='roth'?(s.skip?'Put it back on my path':'Skip this step'):s.skip?'I do have a 401(k)':'I don\u2019t have a 401(k)'));
   }
   if(!s.done&&!auto)kids.push(h('button',{type:'button',class:k==='debt'||k==='first'||k==='full'||lim?'txtb gwide':'addbtn',style:wide,onclick:()=>markStep(k,true)},k==='debt'?'I don\u2019t owe anything':k==='harvest'?'I\u2019ve retired':'I\u2019ve done this'));
   if(s.done&&!auto&&!(k==='first'&&d.saved>=FFUND)&&!(k==='full'&&d.g&&fFullDone(d,d.saved))&&!(lim&&s.put>=s.lim.cents))kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markStep(k,false)},'Mark as not done'));
@@ -363,7 +363,7 @@ function fieldStart(box,d){
       const b=h('button',{type:'button',class:'fd-pick'+(on?' on':''),'aria-pressed':String(on),'data-k':s.k,onclick:()=>{fPick[s.k]=!on;fieldStart(box,d);const n=box.querySelector('[data-k='+s.k+']');if(n)n.focus({preventScroll:true})}},
         h('span',{class:'fd-dot','aria-hidden':'true'},on?'\u2713':''),h('span',{},h('b',{},s.n),h('small',{},lock?fmtD(d.owed/100)+' left on Payoffs':s.s)));
       b.disabled=lock;return b}),
-    h('div',{class:'hint'},'The two 401(k) steps go by your real numbers, so you\u2019ll enter those on the map.'),
+    h('div',{class:'hint'},'The Roth IRA and 401(k) steps go by your real numbers, so you\u2019ll enter those on the map.'),
     h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:6px',onclick:()=>{const t=ymd(new Date()),done={};L.forEach(s=>{if(fPick[s.k])done[s.k]=t});fPick=null;fMap=false;saveField({start:t,done});toTop()}},next?'Start at: '+next.n:'See my field'));
 }
 
