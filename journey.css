@@ -34,3 +34,9 @@ body.jrpg #seg,body.jrpg #scopenote,body.jrpg #today{display:none!important}
 /* big life moments: a sunflower, and a card edged in gold */
 .jr-card.big{border-color:#f0a92e}.jr-kinds button:last-child:nth-child(odd){grid-column:1/-1}.jr-kinds button{text-align:left;line-height:1.15}
 .jr-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.jr-quick .txtb{height:auto;min-height:44px;padding:6px 12px}
+/* raises */
+.jr-hist{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.jr-rz{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;margin-top:4px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;text-align:left;cursor:pointer}.jr-rz span{color:var(--mute);text-decoration:underline}.jr-rz b{text-align:right;font-variant-numeric:tabular-nums}.jr-rz small{margin-left:8px;color:var(--ok);font-weight:700}
+.jr-graph{margin:6px 0 10px}.jr-graph svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+.jr-graph .ln{fill:none;stroke:var(--ok);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.jr-graph .dt{fill:var(--ok);stroke:var(--bg);stroke-width:2}.jr-graph .ax{stroke:var(--line)}.jr-graph .cr{stroke:var(--mute);stroke-dasharray:3 3}
+.jr-graph text{fill:var(--mute);font-size:12px}.jr-graph .vl{fill:var(--ink);font-size:14px;font-weight:700}.jr-say{font-size:13px;color:var(--mute);min-height:20px}
