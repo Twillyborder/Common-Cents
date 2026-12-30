@@ -247,7 +247,7 @@ function drawCashCal(){
     ...(parts.length?[h('div',{class:'ccparts'},parts)]:[]),
     h('div',{class:'dow'},['S','M','T','W','T','F','S'].map(d=>h('div',{},d))),h('div',{class:'days'},cells),day,
     ...(best&&!C.day?[h('div',{class:'hint',style:'text-align:center'},'Best day: '+dayLabel(best)+', '+fmt(by[best].v))]:[]),
-    payCard(C,key,today,worked.length-pay.n),
+    cashPayCard(C,key,today,worked.length-pay.n),
     h('div',{class:'lbl',style:'margin:18px 0 8px'},C.y+': '+cashNeg(Object.values(year).reduce((a,b)=>a+b,0))),
     h('div',{class:'year',style:'margin-top:0'},MONTHS.map((n,i)=>{const k=C.y+'-'+pad(i+1);return h('button',{type:'button','data-f':'m'+i,class:'ym'+(i===C.m?' cur':''),'aria-label':n+(year[k]?', '+cashNeg(year[k]):''),...(k>nowM?{disabled:''}:{}),onclick:()=>to(C.y,i)},h('span',{},n.slice(0,3)),h('small',{},year[k]?cashTiny(year[k]):'\u2013'))})),
     h('div',{class:'hint',style:'text-align:center;margin-top:12px'},'Tips, commission and cash jobs, less tip outs. The average is per day worked. ',cashWho()));
@@ -259,7 +259,7 @@ function hoursRow(d){
   return h('button',{type:'button',class:'cchrs','data-f':'hrs',onclick:()=>openHours(d)},h('span',{class:'cashic'},'\ud83d\udd52'),h('span',{},m?hrsText(m)+' worked':'Add hours worked'),h('b',{},m?cashRate(r.rate):'+'));
 }
 /* pay per hour by week, month or day of the week */
-function payCard(C,key,today,left){
+function cashPayCard(C,key,today,left){
   const md=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}),rows=[];let note='';
   if(C.by==='week'){
     const end=new Date(C.y,C.m+1,0);                                  // whole weeks, Sunday to Saturday, even where they cross into another month
