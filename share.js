@@ -227,7 +227,7 @@ function gateBring(n){
     try{await bringMine();hideGate();toast('Your budget was added')}catch(e){err.textContent=authMsg(e)+' Nothing was lost. Try again.';b.disabled=false}
   });
   showGate(h('h2',{},'Bring your own budget too?'),h('p',{class:'gmute'},'You have '+listOf(n)+' in your own budget. You can add them to \u201c'+houseNamed(hid)+'\u201d, where everyone in it can see them.'),
-    h('p',{class:'gmute'},'Your own budget stays as it is. Your net worth, cash log and credit scores stay private.'),err,b,gLink('Keep them separate',hideGate));
+    h('p',{class:'gmute'},'Your own budget stays as it is. Your net worth, cash log, journey and credit scores stay private.'),err,b,gLink('Keep them separate',hideGate));
 }
 async function bringMine(){
   const hid=activeHid,S=(await backend.readAll(homeOf()))['cfg/main'],last=S.sharedTo&&S.sharedTo.id===hid?S.sharedTo.at:0;
@@ -255,7 +255,7 @@ async function leaveSheet(x0){
       close();toast((del?'Deleted ':'You left ')+x.name+(copy&&keep.checked?'. A copy is in your own budget.':''));
     }catch(e){err.textContent=authMsg(e)+' Nothing was removed.';go_.disabled=false;go_.textContent=del?'Delete':'Leave'}
   }},del?'Delete':'Leave');
-  const text=own?'This permanently deletes your own budget: its expenses, bills, goals and payoffs, and also your net worth, cash log and credit scores. A new empty budget will be created for you. This can\u2019t be undone.'
+  const text=own?'This permanently deletes your own budget: its expenses, bills, goals and payoffs, and also your net worth, cash log, journey and credit scores. A new empty budget will be created for you. This can\u2019t be undone.'
     :del?'You are the only one in it, so this deletes it for good.':'The other '+(x.count===2?'person keeps':'people keep')+' the budget. You can rejoin with the invite code.';
   const ov=h('div',{class:'ov',style:'z-index:40;align-items:center;padding:20px',role:'alertdialog','aria-label':(del?'Delete ':'Leave ')+x.name},
     h('div',{class:'leavebox'},h('div',{style:'font-size:18px;font-weight:700;margin-bottom:6px'},(del?'Delete':'Leave')+' \u201c'+x.name+'\u201d?'),h('div',{class:'gmute',style:'margin-bottom:12px'},text),
@@ -318,7 +318,7 @@ function renderHelp(){
 function askDelete(){
   const pw=h('input',{type:'password',placeholder:'Your password',autocomplete:'current-password','aria-label':'Your password'}),sure=h('input',{type:'checkbox'});
   const shared=houseList.some(x=>x.count>1);
-  askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added, your name and the income you entered there. Any net worth, credit score or field progress you showed there is erased.']:[]),'Delete forever',async()=>{
+  askSheet('Delete your account?',['This erases your sign-in, your own budget, net worth, cash log, journey, credit scores and purchase alerts. It can\u2019t be undone.'].concat(shared?['Budgets you share stay for the other people in them, including the expenses you added, your name and the income you entered there. Any net worth, credit score or field progress you showed there is erased.']:[]),'Delete forever',async()=>{
     if(!sure.checked)throw new Error('Tick the box first.');
     if(!pw.value)throw new Error('Enter your password.');
     await backend.deleteAccount(pw.value,async()=>{for(const x of houseList)if(x.count>1)await unshareIn(x.id)});$('settings').hidden=true;toast('Your account was deleted');
@@ -340,7 +340,7 @@ const phoneData=()=>{
   dropGhost(cfg,split(rows).map(x=>x.data));
   const cash=Object.values(cashLocal()).filter(okMine),cr=store(CLS),scores=sortCredit((cr&&cr.list)||[]);
   const n=countOf(rows);if(cfg.people.some(p=>(p.assetList||[]).length||p.assets>0))n.push('net worth');
-  if(cash.length)n.push(cash.length+(cash.length===1?' cash entry':' cash entries'));if(scores.length)n.push(plural(scores.length,'credit score'));
+  const jr=cash.filter(okJr).length,log=cash.length-jr;if(log)n.push(log+(log===1?' cash entry':' cash entries'));if(jr)n.push(plural(jr,'milestone'));if(scores.length)n.push(plural(scores.length,'credit score'));
   return{rows,cash,cr,scores,n};
 };
 const phoneReady=()=>!DEMO&&!!backend&&!localOnly()&&!!authUser&&!!activeHid&&!!homeOf();

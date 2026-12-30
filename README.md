@@ -60,6 +60,10 @@ The next goal shows inside the Savings bucket as a plant that grows with it. Sav
 
 Plan > Field draws the money steps from a first $1,000 to retirement as land that turns green as they are finished (`field.js`, `field.css`). The first visit asks what is already done. The close-up shows the current step, **Full map** shows all eight, and the scenery follows the season. Debts grow from Payoffs (a mortgage is left out). Emergency savings grow from a goal with "emergency" or "rainy day" in its name. The other steps are marked by hand. It is kept with net worth, so in a shared budget it stays private. With more than one person, each tab has its own field: yours, theirs once they share it (steps and percentages, never amounts), and Together, which uses the shared budget's debts and savings plus one mark each for the match, Roth IRA and 401(k). It replaced the badges, levels and XP.
 
+## Your journey
+
+Plan > Your journey keeps jobs, certificates, degrees and other milestones, drawn as one plant that starts from the first one (`journey.js`, `journey.css`). The round + adds one: a name and a year are enough. Something still in progress sits on top as a bud until it's marked finished. Opening a milestone shows pay per hour for the three months before and after it, when there are at least three days with hours logged on each side. Each milestone is saved as `cfg/cash-jr-<id>`, so the owner-only rule for cash records covers it, and nobody in a shared budget receives it.
+
 ## Your month as a story
 
 At the start of each month, last month plays as a short story: tap or swipe through it. The last screen is a recap with no dollar amounts, so it is safe to share. Replay any past month from its report (Calendar > Reports).
@@ -101,7 +105,7 @@ Bank linking and the Premium screens are in the code but hidden until `premium.f
 
 ## Automatic checks
 
-Every pull request opens the app in a phone-sized browser with made-up data (`.github/workflows/checks.yml`). It visits each page, adds an expense, a goal, a payoff and cash, signs in and signs up. Any error in the page fails it, and so do two files using the same function name. The result shows on the pull request as **App works**. The same checks run again after each change to main, but by then it is already publishing.
+Every pull request opens the app in a phone-sized browser with made-up data (`.github/workflows/checks.yml`). It visits each page, adds an expense, a goal, a payoff, cash and a milestone, signs in and signs up. Any error in the page fails it, and so do two files using the same function name. The result shows on the pull request as **App works**. The same checks run again after each change to main, but by then it is already publishing.
 
 They never touch the live database: `tests/server.js` changes every Neon address to one that does not exist, and `tests/neon.js` answers in its place. If the app starts making a new kind of server call, add it to `tests/neon.js`.
 
