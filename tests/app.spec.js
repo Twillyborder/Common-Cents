@@ -118,6 +118,70 @@ test('cash can be added',async({app:page,neon})=>{
   await expect.poll(()=>neon.saved('cfg',e=>e.t==='in'&&e.cents===8500&&e.d==='2027-04-20')).toBe(true);
 });
 
+test('a milestone can be added, edited, finished and removed, and never touches the cash log',async({app:page,neon})=>{
+  await tab(page,'Plan');
+  await page.locator('#journeycard').click();
+  const J=page.locator('#p-journey'),sheet=page.getByRole('dialog',{name:'Add to your journey'}),jr=t=>neon.saved('cfg',e=>e.t==='jr'&&t(e));
+  await J.getByRole('button',{name:'Job'}).click();
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Give it a name.');
+  await sheet.getByLabel('What is it?').fill('Host');
+  await sheet.getByLabel('When you started, month').selectOption('06');
+  await sheet.getByLabel('When you started, year').fill('2019');
+  await sheet.getByRole('switch',{name:'I still work here'}).uncheck();
+  await sheet.getByLabel('When you left, year').fill('2018');
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect(sheet.getByRole('alert')).toContainText('before the date you started');
+  await sheet.getByLabel('When you left, year').fill('2021');
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(J).toContainText('1 milestone so far');
+  await expect.poll(()=>jr(e=>e.n==='Host'&&e.d==='2019-06'&&e.e==='2021')).toBe(true);
+  // a date still to come is a bud on top until it is finished
+  await page.locator('#fab').click();
+  await sheet.getByRole('button',{name:'Certificate'}).click();
+  await sheet.getByLabel('What is it?').fill('Wine level 2');
+  await sheet.getByLabel(/, month$/).first().selectOption('09');
+  await sheet.getByRole('button',{name:'Add it'}).click();
+  await expect(J.locator('.jr-row').first()).toContainText('Growing now');
+  await J.getByRole('button',{name:/Wine level 2/}).click();
+  await page.getByRole('button',{name:'I finished it'}).click();
+  await expect(J).toContainText('2 milestones so far');
+  await expect.poll(()=>jr(e=>e.n==='Wine level 2'&&e.d==='2027-04'&&!e.g)).toBe(true);
+  await J.getByRole('button',{name:/Host/}).click();
+  await page.getByRole('button',{name:'Edit'}).click();
+  await page.getByLabel('What is it?').fill('Hostess');
+  await page.getByRole('button',{name:'Save'}).click();
+  await page.reload();
+  await expect(J.getByRole('button',{name:/Hostess/})).toBeVisible();
+  await J.getByRole('button',{name:/Hostess/}).click();
+  await page.getByRole('button',{name:'Remove from my journey'}).click();
+  await expect(J.getByRole('button',{name:/Hostess/})).toHaveCount(0);
+  await expect.poll(()=>jr(e=>e.n==='Hostess')).toBe(false);
+  await tab(page,'Cash');
+  await expect(page.locator('#cash-bal')).toHaveText('$205.00');
+});
+
+test('a milestone shows pay per hour before and after, when both sides have hours',async({page,neon})=>{
+  const docs=sampleDocs(),shift=(d,cents)=>{docs['cfg/cash-t'+d]={id:'t'+d,t:'in',k:'tips',cents,d,ts:1};docs['cfg/cash-hrs-'+d]={id:'hrs-'+d,t:'hrs',d,min:300,ts:1}};
+  ['2026-10-05','2026-11-05','2026-12-05'].forEach(d=>shift(d,10000));
+  shift('2027-01-10',90000);                                              // the month it happened is left out
+  ['2027-02-05','2027-03-05','2027-04-05'].forEach(d=>shift(d,12000));
+  docs['cfg/cash-jr-1']={id:'jr-1',t:'jr',k:'job',n:'Lead server',w:'Harbor House',d:'2027-01',ts:1};
+  docs['cfg/cash-jr-2']={id:'jr-2',t:'jr',k:'cert',n:'Old certificate',d:'2022',ts:2};
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/#journey');
+  await page.getByRole('button',{name:/Lead server/}).click();
+  const item=page.getByRole('dialog',{name:'Lead server'});
+  await expect(item).toContainText('$20.00');
+  await expect(item).toContainText('$24.00');
+  await expect(item).toContainText('Since then');
+  await item.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('button',{name:/Old certificate/}).click();
+  await expect(page.getByRole('dialog',{name:'Old certificate'})).not.toContainText('pay per hour');
+});
+
 test('someone new can create an account, confirm it and reach their budget',async({page,neon})=>{
   await page.goto('/');
   await page.getByRole('button',{name:/Create an account/}).click();

@@ -16,7 +16,7 @@ const cashEarn=(from,to)=>cashAll().filter(e=>e.d>=from&&e.d<=to).reduce((t,e)=>
 /* Hours worked: one record per day, saved beside the cash entries so the same owner-only lock covers them.
    Its type is "hrs", which okCash turns down, so it never touches the balance, the log or the earnings. */
 const okHrs=e=>!!e&&e.t==='hrs'&&/^\d{4}-\d\d-\d\d$/.test(e.d||'')&&e.id==='hrs-'+e.d&&e.min>0&&e.min<=1440;
-const okMine=e=>okCash(e)||okHrs(e);
+const okMine=e=>okCash(e)||okHrs(e)||okJr(e);                        // journey milestones are kept here too (journey.js)
 const hrsAll=()=>Object.values(CASH.list).filter(okHrs);
 const hrsOn=d=>{const e=CASH.list['hrs-'+d];return okHrs(e)?e.min:0};
 const hrsText=m=>[Math.floor(m/60)?Math.floor(m/60)+'h':'',m%60?m%60+'m':''].filter(Boolean).join(' ')||'0h';
@@ -80,7 +80,7 @@ function loadCash(){
   if(k!==CASH.key){if(CASH.unsub)CASH.unsub();Object.assign(CASH,{list:{},ready:false,key:k,unsub:null,more:0})}
   if(!k)return;
   if(k==='device'){if(!CASH.ready){CASH.list=DEMO&&window.CC_DEMO_CASH?window.CC_DEMO_CASH():cashLocal();CASH.ready=true}return}
-  const want=page==='cash'||k===activeHid||!!cashCal;
+  const want=page==='cash'||page==='plan'||page==='journey'||k===activeHid||!!cashCal;
   if(want&&!CASH.unsub)CASH.unsub=backend.db(k).collection('cash').onSnapshot(s=>{
     if(CASH.key!==k)return;
     const m={};s.docs.forEach(d=>{const v=d.data();if(v&&v.id)m[v.id]=v});CASH.list=m;CASH.ready=true;renderCash();
@@ -96,7 +96,7 @@ function cashRow(e){
       h('button',{type:'button',class:'ib','aria-label':'Delete '+k[2]+' '+fmt(Math.abs(e.cents)),onclick:()=>dropCash(e)},'\u2715'));
 }
 function renderCash(){
-  loadCash();drawCashCal();
+  loadCash();drawCashCal();renderJourney();
   const box=$('p-cash');if(!box||page!=='cash')return;
   if(!CASH.ready){box.replaceChildren(h('div',{class:'card'},h('div',{class:'hint'},'Loading your cash log\u2026')));return}
   const L=cashAll().sort((a,b)=>a.d===b.d?(b.ts||0)-(a.ts||0):a.d<b.d?1:-1),bal=cashBalance(),today=cashDay(0);
@@ -108,7 +108,7 @@ function renderCash(){
     h('div',{class:'cashbtns'},h('button',{type:'button',class:'cashin',onclick:()=>openCash('in')},'+ Cash in'),h('button',{type:'button',class:'cashout',onclick:()=>openCash('out')},'\u2212 Cash out')),
     h('button',{type:'button',class:'link',onclick:countCash},'Count my cash'));
   const dev=CASH.key!=='device'?Object.values(cashLocal()).filter(okMine):[];
-  const move=dev.length?h('div',{class:'notice'},dev.length+(dev.length===1?' cash entry is':' cash entries are')+' saved on this phone only. ',h('button',{type:'button',class:'link',onclick:()=>moveCash(dev)},'Add to my account')):null;
+  const move=dev.length?h('div',{class:'notice'},dev.length+(dev.some(okJr)?(dev.length===1?' private entry is':' private entries are'):dev.length===1?' cash entry is':' cash entries are')+' saved on this phone only. ',h('button',{type:'button',class:'link',onclick:()=>moveCash(dev)},'Add to my account')):null;
   if(!L.length){box.replaceChildren(...[move,top,h('div',{class:'card'},h('div',{class:'phero'},'Keep track of the cash you bring home'),h('div',{class:'gmute'},'Log tips, commission or cash jobs after each shift. Take it out when you spend it or put it in the bank.'),
     h('div',{class:'gmute',style:'margin-top:8px'},'Already have cash? Tap \u201cCount my cash\u201d to set your starting balance.')),h('div',{class:'hint',style:'text-align:center'},cashWho())].filter(Boolean));return}
   const stat=(n,v)=>h('div',{class:'stat'},h('span',{class:'lbl'},n),h('b',{class:v<0?'down':''},(v<0?'\u2212':'')+fmt(Math.abs(v))));

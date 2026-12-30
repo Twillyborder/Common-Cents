@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="cash.css">
 <link rel="stylesheet" href="share.css">
 <link rel="stylesheet" href="field.css">
+<link rel="stylesheet" href="journey.css">
 </head>
 <body>
 <div class="gate" id="gate"><div class="gatebox" id="gatebox"><p class="gmute" id="boot" style="text-align:center">Loading…</p></div></div>
@@ -90,10 +91,14 @@
 <div id="fieldbox"></div>
 </main>
 
+<!-- ============ PAGE: JOURNEY ============ -->
+<main id="p-journey" hidden></main>
+
 <!-- ============ PAGE 3: FORECAST ============ -->
 <main id="p-plan" hidden>
 <div class="lbl" style="margin:4px 2px 10px">Plan</div>
 <button type="button" class="fd-card" id="fieldcard"></button>
+<button type="button" class="fd-card" id="journeycard"></button>
 <div class="seg plantabs big hub"><button type="button" data-p="forecast"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="21" width="6.4" height="7.5" rx="1.6" fill="#1d8f4e"/><rect x="12.8" y="15.5" width="6.4" height="13" rx="1.6" fill="#1d8f4e"/><rect x="22.6" y="10.5" width="6.4" height="18" rx="1.6" fill="#6fce94"/><path d="M25.8 10.5V6.8" stroke="#2f7d3b" stroke-width="1.7" stroke-linecap="round"/><path d="M25.8 7.4C25.6 4.4 23.6 3 20.8 3.1 21 5.9 22.8 7.6 25.8 7.4Z" fill="#5bbf4a"/><path d="M25.8 6.6C26 3.9 27.8 2.4 30.4 2.4 30.3 5 28.6 6.7 25.8 6.6Z" fill="#7ad35f"/></svg></span><span>Forecast</span></button><button type="button" data-p="goals"><span class="pi">🎯</span><span>Goals</span></button><button type="button" data-p="payoffs"><span class="pi"><svg class="planico" viewBox="0 0 32 32" aria-hidden="true"><rect x="2.5" y="6" width="25" height="17.5" rx="3" fill="#4a7fe0"/><rect x="2.5" y="10" width="25" height="4" fill="#1f3f7d"/><rect x="6" y="18" width="7" height="2" rx="1" fill="#cfe0ff"/><circle cx="24" cy="23" r="6.6" fill="#22a55a" stroke="#fff" stroke-width="1.6"/><path d="M21 23.2l2.2 2.2 4-4.4" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Payoffs</span></button></div>
 <div class="hint" style="text-align:center;margin-top:6px">Pick one to open it.</div>
 </main>
@@ -280,6 +285,7 @@
 <script src="story.js"></script>
 <script src="goals.js"></script>
 <script src="field.js"></script>
+<script src="journey.js"></script>
 <script src="app.js"></script>
 <script src="premium.js"></script>
 <script src="instant.js"></script>

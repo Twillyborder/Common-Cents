@@ -810,14 +810,15 @@ $('poform').addEventListener('submit',ev=>{
 
 /* ---------- pages & settings ---------- */
 function showPage(p){
-  page=['calendar','plan','field','forecast','goals','payoffs','rank','cash'].includes(p)?p:'budget';
-  const plan=['plan','field','forecast','goals','payoffs'].includes(page);
-  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-field').hidden=page!=='field';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';$('p-cash').hidden=page!=='cash';$('t-cash').className=page==='cash'?'on':'';document.body.classList.toggle('cashpg',page==='cash');
+  page=['calendar','plan','field','journey','forecast','goals','payoffs','rank','cash'].includes(p)?p:'budget';
+  const plan=['plan','field','journey','forecast','goals','payoffs'].includes(page);
+  $('p-budget').hidden=page!=='budget';$('p-cal').hidden=page!=='calendar';$('p-plan').hidden=page!=='plan';$('p-field').hidden=page!=='field';$('p-journey').hidden=page!=='journey';$('p-fc').hidden=page!=='forecast';$('p-goals').hidden=page!=='goals';$('p-payoffs').hidden=page!=='payoffs';$('p-rank').hidden=page!=='rank';$('p-cash').hidden=page!=='cash';$('t-cash').className=page==='cash'?'on':'';document.body.classList.toggle('cashpg',page==='cash');
   $('t-budget').className=page==='budget'?'on':'';$('t-cal').className=page==='calendar'?'on':'';$('t-plan').className=plan?'on':'';$('t-rank').className=page==='rank'?'on':'';
   document.querySelectorAll('.plantabs:not(.hub) button').forEach(b=>b.className=b.dataset.p===page?'on':'');
   document.body.classList.toggle('fc',plan||page==='rank'||page==='cash');
   if(typeof renderCash==='function')renderCash();
   try{renderField()}catch(e){console.error(e)}
+  try{renderJourney()}catch(e){console.error(e)}
   try{renderOther()}catch(e){console.error(e)}
   if(typeof flowApply==='function')flowApply(page);
   if(typeof fabShow==='function')fabShow();
@@ -1566,7 +1567,7 @@ function exportCSV(){
 }
 /* a backup never carries what someone else kept to themselves, even if an older version of the app left it in the budget */
 const exportState=()=>({...state,cfg:{...state.cfg,people:people().map(p=>{if(p.id===myPerson().id)return p;const o={...p};PNW.forEach(k=>delete o[k]);return o})}});
-function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...exportState(),...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().concat(hrsAll()).length?{cashLog:cashAll().concat(hrsAll())}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
+function exportJSON(){download('sown-backup.json',JSON.stringify({exported:new Date().toISOString(),...exportState(),...(typeof CS!=='undefined'&&CS.list.length?{creditScores:CS.list}:{}),...(typeof CASH!=='undefined'&&cashAll().concat(hrsAll()).length?{cashLog:cashAll().concat(hrsAll())}:{}),...(jrAll().length?{journey:jrAll()}:{}),...(nwPrivate()&&MINE.ready?{privateNetWorth:nwPerson()}:{})},null,2),'application/json')}
 function renderData(){
   const box=$('datacard');if(!box||box.firstChild)return;
   box.replaceChildren(h('div',{class:'lbl',style:'margin-bottom:6px'},'Your data'),
@@ -1642,6 +1643,7 @@ function renderAddons(){
   if(typeof renderCash==='function')renderCash();
   try{renderOther()}catch(e){console.error(e)}
   try{renderField()}catch(e){console.error(e)}
+  try{renderJourney()}catch(e){console.error(e)}
   renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
@@ -2043,6 +2045,7 @@ setInterval(()=>{try{renderNudge()}catch(e){}},60000);
 /* plan tabs */
 document.querySelectorAll('.plantabs button').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $('fieldcard').onclick=()=>go('field');   // the site's security rules block onclick written in the page itself
+$('journeycard').onclick=()=>go('journey');
 $('t-plan').onclick=()=>go('plan');
 
 /* ---------- start ---------- */
