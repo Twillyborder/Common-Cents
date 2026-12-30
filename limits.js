@@ -24,7 +24,7 @@ const lmYear=()=>new Date().getFullYear();
 function lmStep(s,P,F){
   const y=lmYear(),l=lmOf(s.k,y,+P.age||0),put=lmIn(F,s.k,y,l.cents);
   s.lim=l;s.put=put;s.s=(put?fmtD(put/100)+' of ':'Up to ')+fmtD(l.cents/100)+' for '+l.y;
-  if(!s.done){s.pc=fCap(put/l.cents*100);s.done=put>=l.cents}
+  if(!s.done){s.done=put>=l.cents;s.pc=s.done?100:fCap(put/l.cents*100)}
 }
 /* the part of the opened step that is about money: the limit, what is in, and a box to update it */
 let lmPick=0;

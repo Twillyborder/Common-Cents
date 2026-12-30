@@ -493,7 +493,7 @@ test('a purchase pays the nearest every-2-weeks repeat',async({page,neon})=>{
 const onField=async(page,neon,time,nw)=>{
   await page.clock.setSystemTime(new Date(time));
   const docs=sampleDocs();
-  docs['cfg/cash-nw']={...docs['cfg/cash-nw'],field:{start:'2026-01-02',done:{first:'2026-01-02',match:'2026-01-02',full:'2026-01-02',debt:'2026-01-02'}},...nw};
+  docs['cfg/cash-nw']={...docs['cfg/cash-nw'],field:{start:'2026-01-02',done:{first:'2026-01-02',full:'2026-01-02',debt:'2026-01-02'},no:{match:'2026-01-02'}},...nw};
   delete docs['payoff/p1'];
   neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
   await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
@@ -522,7 +522,7 @@ test('the IRA and 401(k) steps show the limit for the year next to what was put 
   await k.getByRole('button',{name:'Save'}).click();
   await expect(k).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Full map'})).toBeVisible();
-  await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.done?.k401)).toBe(true);
+  await expect(page.locator('.fd-lab').filter({hasText:'Max your 401(k)'})).toContainText('Done');
 });
 
 test('the limits follow the year and the age, and last year\u2019s IRA stays open until the tax deadline',async({page,neon})=>{
@@ -547,13 +547,13 @@ test('the limits follow the year and the age, and last year\u2019s IRA stays ope
 });
 
 test('sharing a field never gives away how much went into an IRA',async({page,neon})=>{
-  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',match:'x',full:'x',debt:'x'},put:{2027:{roth:300000}}}});
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',full:'x',debt:'x'},no:{match:'x'},put:{2027:{roth:300000}}}});
   await expect(page.locator('#fieldbox')).toContainText('$3,000 of $7,500');
   expect(await page.evaluate(()=>fSnap(fieldData()))).toMatchObject({cur:'roth',pc:0});
 });
 
 /* the full emergency fund: a range from logged fixed costs */
-const fundField={start:'2027-01-02',done:{first:'2027-02-01',match:'2027-02-01',debt:'2027-03-01'}};
+const fundField={start:'2027-01-02',done:{first:'2027-02-01',debt:'2027-03-01'},no:{match:'2027-02-01'}};
 const fixedIn=(month,cents,who='a')=>({['expense/f-'+month+who]:{id:'f-'+month+who,name:'Rent',cents,group:'fixed',who,date:month+'-01',created:1}});
 const fundGoal=(o={})=>({'goal/ef':{id:'ef',name:'Emergency fund',target:100000,saved:100000,who:'a',created:2,...o}});
 const openFund=async(page,neon,more,cfg={})=>{
@@ -618,7 +618,7 @@ test('Together uses everyone\u2019s fixed costs, and a shared goal is only chang
 });
 
 /* the first $1,000, and the amounts on the full map */
-const early={field:{start:'2027-01-02',done:{match:'2027-02-01'}}};
+const early={field:{start:'2027-01-02',done:{},no:{match:'2027-02-01'}}};
 const openMap=async(page,neon,more,cfg)=>{
   await openFund(page,neon,{'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],...early},...more},cfg);
   await page.getByRole('button',{name:'Full map'}).click();
@@ -655,7 +655,7 @@ test('the first $1,000 keeps savings logged toward the goal, and undo takes back
   await first(page).getByRole('button',{name:'Save'}).click();
   await expect(first(page)).toHaveCount(0);
   await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.saved===95000&&g.target===1200000)).toBe(true);   // $50 of it is a Savings entry
-  await expect(lab(page,'First $1,000')).toContainText('Done');
+  await expect(lab(page,'First $1,000')).toContainText('$1,000 saved');
   await expect(lab(page,'Full emergency fund')).toContainText('$1,000 of $12,000');
   await page.evaluate(()=>fieldSettle());
   await page.getByRole('button',{name:'Undo'}).click();
@@ -697,7 +697,7 @@ test('the full emergency fund shows which fixed costs it is based on',async({pag
 });
 
 test('someone who already has the whole fund, or marked it done, can still enter it',async({page,neon})=>{
-  await openFund(page,neon,{...fixedIn('2027-03',200000),'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],field:{start:'2027-01-02',done:{...fundField.done,full:'2027-03-02'}}}});
+  await openFund(page,neon,{...fixedIn('2027-03',200000),'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],field:{...fundField,done:{...fundField.done,full:'2027-03-02'}}}});
   await page.getByRole('button',{name:'Full map'}).click();
   await lab(page,'Full emergency fund').click();
   await expect(step(page)).toContainText('Checked off');
@@ -708,15 +708,27 @@ test('someone who already has the whole fund, or marked it done, can still enter
   await expect.poll(()=>neon.saved('goal',g=>g.target===1200000&&g.saved===1500000)).toBe(true);
 });
 
-test('the first $1,000 keeps its box after it is marked done',async({page,neon})=>{
-  await openFund(page,neon,{});                                                   // first is marked done, with no emergency goal
+test('once it is done, the first $1,000 says just that, and the whole amount stays on the full fund',async({page,neon})=>{
+  await openFund(page,neon,{...fixedIn('2027-03',200000),...fundGoal({saved:500000})});
   await page.getByRole('button',{name:'Full map'}).click();
+  await expect(lab(page,'First $1,000')).toHaveText('First $1,000 saved$1,000 saved');
+  await expect(lab(page,'Full emergency fund')).toContainText('$5,000 of $6,000 to $12,000');
   await lab(page,'First $1,000').click();
-  await expect(first(page)).toContainText('Checked off');
-  await first(page).getByLabel('Saved so far').fill('1,250');
-  await first(page).getByRole('button',{name:'Save'}).click();
-  await expect(first(page)).toHaveCount(0);
-  await expect(lab(page,'First $1,000')).toContainText('Done, $1,250 saved');
+  await expect(first(page)).toContainText('Checked offYou\u2019ve saved$1,000');
+  await expect(first(page)).not.toContainText('$5,000');
+  await expect(first(page).getByLabel('Saved so far')).toHaveCount(0);
+  await first(page).getByRole('button',{name:'Close'}).click();
+  await lab(page,'Full emergency fund').click();
+  await expect(step(page).getByLabel('Saved so far')).toHaveValue('5000.00');
+});
+
+test('checking off the first $1,000 by hand leaves the saved total alone',async({page,neon})=>{
+  await openMap(page,neon,fundGoal({saved:40000}));
+  await lab(page,'First $1,000').click();
+  await first(page).getByRole('button',{name:'I\u2019ve done this'}).click();
+  await expect(lab(page,'First $1,000')).toContainText('$1,000 saved');
+  await page.evaluate(()=>openStep('full'));
+  await expect(step(page).getByLabel('Saved so far')).toHaveValue('400.00');
 });
 
 test('Together tracks a shared first $1,000, and each person\u2019s own tab only shows it',async({page,neon})=>{
@@ -858,4 +870,48 @@ test('a 401(k) can be a percentage of total pay with a match in parts, and the m
   expect(await earn([[100,3],[50,3]],2)).toBe(2);
   expect(await earn([[100,3],[50,3]],6)).toBe(4.5);
   expect(await earn([[50,6]],20)).toBe(3);
+});
+
+test('the 401(k) steps are green only when the numbers get there, even if they were marked done before',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',match:'x',full:'x',debt:'x',roth:'x',k401:'x'},put:{2027:{k401:426600,at:'2027-02-09'}}}});
+  const m=page.locator('.fd-lab').filter({hasText:'company match'}),k=page.locator('.fd-lab').filter({hasText:'Max your 401(k)'}),box=page.getByRole('dialog',{name:'Max your 401(k)'}),mb=page.getByRole('dialog',{name:'Get the full 401(k) company match'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await expect(m).toContainText('You are here');
+  await expect(k).toContainText('$4,266 of $25,500 for 2027');
+  await k.click();
+  await expect(box).toContainText('$4,266.00 in');
+  await expect(box.getByRole('button',{name:/done/i})).toHaveCount(0);
+  await box.getByLabel('Put in so far for 2027').fill('25500');
+  await box.getByRole('button',{name:'Save'}).click();
+  await expect(k).toContainText('Done');
+  // the match
+  const put=async(open,pc)=>{await m.click();await mb.getByRole('button',{name:open}).click();if(open.startsWith('Set')){await kp.getByLabel('Your total pay, before anything comes out').fill('65000');await kp.getByLabel('Match part 1, how much they match').fill('100');await kp.getByLabel('Match part 1, of how much of your pay').fill('6');await kp.getByLabel('Your last payday').fill('2027-02-05')}await kp.getByLabel('Goes into your 401(k)').fill(pc);await kp.getByRole('button',{name:'Save'}).click();await expect(page.locator('.ov:not([hidden])')).toHaveCount(0)};
+  await put('Set my percentage and match','5');
+  await expect(m).toContainText('You are here');
+  await m.click();
+  await expect(mb).toContainText('You put in 5% of the 6% it takes');
+  await mb.getByRole('button',{name:'Close'}).click();
+  await put('Change my paycheck 401(k)','6');
+  await expect(m).toContainText('Done');
+  await m.click();
+  await expect(mb).toContainText('You get the whole match');
+  await expect(mb.locator('.sub')).toHaveCount(0);
+});
+
+test('someone without a 401(k) or a match can skip it, without it turning green',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',full:'x',debt:'x',roth:'x'}}});
+  const m=page.locator('.fd-lab').filter({hasText:'company match'}),k=page.locator('.fd-lab').filter({hasText:'Max your 401(k)'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await expect(m).toContainText('You are here');
+  await m.click();await page.getByRole('button',{name:'My job doesn\u2019t offer a match'}).click();
+  await expect(m).toContainText('No company match');
+  await expect(k).toContainText('You are here');
+  await k.click();await page.getByRole('button',{name:'I don\u2019t have a 401(k)'}).click();
+  await expect(k).toContainText('No 401(k)');
+  await expect(page.locator('.fd-lab').filter({hasText:'Invest beyond that'})).toContainText('You are here');
+  await expect(page.locator('#fieldbox')).toContainText('4 of 8 steps grown');
+  await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.no?.match&&!!e.field.no.k401)).toBe(true);
+  expect(await page.evaluate(()=>fRead(fSnap(fieldData())))).toMatchObject({done:['first','debt','full','roth'],no:['match','k401'],cur:'beyond'});
+  await m.click();await page.getByRole('button',{name:'My job does offer a match'}).click();
+  await expect(m).toContainText('You are here');
 });
