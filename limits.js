@@ -36,12 +36,14 @@ function lmSheet(k,d){
     h('div',{class:'bar'},h('i',{style:'width:'+fCap(put/l.cents*100)+'%;background:var(--ok)'})),
     h('small',{},!put?'Nothing added yet':left>0?fmt(put)+' in, '+fmt(left)+' to go':left===0?fmt(put)+' in. You filled it.':fmt(put)+' in')));
   if(left<0)kids.push(h('div',{class:'hint lm-over',role:'status'},'That\u2019s '+fmt(-left)+' over the limit. Check the number. If it\u2019s right, ask '+(k==='roth'?'your IRA company':'your employer\u2019s plan')+' how to take the extra out.'));
-  const auto=k==='k401'&&kpOf(d.F);if(k==='k401')kids.push(kpRow(()=>openStep('k401')));
+  const auto=k==='k401'&&kpOf(d.F);if(k==='k401')kids.push(kpRow(()=>openStep('k401'),true));
   const am=h('input',{class:'money',inputmode:'decimal',placeholder:'$0.00',id:'lm-amt',autocomplete:'off'}),er=h('div',{class:'err',role:'alert'});
   if(put)am.value=(put/100).toFixed(2);am.oninput=()=>{er.textContent=''};
   const save=e=>{
     e.preventDefault();const c=am.value.trim()?parseMoney(am.value):0;if(isNaN(c)||c<0){er.textContent=UNCLEAR;am.focus();return}
-    const all=d.F.put||{};saveField({put:{...all,[y]:{...(all[y]||{}),[k]:c,...(k==='k401'?{at:ymd(now)}:{})}}});openStep(k);toast(c>=l.cents?'You reached the '+l.y+' '+what+' limit':'Saved');
+    if(!fReady()){er.textContent='Still loading your budget. Try again in a moment.';return}
+    const all=d.F.put||{};saveField({put:{...all,[y]:{...(all[y]||{}),[k]:c,...(k==='k401'?{at:ymd(now)}:{})}}});closeStep();
+    toast(c>l.cents?'Saved. That\u2019s '+fmt(c-l.cents)+' over the '+l.y+' limit, so check the number.':c===l.cents?'You reached the '+l.y+' '+what+' limit':'Saved. '+fmt(l.cents-c)+' to go for '+l.y+'.');
   };
   kids.push(h('form',{class:'lm-f',onsubmit:save},h('label',{for:'lm-amt'},(auto?'Not right? Fix the total for ':'Put in so far for ')+y),h('div',{},am,h('button',{type:'submit',class:'addbtn'},'Save')),er));
   const say=[k==='roth'?'Roth and traditional IRAs share this one limit.':'Your pay stub shows this. Count only what comes out of your pay, not what your employer adds.'];
