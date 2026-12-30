@@ -697,6 +697,17 @@ test('someone who already has the whole fund, or marked it done, can still enter
   await expect.poll(()=>neon.saved('goal',g=>g.target===1200000&&g.saved===1500000)).toBe(true);
 });
 
+test('the first $1,000 keeps its box after it is marked done',async({page,neon})=>{
+  await openFund(page,neon,{});                                                   // first is marked done, with no emergency goal
+  await page.getByRole('button',{name:'Full map'}).click();
+  await lab(page,'First $1,000').click();
+  await expect(first(page)).toContainText('Marked as done');
+  await first(page).getByLabel('Saved so far').fill('1,250');
+  await first(page).getByRole('button',{name:'Save'}).click();
+  await expect(first(page)).toHaveCount(0);
+  await expect(lab(page,'First $1,000')).toContainText('Done, $1,250 saved');
+});
+
 test('Together tracks a shared first $1,000, and each person\u2019s own tab only shows it',async({page,neon})=>{
   const people=[{id:'a',name:'Maya',income:420000},{id:'b',name:'Lee',income:300000}];
   await openMap(page,neon,{},{people,links:{u1:'a',u2:'b'}});

@@ -112,6 +112,8 @@ Every pull request opens the app in a phone-sized browser with made-up data (`.g
 
 They never touch the live database: `tests/server.js` changes every Neon address to one that does not exist, and `tests/neon.js` answers in its place. If the app starts making a new kind of server call, add it to `tests/neon.js`.
 
+After changing any file the app loads, bump `CACHE` in `sw.js` and run `node tests/stamp.js`. It writes a fingerprint of each file into `sw.js`, so a phone that updates while a release is still going out waits for all of it instead of mixing old and new files. A check fails if this was missed.
+
 To run them: `cd tests`, `npm ci`, `npx playwright install chromium`, `npm test`.
 
 ## Known limits

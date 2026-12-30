@@ -111,7 +111,7 @@ function fStatus(d,s){
 /* the amount a step shows on the full map: what is saved and what it should reach. Nothing on someone else's map, which never has amounts. */
 function fMoney(d,s){
   if(d.view==='other')return'';
-  if(s.k==='first')return s.done?'':fmtD(d.saved/100)+' of $1,000';
+  if(s.k==='first')return!s.done?fmtD(d.saved/100)+' of $1,000':d.g&&d.saved>0?'Done, '+fmtD(d.saved/100)+' saved':'';
   if(s.k!=='full')return'';
   if(s.done)return d.g&&d.saved>0?(fFullDone(d,d.saved)?'Fully funded, '+fmtD(d.saved/100):'Done, '+fmtD(d.saved/100)+' saved'):'';
   if(d.rg&&!d.set)return(d.saved>0&&d.S.first.done?fmtD(d.saved/100)+' of ':'')+fRangeSay(d.rg);
@@ -271,9 +271,9 @@ function openStep(k){
   closeStep();blurNow();const d=viewData();if(d.shut)return;if(d.view!=='me'){openOther(d,k);return}
   const s=d.S[k],kids=[],wide='width:100%;margin-top:12px',go2=p=>()=>{closeStep();go(p)};
   const lim=LMK.includes(k);if(lim)kids.push(...lmSheet(k,d));
-  const track=k==='full'||(k==='first'&&!s.done)?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
+  const track=k==='full'||k==='first'?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
   if(!lim&&!track&&!s.done&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
-  if((s.done&&!(track&&d.saved))||(!lim&&!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));
+  if((s.done&&!track)||(!lim&&!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));
   if(k==='debt'&&d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
   if(k==='debt')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what I owe'));
   const pick=k==='full'&&!s.done&&d.rg;if(pick)kids.push(...fundPick(d,track.pick));
@@ -292,7 +292,7 @@ function stepSheet(s,kids){
 /* a step on the Together tab, or on someone else's, which can only be looked at */
 function openOther(d,k){
   const s=d.S[k],wide='width:100%;margin-top:12px',kids=[],go2=p=>()=>{closeStep();go(p)};
-  const track=d.view==='joint'&&(k==='full'||(k==='first'&&!s.done))?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
+  const track=d.view==='joint'&&(k==='full'||k==='first')?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
   if(!s.done&&!track&&!s.parts&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
   if(d.view==='other'){kids.push(h('div',{class:'sub'},s.done?'Done':s===d.cur?fStatus(d,s):'Not yet'),h('div',{class:'hint'},'Only '+d.p.name+' can change this.'));stepSheet(s,kids);return}
   if(s.parts){
@@ -302,7 +302,7 @@ function openOther(d,k){
     if(m&&m.st==='new')kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:()=>{closeStep();scope=m.p.id;scopeTouched=true;render()}},'Set up my field'));
     stepSheet(s,kids);return;
   }
-  if((s.done&&!(track&&d.saved))||(!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},fStatus(d,s)));
+  if((s.done&&!track)||(!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},fStatus(d,s)));
   if(k==='debt'){
     if(d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name+' \u00b7 '+x.who),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
     kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what we owe'));
