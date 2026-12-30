@@ -885,8 +885,8 @@ test('the 401(k) steps are green only when the numbers get there, even if they w
   await box.getByRole('button',{name:'Save'}).click();
   await expect(k).toContainText('Done');
   // the match
-  const put=async(open,pc)=>{await m.click();await mb.getByRole('button',{name:open}).click();if(open.startsWith('Set')){await kp.getByLabel('Your total pay, before anything comes out').fill('65000');await kp.getByLabel('Match part 1, how much they match').fill('100');await kp.getByLabel('Match part 1, of how much of your pay').fill('6');await kp.getByLabel('Your last payday').fill('2027-02-05')}await kp.getByLabel('Goes into your 401(k)').fill(pc);await kp.getByRole('button',{name:'Save'}).click();await expect(page.locator('.ov:not([hidden])')).toHaveCount(0)};
-  await put('Set my percentage and match','5');
+  const put=async(open,pc)=>{await m.click();await mb.getByRole('button',{name:open}).click();if(open.startsWith('Add')){await kp.getByLabel('Your total pay, before anything comes out').fill('65000');await kp.getByLabel('Match part 1, how much they match').fill('100');await kp.getByLabel('Match part 1, of how much of your pay').fill('6');await kp.getByLabel('Your last payday').fill('2027-02-05')}await kp.getByLabel('Goes into your 401(k)').fill(pc);await kp.getByRole('button',{name:'Save'}).click();await expect(page.locator('.ov:not([hidden])')).toHaveCount(0)};
+  await put('Add up my 401(k) from each paycheck','5');
   await expect(m).toContainText('You are here');
   await m.click();
   await expect(mb).toContainText('You put in 5% of the 6% it takes');
@@ -896,6 +896,77 @@ test('the 401(k) steps are green only when the numbers get there, even if they w
   await m.click();
   await expect(mb).toContainText('You get the whole match');
   await expect(mb.locator('.sub')).toHaveCount(0);
+});
+
+test('the match step is green for every way of putting in enough, and says what is missing when it is not',async({page,neon})=>{
+  const at='2026-12-30T14:00:00-06:00',done={first:'x',match:'x'},base={c:15000,f:'b',d:'2026-12-18'},pc={...base,g:250000,pc:6};
+  await onField(page,neon,at,{field:{start:'2026-01-02',done,put:{2026:{k401:426600,at:'2026-12-29'}}}});
+  const see=F=>page.evaluate(F=>{const s={s:''};matchStep(s,F);return[s.done,s.s]},F);
+  for(const mt of [[[100,3],[50,3]],[[100,6]],[[50,6]],[[100,1.1],[50,2.2],[25,2.7]]])expect((await see({pay:{...pc,mt}}))[0]).toBe(true);
+  expect(await see({pay:{...pc,mt:[[100,3],[50,6]]}})).toEqual([false,'You put in 6% of the 9% it takes']);
+  expect(await see({pay:pc})).toEqual([false,'Add how much your company matches']);
+  expect(await see({pay:{...base,m:7500}})).toEqual([false,'Add your percentage and match']);
+  expect((await see({pay:pc,mq:{up:6}}))[0]).toBe(true);
+  expect((await see({pay:{...base,m:7500},mq:{pc:6,up:6}}))[0]).toBe(true);
+  expect((await see({mq:{pc:6,up:'6'}}))[0]).toBe(false);
+  // only a total was typed, like someone who ticked this step before it went by the numbers
+  const m=page.locator('.fd-lab').filter({hasText:'company match'}),debt=page.locator('.fd-lab').filter({hasText:'Clear your debt'}),mb=page.getByRole('dialog',{name:'Get the full 401(k) company match'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await expect(m).toContainText('You are here, add your match');
+  await m.click();
+  await mb.getByRole('button',{name:'Save'}).click();
+  await expect(mb).toContainText('Enter the percentage of your pay you put in');
+  await mb.getByLabel('How much of your pay you put in').fill('4');
+  await mb.getByLabel('Your company matches up to').fill('6%');
+  await mb.getByRole('button',{name:'Save'}).click();
+  await expect(page.locator('.ov:not([hidden])')).toHaveCount(0);
+  await expect(m).toContainText('You are here, 66%');
+  await m.click();
+  await mb.getByLabel('How much of your pay you put in').fill('6');
+  await mb.getByRole('button',{name:'Save'}).click();
+  await expect(m).toContainText('Done');
+  await expect(debt).toContainText('You are here');
+  await expect.poll(()=>neon.saved('cfg',e=>e.field?.mq?.pc===6&&e.field.mq.up===6)).toBe(true);
+  // a lower percentage on the paycheck 401(k) wins, the match from the step still counts, and stopping it never brings the old 6% back
+  await m.click();await mb.getByRole('button',{name:'Add up my 401(k) from each paycheck'}).click();
+  await kp.getByLabel('Your total pay, before anything comes out').fill('65000');
+  await kp.getByLabel('Goes into your 401(k)').fill('3');
+  await kp.getByLabel('Your last payday').fill('2026-12-18');
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(m).toContainText('You are here, 50%');
+  await m.click();
+  await expect(mb.getByLabel('How much of your pay you put in')).toHaveCount(0);
+  await mb.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
+  await kp.getByRole('button',{name:'Stop adding it'}).click();
+  await mb.getByRole('button',{name:'Close'}).click();
+  await expect(m).toContainText('You are here, add your percentage');
+});
+
+test('a match in two parts is saved the way the boxes show it, and turns the step green',async({page,neon})=>{
+  // 6% and the pay were saved, but the match never was: its boxes used to show 100, 3, 50 and 3 as examples, and Save dropped them
+  await onField(page,neon,'2026-12-30T14:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x'},pay:{c:15000,f:'b',d:'2026-12-18',g:250000,pc:6}}});
+  const m=page.locator('.fd-lab').filter({hasText:'company match'}),mb=page.getByRole('dialog',{name:'Get the full 401(k) company match'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'}),change=async()=>{await m.click();await mb.getByRole('button',{name:'Change my paycheck 401(k)'}).click()};
+  const a1=kp.getByLabel('Match part 1, how much they match'),b1=kp.getByLabel('Match part 1, of how much of your pay'),a2=kp.getByLabel('Match part 2, how much they match'),b2=kp.getByLabel('Match part 2, of how much of your pay'),save=kp.getByRole('button',{name:'Save'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await expect(m).toContainText('You are here, add your match');
+  await change();
+  for(const b of [a1,b1])await expect(b).toHaveAttribute('placeholder','0%');
+  await kp.getByRole('button',{name:/Add a second part/}).click();
+  await expect(a2).toHaveValue('50');await expect(b2).toHaveValue('3');
+  await save.click();
+  await expect(kp).toContainText('Fill in the first part of the match too.');
+  await a1.fill('100');await b1.fill('3');
+  await kp.getByRole('button',{name:'Add another part'}).click();
+  await save.click();
+  await expect(kp).toContainText('Fill in this part of the match, or remove it.');
+  await kp.getByRole('button',{name:'Remove match part 3'}).click();
+  await expect(kp).toContainText('4.5% of your pay');
+  await save.click();
+  await expect(m).toContainText('Done');
+  await expect(page.locator('.fd-lab').filter({hasText:'Clear your debt'})).toContainText('You are here');
+  await expect.poll(()=>neon.saved('cfg',e=>JSON.stringify(e.field?.pay?.mt)==='[[100,3],[50,3]]')).toBe(true);
+  await change();
+  for(const [b,v] of [[a1,'100'],[b1,'3'],[a2,'50'],[b2,'3']])await expect(b).toHaveValue(v);
 });
 
 test('someone without a 401(k) or a match can skip it, without it turning green',async({page,neon})=>{

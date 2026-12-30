@@ -41,11 +41,39 @@ const fOthers=()=>people().filter(p=>p.id!==myPerson().id&&fHasAccount(p));
 /* the Roth IRA and 401(k) steps are done only when the numbers say so (limits.js, paycheck.js), never by a tap. F.no marks one that doesn't apply or was skipped: it isn't green, and the path goes on past it. */
 const FCALC=['match','roth','k401'];
 const fNo=(F,k)=>!!(F&&F.no&&F.no[k])&&FCALC.includes(k);
-/* the match: done when the percentage going in is enough to get all of it */
+/* the match: done when the percentage going in is enough to get all of it. Both numbers come from the paycheck 401(k) when it has them
+   (paycheck.js), and otherwise from the two boxes on the step, kept as F.mq = {pc, up}: what goes in, and where the match stops. */
+function matchOf(F){
+  const p=kpOf(F),by=!!p&&kpPc(p),mt=by?kpParts(p):[],q=(F&&F.mq)||{},ok=v=>Number.isFinite(v)&&v>0&&v<=100?v:0,full=kpFull(mt);
+  return{p,mt,pc:by?p.pc:ok(q.pc),up:full||ok(q.up),askPc:!by,askUp:!full};
+}
 function matchStep(s,F){
-  const p=kpOf(F),mt=p&&kpPc(p)?kpParts(p):[],full=kpFull(mt);
-  s.done=full>0&&p.pc>=full;s.pc=s.done?100:full?Math.min(99,fCap(p.pc/full*100)):0;
-  if(full)s.s='You put in '+p.pc+'% of the '+full+'% it takes';
+  const m=matchOf(F),{pc,up}=m;
+  s.done=up>0&&pc>=up;s.pc=s.done?100:up?Math.min(99,fCap(pc/up*100)):0;
+  s.ask=!up?'add your match':!pc?'add your percentage':'';   // said on the map while it is the current step
+  if(F)s.s=pc&&up?'You put in '+pc+'% of the '+up+'% it takes':pc?'Add how much your company matches':up?'Add the percentage you put in':'Add your percentage and match';
+}
+/* the boxes for whichever of the two numbers the paycheck 401(k) doesn't have */
+function matchForm(d){
+  const m=matchOf(d.F),out=[],pct=(id,v)=>{const e=h('input',{class:'money',inputmode:'decimal',placeholder:'0%',id,autocomplete:'off'});if(v)e.value=v+'%';return e};
+  if(!m.askPc&&!m.askUp){
+    if(m.pc<m.up&&m.mt.length>1)out.push(h('div',{class:'hint mq-why'},'The match you entered goes up to '+m.up+'% of your pay: '+m.mt.map(([a,b],i)=>a+'% of the '+(i?'next ':'first ')+b+'%').join(', then ')+'. If that isn\u2019t right, tap Change.'));
+    return out;
+  }
+  const pc=pct('mq-pc',m.pc),up=pct('mq-up',m.up),er=h('div',{class:'err',role:'alert'});
+  const save=e=>{
+    e.preventDefault();const n=m.askPc?kpNum(pc.value):m.pc,u=m.askUp?kpNum(up.value):m.up;
+    if(!(n>0&&n<=100)){er.textContent='Enter the percentage of your pay you put in, like 6.';pc.focus();return}
+    if(!(u>0&&u<=100)){er.textContent='Enter where the match stops, like 6.';up.focus();return}
+    if(!fReady()){er.textContent='Still loading your budget. Try again in a moment.';return}
+    const F=nwPerson().field||{};saveField({mq:{...(m.askPc?{pc:n}:{}),...(m.askUp?{up:u}:{})},...(F.no&&F.no.match?{no:{...F.no,match:null}}:{})});closeStep();
+    toast(n>=u?'You get the whole match':'Saved. Put in '+u+'% to get the whole match.');
+  };
+  out.push(h('form',{class:'kp-f mq-f',onsubmit:save,oninput:()=>{er.textContent=''}},
+    ...(m.askPc?[h('label',{for:'mq-pc'},'How much of your pay you put in'),pc]:[]),
+    ...(m.askUp?[h('label',{for:'mq-up'},'Your company matches up to'),up,h('div',{class:'hint'},'If they match 100% of the first 3% of your pay, then 50% of the next 3%, enter 6%.')]:[]),
+    er,h('button',{type:'submit',class:'addbtn'},'Save')));
+  return out;
 }
 const fSnap=d=>({o:d.F.debtFirst?1:0,done:d.L.filter(s=>s.done).map(s=>s.k),no:d.L.filter(s=>s.skip).map(s=>s.k),cur:d.cur?d.cur.k:'',pc:!d.cur?100:LMK.includes(d.cur.k)||d.cur.k==='match'?0:Math.floor(d.cur.pc)});   // a percentage of a public limit would give the amount away, and one of the match what they put in
 /* read what someone shared, trusting nothing about its shape */
@@ -219,7 +247,7 @@ function fieldMap(d,season){
   return h('div',{class:'fd-scene map',style:'aspect-ratio:390/'+H},fSvg(H,g),
     ...d.L.map((s,n)=>{const cur=s===d.cur,two=s.parts&&s.parts.length<4,w=n===7?146:two?200:216,x=n===7?238:xs[n]===52?(two?104:90):84;
       const money=fMoney(d,s);
-      return h('button',{type:'button',class:'fd-lab'+(cur?' cur':''),style:fPos(x,ys[n]-(n===7?14:25),w,H),onclick:()=>openStep(s.k)},h('b',{},s.n),h('small',{class:s.done?'fd-ok':''},s.done?(s.parts?fStatus(d,s):money||'Done'):cur?(d.view==='other'?d.p.name+' is here':'You are here')+(s.pc>0&&!s.parts&&!(s.k==='full'&&d.rg&&!d.set&&d.saved>=d.full)?', '+Math.floor(s.pc)+'%':''):s.parts?(s.parts.some(p=>p.st==='private')&&s.parts.some(p=>p.st==='done')?'One each, one private':'One each'):money||s.s),cur&&money?h('small',{},money):null)}));
+      return h('button',{type:'button',class:'fd-lab'+(cur?' cur':''),style:fPos(x,ys[n]-(n===7?14:25),w,H),onclick:()=>openStep(s.k)},h('b',{},s.n),h('small',{class:s.done?'fd-ok':''},s.done?(s.parts?fStatus(d,s):money||'Done'):cur?(d.view==='other'?d.p.name+' is here':'You are here'+(s.ask&&d.view==='me'?', '+s.ask:''))+(s.pc>0&&!s.parts&&!(s.k==='full'&&d.rg&&!d.set&&d.saved>=d.full)?', '+Math.floor(s.pc)+'%':''):s.parts?(s.parts.some(p=>p.st==='private')&&s.parts.some(p=>p.st==='done')?'One each, one private':'One each'):money||s.s),cur&&money?h('small',{},money):null)}));
 }
 
 /* what the full fund is worked out from: the month, its total and every fixed cost in it, the same name added together */
@@ -302,7 +330,9 @@ function openStep(k){
   const track=k==='full'||k==='first'?fundTrack(k,d,s):null;if(track)kids.push(...track.out);
   if(k==='match'){
     if(s.done)kids.push(h('div',{class:'fd-chk',style:'margin-top:14px'},h('span',{'aria-hidden':'true'},'\u2713'),'You get the whole match'));
-    kids.push(kpRow(()=>openStep('match'),true));
+    if(kpOf(d.F))kids.push(kpRow(()=>openStep('match'),true));
+    if(!s.skip)kids.push(...matchForm(d));
+    if(!kpOf(d.F)&&!s.skip)kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>openKp(()=>openStep('match'),true)},'Add up my 401(k) from each paycheck'));
   }
   if(!lim&&!track&&!s.done&&s.pc>0)kids.push(h('div',{class:'bar',style:'margin:12px 0 6px'},h('i',{style:'width:'+s.pc+'%;background:var(--ok)'})));
   if((s.done&&!track&&k!=='match')||(!s.done&&!lim&&!track&&s.pc>0&&!(k==='full'&&d.rg&&!d.set))||(k==='debt'&&d.D.length))kids.push(h('div',{class:'sub'},s.done?'Done':fStatus(d,s)));

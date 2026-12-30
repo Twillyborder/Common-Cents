@@ -74,9 +74,9 @@ function openKp(back,shut){
     tot=h('input',{class:'money',inputmode:'decimal',placeholder:'$0.00',id:'kp-tot',autocomplete:'off'}),er=h('div',{class:'err',role:'alert'}),say=h('div',{class:'hint'});
   if(p){am.value=(p.c/100).toFixed(2);if(kpMatch(p))ma.value=(p.m/100).toFixed(2);if(byPc){const yr=p.gy>0;per.value=yr?'y':'p';gr.value=((yr?p.gy:p.g)/100).toFixed(2);pc.value=p.pc}of.value=p.f;da.value=kpDays(p,addDays(today,-62),today).pop()||p.d}else of.value='b';
   if(k.sum)tot.value=(k.sum/100).toFixed(2);
-  /* the match, one row for each part */
-  const rows=[],mb=h('div',{class:'kp-ms'}),more=h('button',{type:'button',class:'link st-all',onclick:()=>{addRow();rows[rows.length-1].a.focus();tell()}});
-  const addRow=(x=['',''])=>{const cell=(v,ph)=>{const e=h('input',{class:'money',inputmode:'decimal',autocomplete:'off',placeholder:ph});e.value=v;return e},w={a:cell(x[0],rows.length?'50%':'100%'),b:cell(x[1],'3%')};rows.push(w);drawRows()};
+  /* the match, one row for each part. Empty boxes say 0%, never an example, so what they show is what gets saved */
+  const rows=[],mb=h('div',{class:'kp-ms'}),more=h('button',{type:'button',class:'link st-all',onclick:()=>{addRow(rows.length===1?['50','3']:undefined);rows[rows.length-1].a.focus();er.textContent='';tell()}});
+  const addRow=(x=['',''])=>{const cell=(v,ph)=>{const e=h('input',{class:'money',inputmode:'decimal',autocomplete:'off',placeholder:ph});e.value=v;return e},w={a:cell(x[0],'0%'),b:cell(x[1],'0%')};rows.push(w);drawRows()};
   const drawRows=()=>{
     mb.replaceChildren(...rows.map((w,i)=>{const n=i?'part '+(i+1):'part 1';w.a.setAttribute('aria-label','Match '+n+', how much they match');w.b.setAttribute('aria-label','Match '+n+', of how much of your pay');
       return h('div',{class:'kp-mr'},w.a,h('span',{},i?'% of the next':'% of the first'),w.b,h('span',{},'%'),i?h('button',{type:'button',class:'ib','aria-label':'Remove match '+n,onclick:()=>{rows.splice(i,1);er.textContent='';drawRows();tell()}},'\u2715'):h('span',{class:'kp-x'}))}));
@@ -86,7 +86,7 @@ function openKp(back,shut){
   const match=()=>{
     const out=[];
     for(const w of rows){
-      const A=w.a.value.trim(),B=w.b.value.trim();if(!A&&!B)continue;
+      const A=w.a.value.trim(),B=w.b.value.trim();if(!A&&!B){if(rows.length<2)continue;return{bad:rows.indexOf(w)?'Fill in this part of the match, or remove it.':'Fill in the first part of the match too.',at:w.a}}
       const a=kpNum(A),b=kpNum(B);
       if(!(a>0&&a<=300))return{bad:'Enter how much they match, like 100 or 50.',at:w.a};
       if(!(b>0&&b<=100))return{bad:'Enter how much of your pay that covers, like 3.',at:w.b};
@@ -128,9 +128,10 @@ function openKp(back,shut){
     if(!read()){er.textContent='Pick a recent payday.';da.focus();return}
     const n=plan();if(!n){er.textContent=UNCLEAR;tot.focus();return}
     if(!fReady()){er.textContent='Still loading your budget. Try again in a moment.';return}
-    kpSave(n);closeStep();if(back&&!shut)back();toast('Saved. Sown adds '+fmt(w.c)+' each payday.');
+    const q=(k.F&&k.F.mq)||{};   // the match step's own boxes give way to what is entered here
+    kpSave({...n,...(byPc?{mq:w.mt||!q.up?null:{up:q.up}}:{})});closeStep();if(back&&!shut)back();toast('Saved. Sown adds '+fmt(w.c)+' each payday.');
   };
-  const stop=()=>{const was={pay:p,put:(k.F&&k.F.put)||{}};kpSave({pay:null,put:{...was.put,[y]:{...(was.put[y]||{}),k401:k.sum,at:today}}});closeStep();if(back)back();toast('Stopped. What\u2019s already in stays.',()=>kpSave(was))};
+  const stop=()=>{const q=(k.F&&k.F.mq)||null,was={pay:p,put:(k.F&&k.F.put)||{},mq:q};kpSave({pay:null,mq:q&&q.up?{up:q.up}:null,put:{...was.put,[y]:{...(was.put[y]||{}),k401:k.sum,at:today}}});closeStep();if(back)back();toast('Stopped. What\u2019s already in stays.',()=>kpSave(was))};
   const f=(id,t,...el)=>[h('label',{for:id},t),...el];
   const quick=h('div',{class:'kp-q',role:'group','aria-label':'Common percentages'},KPQ.map(v=>h('button',{type:'button','data-v':v,onclick:()=>{pc.value=v;er.textContent='';tell()}},v+'%')));
   const sum=h('div',{class:'kp-sum',role:'status'}),how=h('div',{class:'lm-y',role:'group','aria-label':'How to enter it'}),top=h('div',{class:'kp-top'});
