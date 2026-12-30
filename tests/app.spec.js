@@ -1,0 +1,144 @@
+/* Opens the app in a phone-sized browser with made-up data and uses it the way a person would.
+   Any error in the page fails the check, even if everything on screen looks right. */
+import {test as base,expect} from '@playwright/test';
+import {Neon,NOW,sampleDocs} from './neon.js';
+
+const test=base.extend({
+  neon:async({page},use)=>{
+    const neon=new Neon(),errors=[],outside=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+    await page.route(u=>u.hostname!=='localhost',r=>{
+      const u=new URL(r.request().url());
+      if(u.hostname.endsWith('.neon.invalid'))return neon.route(r);
+      outside.push(u.origin);return r.abort();
+    });
+    await page.clock.install({time:new Date(NOW)});
+    await page.addInitScript(()=>{localStorage.setItem('cc-dragtip','1')});
+    await use(neon);
+    expect.soft(outside,'the app contacted an address the checks do not allow').toEqual([]);
+    expect.soft(neon.unknown).toEqual([]);
+    expect.soft(errors,'errors in the page').toEqual([]);
+  },
+  /* already signed in, with a budget */
+  app:async({page,neon},use)=>{
+    neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');
+    neon.addHouse('h1','u1',sampleDocs());
+    await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+    await page.goto('/');
+    await expect(page.locator('#gate')).toBeHidden();
+    await expect(page.locator('#totline')).toContainText('$1,872.80');
+    await page.clock.runFor(3000);   // what the app does a moment after opening (reminders, bills, pop-ups) happens now, not halfway through a check
+    await use(page);
+  }
+});
+const tab=(page,name)=>page.locator('nav.nav').getByRole('button',{name}).click();
+const plan=async(page,p)=>{await tab(page,'Plan');await page.locator('#p-plan .hub [data-p="'+p+'"]').click()};
+
+test('Budget and Calendar show the month',async({app:page})=>{
+  await expect(page.locator('#groups > *')).toHaveCount(4);
+  await tab(page,'Calendar');
+  await expect(page.locator('#days')).toContainText('20');
+  await page.locator('#prev').click();
+  await expect(page.locator('#mlabel')).toContainText('March');
+});
+
+test('Cash and the tips calendar show what was earned',async({app:page})=>{
+  await tab(page,'Cash');
+  await expect(page.locator('#cash-bal')).toHaveText('$205.00');
+  await page.getByRole('button',{name:'View calendar'}).click();
+  await expect(page.getByRole('dialog',{name:'Tips and commission calendar'})).toContainText('$205.00');
+});
+
+test('Field, Forecast, Goals and Payoffs show their contents',async({app:page})=>{
+  await tab(page,'Plan');
+  await page.locator('#fieldcard').click();
+  await expect(page.locator('#fieldbox')).not.toBeEmpty();
+  await plan(page,'forecast');
+  await expect(page.locator('#s-final')).toContainText('$');
+  await expect(page.locator('#fc-chart svg')).toBeVisible();
+  await plan(page,'goals');
+  await expect(page.locator('#goals')).toContainText('Lisbon trip');
+  await plan(page,'payoffs');
+  const loan=page.locator('#payoffs .g');
+  await expect(loan).toHaveCount(1);
+  await expect(loan).toContainText('Car loan');
+  await expect(loan).toContainText('$8,700.00');
+});
+
+test('Rank shows net worth, and Settings opens',async({app:page})=>{
+  await tab(page,'Rank');
+  await expect(page.locator('#p-rank')).toContainText('$8,200');
+  await page.locator('#gear').click();
+  await expect(page.locator('#settings')).toBeVisible();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.locator('#settings')).toBeHidden();
+});
+
+test('an expense can be added, is saved, and is there after reopening',async({app:page,neon})=>{
+  await page.locator('#fab').click();
+  const add=page.getByRole('dialog',{name:'Quick add'});
+  await add.getByLabel('Amount').fill('4.75');
+  await add.getByLabel('What was it?').fill('Test coffee');
+  await add.getByRole('button',{name:/^Spending/}).click();
+  await expect(page.locator('#totline')).toContainText('$1,877.55');
+  await expect.poll(()=>neon.saved('expense',e=>e.name==='Test coffee'&&e.cents===475)).toBe(true);
+  await page.evaluate(()=>localStorage.removeItem('cc-cache'));
+  await page.reload();
+  await tab(page,'Calendar');
+  await expect(page.locator('#list')).toContainText('Test coffee');
+});
+
+test('a goal and a payoff can be added, and a payment lowers the balance',async({app:page,neon})=>{
+  await plan(page,'goals');
+  await page.locator('#fab').click();
+  await page.locator('#g-name').fill('New bike');
+  await page.locator('#g-target').fill('600');
+  await page.locator('#gform [type=submit]').click();
+  await expect(page.locator('#goals')).toContainText('New bike');
+  await plan(page,'payoffs');
+  await page.locator('#fab').click();
+  await page.locator('#po-name').fill('Credit card');
+  await page.locator('#po-left').fill('500');
+  await page.locator('#poform [type=submit]').click();
+  const card=page.locator('#payoffs .g').filter({hasText:'Credit card'});
+  await expect(card).toContainText('$500.00');
+  await card.getByLabel('Payment amount').fill('120');
+  await card.getByRole('button',{name:'Add payment'}).click();
+  await expect(card).toContainText('$380.00');
+  await expect.poll(()=>neon.saved('goal',g=>g.name==='New bike')&&neon.saved('payoff',p=>p.name==='Credit card'&&p.pays?.length===1)).toBe(true);
+});
+
+test('cash can be added',async({app:page,neon})=>{
+  await tab(page,'Cash');
+  await page.getByRole('button',{name:'+ Cash in'}).click();
+  await page.locator('#cash-amt').fill('85');
+  await page.locator('.cashform [type=submit]').click();
+  await expect(page.locator('#cash-bal')).toHaveText('$290.00');
+  await expect.poll(()=>neon.saved('cfg',e=>e.t==='in'&&e.cents===8500&&e.d==='2027-04-20')).toBe(true);
+});
+
+test('someone new can create an account, confirm it and reach their budget',async({page,neon})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:/Create an account/}).click();
+  await page.getByPlaceholder('Your name').fill('Sam');
+  await page.getByPlaceholder('Email',{exact:true}).fill('sam@example.com');
+  await page.getByPlaceholder(/^Password/).fill('a-long-password');
+  await page.getByRole('button',{name:'Create account',exact:true}).click();
+  await page.getByLabel('Code from the email').fill('123456');
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect.poll(()=>neon.saved('cfg',c=>c.people?.[0].name==='Sam')).toBe(true);
+  await expect(page.locator('#gatebox')).toContainText('Hi, Sam');
+});
+
+test('someone with an account can sign in and see their budget',async({page,neon})=>{
+  neon.addUser('u1','Maya','maya@example.com','correct-horse');
+  neon.addHouse('h1','u1',sampleDocs());
+  await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-03'));
+  await page.goto('/');
+  const submit=page.getByRole('button',{name:'Sign in',exact:true});
+  await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
+  await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
+  await submit.click();
+  await expect(page.locator('#totline')).toContainText('$1,872.80');
+});

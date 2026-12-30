@@ -97,7 +97,15 @@ Bank linking and the Premium screens are in the code but hidden until `premium.f
 - `config.js`: the two Neon web addresses (not secrets).
 - `backend-neon.js`: sign-in and data code (plain fetch, no libraries).
 - Neon tables: `households`, `members`, `docs`, protected by row-level security so you only see budgets you belong to.
-- `tests/e2e.py`: browser test against a mock Neon. Run `python3 -m http.server 8097` then `python3 tests/e2e.py`.
+- `tests/`: the automatic checks, see below.
+
+## Automatic checks
+
+Every pull request opens the app in a phone-sized browser with made-up data (`.github/workflows/checks.yml`). It visits each page, adds an expense, a goal, a payoff and cash, signs in and signs up. Any error in the page fails it, and so do two files using the same function name. The result shows on the pull request as **App works**. The same checks run again after each change to main, but by then it is already publishing.
+
+They never touch the live database: `tests/server.js` changes every Neon address to one that does not exist, and `tests/neon.js` answers in its place. If the app starts making a new kind of server call, add it to `tests/neon.js`.
+
+To run them: `cd tests`, `npm ci`, `npx playwright install chromium`, `npm test`.
 
 ## Known limits
 

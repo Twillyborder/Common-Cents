@@ -1,0 +1,39 @@
+# Opens the app with made-up data and uses it, on every pull request and after every change to main.
+# See "Automatic checks" in README.md.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    name: App works
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm test
+      - name: Keep the report and pictures of what failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: what-failed
+          path: tests/playwright-report
+          retention-days: 7

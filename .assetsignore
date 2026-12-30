@@ -3,3 +3,4 @@
 server
 wrangler.jsonc
 node_modules
+tests
