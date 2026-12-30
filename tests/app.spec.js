@@ -689,7 +689,7 @@ test('someone who already has the whole fund, or marked it done, can still enter
   await openFund(page,neon,{...fixedIn('2027-03',200000),'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],field:{start:'2027-01-02',done:{...fundField.done,full:'2027-03-02'}}}});
   await page.getByRole('button',{name:'Full map'}).click();
   await lab(page,'Full emergency fund').click();
-  await expect(step(page)).toContainText('Marked as done');
+  await expect(step(page)).toContainText('Checked off');
   await step(page).getByLabel('Saved so far').fill('15,000');
   await step(page).getByRole('button',{name:'Save'}).click();
   await expect(page.locator('#toast')).toContainText('fully funded');
@@ -701,7 +701,7 @@ test('the first $1,000 keeps its box after it is marked done',async({page,neon})
   await openFund(page,neon,{});                                                   // first is marked done, with no emergency goal
   await page.getByRole('button',{name:'Full map'}).click();
   await lab(page,'First $1,000').click();
-  await expect(first(page)).toContainText('Marked as done');
+  await expect(first(page)).toContainText('Checked off');
   await first(page).getByLabel('Saved so far').fill('1,250');
   await first(page).getByRole('button',{name:'Save'}).click();
   await expect(first(page)).toHaveCount(0);

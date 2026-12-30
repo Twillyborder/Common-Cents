@@ -229,9 +229,9 @@ const fundAim=(k,d,saved)=>k==='first'?FFUND:d.rg&&!d.set&&saved>=d.rg.to(3)?Mat
 function fundTrack(k,d,s){
   const ours=d.view==='joint',sv=d.saved,aim=fundAim(k,d,sv),left=aim-sv,rg=k==='full'&&d.rg,mo=rg?Math.floor(sv/rg.m*10)/10:0;
   const to=n=>k==='full'&&rg&&!d.set?(n===rg.to(3)?'3 months':'6 months')+', '+fmtD(n/100):fmtD(n/100);
-  const out=[h('div',{class:'lm-c'},h('small',{},ours?'We\u2019ve saved':'You\u2019ve saved'),h('b',{},fmt(sv)),
+  const out=[h('div',{class:'lm-c'},s.done?h('div',{class:'fd-chk'},h('span',{'aria-hidden':'true'},'\u2713'),'Checked off'):null,h('small',{},ours?'We\u2019ve saved':'You\u2019ve saved'),h('b',{},fmt(sv)),
     h('div',{class:'bar'},h('i',{style:'width:'+fCap(sv/aim*100)+'%;background:var(--ok)'})),
-    h('small',{},left<=0?(k==='full'?'Fully funded. ':'You reached ')+(k==='full'?'The goal is '+fmtD(aim/100)+'.':'$1,000'):s.done&&!sv?'Marked as done. Enter what\u2019s saved to see it here.':fmt(left)+' to go to '+to(aim)),
+    h('small',{},left<=0?(k==='full'?'Fully funded. ':'You reached ')+(k==='full'?'The goal is '+fmtD(aim/100)+'.':'$1,000'):s.done?(sv?'The goal is '+fmtD(aim/100)+'.':'Enter what\u2019s saved to see it here.'):fmt(left)+' to go to '+to(aim)),
     mo>=.1?h('small',{style:'display:block'},'Covers about '+mo+(mo===1?' month':' months')+' of fixed costs'):null)];
   const none={out,pick:()=>{}};
   if(!d.canPick){out.push(h('div',{class:'hint'},ours?'This comes from the emergency goals on the Goals tab.':'This is a shared goal, so change it on the Together tab.'));return none}
