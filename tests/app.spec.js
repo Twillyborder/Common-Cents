@@ -310,3 +310,78 @@ test('someone with an account can sign in and see their budget',async({page,neon
   await submit.click();
   await expect(page.locator('#totline')).toContainText('$1,872.80');
 });
+
+/* bills that come due the day the app is opened */
+const withBills=async(page,neon,bills,more={})=>{
+  const docs=sampleDocs();docs['cfg/main'].bills=bills;Object.assign(docs,more);
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/');await expect(page.locator('#gate')).toBeHidden();
+  await expect(page.locator('#totline')).toContainText('$');await page.clock.runFor(3000);
+};
+const bill=(id,name,cents,more)=>({id,name,cents,day:20,group:'fixed',who:'a',start:'2027-04',...more});
+
+test('a repeating expense that comes due asks for its amount, and next month starts from it',async({page,neon})=>{
+  await withBills(page,neon,[bill('w','Water bill',6000)],{'expense/w0':{id:'w0',name:'Water bill',cents:5810,group:'fixed',who:'a',date:'2027-03-20',created:1,bill:'w'}});
+  const pop=page.getByRole('dialog',{name:'Water bill is due'});
+  await expect(pop).toContainText('Last time: $58.10');
+  await expect(page.locator('#totline')).toContainText('$1,932.80');        // counted at the usual amount until it is checked
+  await pop.getByLabel('Amount',{exact:true}).fill('0');
+  await pop.getByRole('button',{name:'Confirm'}).click();
+  await expect(pop.getByRole('alert')).toContainText('greater than 0');
+  await pop.getByLabel('Amount',{exact:true}).fill('71.25');
+  await pop.getByRole('button',{name:'Confirm $71.25'}).click();
+  await expect(pop).toHaveCount(0);
+  await expect(page.locator('#totline')).toContainText('$1,944.05');
+  await expect.poll(()=>neon.saved('expense',e=>e.id==='r-w-2027-04'&&e.cents===7125&&!e.ask)&&neon.saved('cfg',c=>c.bills?.[0].cents===7125&&!c.bills[0].auto)).toBe(true);
+  await page.clock.setFixedTime(new Date('2027-05-20T10:00:00-05:00'));
+  await page.evaluate(()=>localStorage.setItem('cc-repseen:h1','2027-04'));
+  await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-04'));
+  await page.reload();await expect(page.locator('#gate')).toBeHidden();await page.clock.runFor(5000);
+  await expect(pop.getByLabel('Amount',{exact:true})).toHaveValue('71.25');
+});
+
+test('repeating expenses can be put off, skipped, or set to stop asking',async({page,neon})=>{
+  await withBills(page,neon,[bill('a','Electric bill',9000),bill('b','Gym',3000),bill('c','Phone plan',5000),bill('d','Streaming',1500,{auto:true})]);
+  const pop=n=>page.getByRole('dialog',{name:n+' is due'}),check=page.locator('#billcheck');
+  await expect(pop('Electric bill')).toContainText('3 to check');           // Streaming added itself
+  await pop('Electric bill').getByRole('button',{name:'Later'}).click();
+  await page.clock.runFor(5000);
+  await expect(page.locator('.billpop')).toHaveCount(0);
+  await expect(check).toContainText('3 amounts to check');
+  await check.click();
+  await pop('Electric bill').getByRole('button',{name:'Skip this month'}).click();
+  await page.clock.runFor(1500);
+  await pop('Gym').getByRole('switch',{name:'Same amount every month'}).check();
+  await pop('Gym').getByRole('button',{name:'Confirm $30.00'}).click();
+  await page.clock.runFor(1500);
+  await pop('Phone plan').getByRole('button',{name:'Confirm $50.00'}).click();
+  await expect(check).toBeHidden();
+  await expect.poll(()=>neon.saved('cfg',c=>c.bills?.find(b=>b.id==='b').auto===true&&c.billSkip?.includes('r-a-2027-04'))&&!neon.saved('expense',e=>e.ask||e.id==='r-a-2027-04')&&neon.saved('expense',e=>e.id==='r-d-2027-04')).toBe(true);
+  await page.locator('#groups > *').first().click();
+  await page.getByRole('button',{name:'Ask me the amount of Gym'}).click();
+  await expect.poll(()=>neon.saved('cfg',c=>c.bills?.find(b=>b.id==='b').auto===false)).toBe(true);
+});
+
+test('undo puts a confirmed amount back, and confirming all keeps every amount',async({page,neon})=>{
+  await withBills(page,neon,[bill('a','Electric bill',9000),bill('b','Water bill',6000)]);
+  const pop=page.locator('.billpop');
+  await pop.getByLabel('Amount',{exact:true}).fill('100');
+  await pop.getByRole('button',{name:'Confirm $100.00'}).click();
+  await page.getByRole('button',{name:'Undo'}).click();
+  await expect.poll(()=>neon.saved('expense',e=>e.id==='r-a-2027-04'&&e.ask&&e.cents===9000)&&neon.saved('cfg',c=>c.bills?.[0].cents===9000)).toBe(true);
+  await page.clock.runFor(1500);
+  if(await pop.count())await pop.getByRole('button',{name:'Later'}).click();
+  await page.locator('#billcheck').click();
+  await pop.getByRole('button',{name:'Confirm all 2'}).click();
+  await expect(page.locator('#billcheck')).toBeHidden();
+  await expect.poll(()=>neon.saved('expense',e=>e.ask)).toBe(false);
+});
+
+test('in a shared budget, another person\u2019s own bill is left for them to check',async({page,neon})=>{
+  const docs=sampleDocs()['cfg/main'];
+  await withBills(page,neon,[bill('a','Theirs',9000,{who:'b'}),bill('b','Ours',6000,{who:'shared'})],
+    {'cfg/main':{...docs,people:[...docs.people,{id:'b',name:'Lee',income:300000}],links:{u1:'a',u2:'b'},bills:[bill('a','Theirs',9000,{who:'b'}),bill('b','Ours',6000,{who:'shared'})]}});
+  await expect(page.getByRole('dialog',{name:'Ours is due'})).toBeVisible();
+  await expect(page.locator('#billcheck')).toContainText('1 amount to check');
+});
