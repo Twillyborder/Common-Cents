@@ -2,16 +2,16 @@
    Bump CACHE whenever you change any file below, then run `node tests/stamp.js`, so installed copies update.
    A new version takes a little while to reach every Cloudflare server. SUMS says what each file should be, so a phone that asks
    in the middle of that waits for the rest instead of keeping some old files and some new ones. */
-const CACHE='sown-v95';
+const CACHE='sown-v96';
 const SHELL=[
-  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
+  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','coach-brain.js','coach.js','coach.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
 
 /* written by tests/stamp.js */
 const SUMS={
-  './':'6fe592dd7c8d23e8',
+  './':'0c78a7ecbb70f494',
   'styles.css':'46fdd343020a5ce7',
   'app.js':'aa200f2359199566',
   'premium.js':'791a203134a9294e',
@@ -43,6 +43,9 @@ const SUMS={
   'share.css':'4e252d4105f9a6e7',
   'cash.js':'6136b694c25f897e',
   'cash.css':'c6921a0934bf0cfc',
+  'coach-brain.js':'167a49cb88169099',
+  'coach.js':'11118fc1f49a15ce',
+  'coach.css':'341da77e67949fce',
   'premium.css':'4523c91b5ea58be9',
   'demo.js':'e61d41d3e2e0aa88',
   'config.js':'f7d0e1f2ba4f39d6',
