@@ -510,9 +510,9 @@ test('the IRA and 401(k) steps show the limit for the year next to what was put 
   await expect(ira.getByRole('alert')).not.toBeEmpty();
   await ira.getByLabel('Put in so far for 2026').fill('3000');
   await ira.getByRole('button',{name:'Save'}).click();
-  await expect(ira).toContainText('$3,000.00 in, $4,500.00 to go');
+  await expect(ira).toHaveCount(0);                                              // Save closes the window
+  await expect(page.locator('#toast')).toContainText('$4,500.00 to go for 2026');
   await expect.poll(()=>neon.saved('cfg',e=>e.field?.put?.[2026]?.roth===300000)).toBe(true);
-  await ira.getByRole('button',{name:'Close'}).click();
   await expect(box).toContainText('$3,000 of $7,500 for 2026');
   await page.getByRole('button',{name:'Full map'}).click();
   await page.getByRole('button',{name:/Max your 401\(k\)/}).click();
@@ -520,7 +520,8 @@ test('the IRA and 401(k) steps show the limit for the year next to what was put 
   await expect(k).toContainText('In 2027 it goes up to $25,500');
   await k.getByLabel('Put in so far for 2026').fill('24500');
   await k.getByRole('button',{name:'Save'}).click();
-  await expect(k).toContainText('You filled it.');
+  await expect(k).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Full map'})).toBeVisible();
   await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.done?.k401)).toBe(true);
 });
 
@@ -532,6 +533,9 @@ test('the limits follow the year and the age, and last year\u2019s IRA stays ope
   await ira.getByRole('button',{name:'2026'}).click();
   await ira.getByLabel('Put in so far for 2026').fill('9000');
   await ira.getByRole('button',{name:'Save'}).click();
+  await expect(ira).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('$400.00 over the 2026 limit');
+  await page.getByRole('button',{name:'Work on this step'}).click();
   await expect(ira).toContainText('$400.00 over the limit');
   await ira.getByRole('button',{name:'2027'}).click();
   await expect(ira).toContainText('Nothing added yet');
@@ -613,6 +617,101 @@ test('Together uses everyone\u2019s fixed costs, and a shared goal is only chang
   await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.target===1500000&&g.who==='shared')).toBe(true);
 });
 
+/* the first $1,000, and the amounts on the full map */
+const early={field:{start:'2027-01-02',done:{match:'2027-02-01'}}};
+const openMap=async(page,neon,more,cfg)=>{
+  await openFund(page,neon,{'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],...early},...more},cfg);
+  await page.getByRole('button',{name:'Full map'}).click();
+};
+const lab=(page,n)=>page.locator('.fd-lab').filter({hasText:n}),first=page=>page.getByRole('dialog',{name:'First $1,000 saved'});
+
+test('the first $1,000 is tracked on the full map, starts a goal, and Save closes the window',async({page,neon})=>{
+  await openMap(page,neon,fixedIn('2027-03',200000));
+  await expect(lab(page,'First $1,000')).toContainText('$0 of $1,000');
+  await expect(lab(page,'Full emergency fund')).toContainText('$6,000 to $12,000');
+  await lab(page,'First $1,000').click();
+  for(const[v,say]of[['','Enter how much'],['about 3','Type just the amount']]){
+    await first(page).getByLabel('Saved so far').fill(v);
+    await first(page).getByRole('button',{name:'Save'}).click();
+    await expect(first(page).getByRole('alert')).toContainText(say);
+    await expect(first(page).getByLabel('Saved so far')).toHaveValue(v);
+  }
+  await first(page).getByLabel('Saved so far').fill('350');
+  await first(page).getByRole('button',{name:'Save'}).click();
+  await expect(first(page)).toHaveCount(0);
+  await expect(lab(page,'First $1,000')).toContainText('You are here, 35%$350 of $1,000');
+  await expect.poll(()=>neon.saved('goal',g=>g.name==='Emergency fund'&&g.target===100000&&g.saved===35000&&g.who==='a')).toBe(true);
+  await page.getByRole('button',{name:'Undo'}).click();
+  await expect(lab(page,'First $1,000')).toContainText('$0 of $1,000');
+  await expect.poll(()=>neon.saved('goal',g=>g.name==='Emergency fund')).toBe(false);
+});
+
+test('the first $1,000 keeps savings logged toward the goal, and undo takes back a step it finished',async({page,neon})=>{
+  await openMap(page,neon,{...fundGoal({target:1200000,saved:20000}),'expense/s1':{id:'s1',name:'Emergency fund',cents:5000,group:'save',goal:'ef',who:'a',date:'2027-04-10',created:1}});
+  await expect(lab(page,'First $1,000')).toContainText('$250 of $1,000');
+  await expect(lab(page,'Full emergency fund')).toContainText('Goal: $12,000');
+  await lab(page,'First $1,000').click();
+  await first(page).getByLabel('Saved so far').fill('1000');
+  await first(page).getByRole('button',{name:'Save'}).click();
+  await expect(first(page)).toHaveCount(0);
+  await expect.poll(()=>neon.saved('goal',g=>g.id==='ef'&&g.saved===95000&&g.target===1200000)).toBe(true);   // $50 of it is a Savings entry
+  await expect(lab(page,'First $1,000')).toContainText('Done');
+  await expect(lab(page,'Full emergency fund')).toContainText('$1,000 of $12,000');
+  await page.evaluate(()=>fieldSettle());
+  await page.getByRole('button',{name:'Undo'}).click();
+  await expect(lab(page,'First $1,000')).toContainText('$250 of $1,000');
+  await expect.poll(()=>neon.saved('cfg',e=>!!e.field&&!e.field.done.first)).toBe(true);
+});
+
+test('the full emergency fund takes what is saved, shows how close it is, and says when it is fully funded',async({page,neon})=>{
+  await openFund(page,neon,fixedIn('2027-03',200000));
+  await page.getByRole('button',{name:'Full map'}).click();
+  const full=lab(page,'Full emergency fund'),save=async v=>{await full.click();await step(page).getByLabel('Saved so far').fill(v);await step(page).getByRole('button',{name:'Save'}).click();await expect(step(page)).toHaveCount(0)};
+  await full.click();
+  await step(page).getByRole('button',{name:'4 months'}).click();
+  await expect(step(page)).toContainText('starts an Emergency fund goal of $8,000');
+  await step(page).getByLabel('Saved so far').fill('3000');
+  await step(page).getByRole('button',{name:'Save'}).click();
+  await expect(step(page)).toHaveCount(0);
+  await expect(full).toContainText('$3,000 of $8,000');
+  await full.click();
+  await expect(step(page)).toContainText('$5,000.00 to go to $8,000');
+  await expect(step(page)).toContainText('Covers about 1.5 months');
+  await step(page).getByRole('button',{name:'Close'}).click();
+  await save('8000');
+  await expect(full).toContainText('Fully funded, $8,000');
+  await full.click();
+  await expect(step(page)).toContainText('Fully funded. The goal is $8,000.');
+  await expect.poll(()=>neon.saved('goal',g=>g.name==='Emergency fund'&&g.target===800000&&g.saved===800000)).toBe(true);
+});
+
+test('someone who already has the whole fund, or marked it done, can still enter it',async({page,neon})=>{
+  await openFund(page,neon,{...fixedIn('2027-03',200000),'cfg/cash-nw':{...sampleDocs()['cfg/cash-nw'],field:{start:'2027-01-02',done:{...fundField.done,full:'2027-03-02'}}}});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await lab(page,'Full emergency fund').click();
+  await expect(step(page)).toContainText('Marked as done');
+  await step(page).getByLabel('Saved so far').fill('15,000');
+  await step(page).getByRole('button',{name:'Save'}).click();
+  await expect(page.locator('#toast')).toContainText('fully funded');
+  await expect(lab(page,'Full emergency fund')).toContainText('Fully funded, $15,000');
+  await expect.poll(()=>neon.saved('goal',g=>g.target===1200000&&g.saved===1500000)).toBe(true);
+});
+
+test('Together tracks a shared first $1,000, and each person\u2019s own tab only shows it',async({page,neon})=>{
+  const people=[{id:'a',name:'Maya',income:420000},{id:'b',name:'Lee',income:300000}];
+  await openMap(page,neon,{},{people,links:{u1:'a',u2:'b'}});
+  const at=n=>page.evaluate(id=>{scope=id;scopeTouched=true;render()},n);
+  await at('all');await page.evaluate(()=>openStep('first'));
+  await first(page).getByLabel('Saved so far').fill('400');
+  await first(page).getByRole('button',{name:'Save'}).click();
+  await expect(first(page)).toHaveCount(0);
+  await expect.poll(()=>neon.saved('goal',g=>g.name==='Emergency fund'&&g.saved===40000&&g.who==='shared')).toBe(true);
+  await at('a');await page.evaluate(()=>openStep('first'));
+  await expect(first(page)).toContainText('$600.00 to go to $1,000');
+  await expect(first(page)).toContainText('change it on the Together tab');
+  await expect(first(page).getByLabel('Saved so far')).toHaveCount(0);
+});
+
 /* a 401(k) that comes out of each paycheck */
 test('401(k) from a paycheck adds itself up, and never touches income or the budget',async({page,neon})=>{
   await onField(page,neon,'2027-02-10T10:00:00-06:00',{});
@@ -633,6 +732,8 @@ test('401(k) from a paycheck adds itself up, and never touches income or the bud
   await expect(kp.getByLabel('In so far for 2027')).toHaveValue('750.00');        // Jan 8, Jan 22, Feb 5
   await expect(kp).toContainText('you\u2019ll have $6,500.00 in by the end of 2027');
   await kp.getByRole('button',{name:'Save'}).click();
+  await expect(page.locator('.ov:not([hidden])')).toHaveCount(0);
+  await page.evaluate(()=>openStep('k401'));
   await expect(k).toContainText('$750.00 in');
   await expect(k).toContainText('$250.00 every 2 weeks');
   await expect(k).toContainText('Next: Fri, Feb 19');
@@ -643,6 +744,8 @@ test('401(k) from a paycheck adds itself up, and never touches income or the bud
   await expect(k).toContainText('$1,000.00 in');
   await k.getByLabel('Fix the total for 2027').fill('900');                       // typed on a payday, so that payday is already in it
   await k.getByRole('button',{name:'Save'}).click();
+  await expect(k).toHaveCount(0);
+  await page.evaluate(()=>openStep('k401'));
   await expect(k).toContainText('$900.00 in');
   await k.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
   await kp.getByRole('button',{name:'Stop adding it'}).click();
@@ -716,6 +819,8 @@ test('a 401(k) can be a percentage of total pay with a match in parts, and the m
   await kp.getByRole('button',{name:'It\u2019s been the same since January'}).click();
   await expect(kp).toContainText('To fill it you\u2019d need about 44%.');         // $24,750 over 23 paydays of $2,500
   await save();
+  await expect(page.locator('.ov:not([hidden])')).toHaveCount(0);                                 // back on the map
+  await page.getByRole('button',{name:/Max your 401\(k\)/}).click();
   await expect(k).toContainText('$750.00 in, $24,750.00 to go');                    // only the person's own part
   await expect(k).toContainText('10% of pay, $250.00 every 2 weeks');
   await expect(k).toContainText('Your company adds $112.50 (4.5% of pay) each time, about $2,925 a year.');

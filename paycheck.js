@@ -47,12 +47,12 @@ const kpNum=s=>{const t=String(s).replace(/[%\s]/g,'');return/^(\d{1,3}(\.\d{0,2
 const kpNext=p=>{const t=ymd(new Date());return kpDays(p,t,addDays(t,62))[0]};
 /* saves without starting the field for someone who hasn't set it up */
 function kpSave(o){const P=nwPerson();saveNW({...P,field:{...(P.field||{}),...o}})}
-/* the line that shows the plan, or the way to add one */
-function kpRow(back){
+/* the line that shows the plan, or the way to add one. shut: Save goes back to the page, not to the window this was opened from */
+function kpRow(back,shut){
   const k=kpNow();
-  if(!k.p)return h('button',{type:'button',class:'addbtn kp-add',onclick:()=>openKp(back)},'Set my percentage and match');
+  if(!k.p)return h('button',{type:'button',class:'addbtn kp-add',onclick:()=>openKp(back,shut)},'Set my percentage and match');
   return h('div',{class:'kp-r'},h('div',{},h('b',{},kpSay(k.p)),h('small',{},'Next: '+dayLabel(kpNext(k.p))),kpMatch(k.p)?h('small',{class:'kp-m'},'Your company adds '+fmt(k.p.m)+(kpPc(k.p)&&kpParts(k.p).length?' ('+kpEarn(kpParts(k.p),k.p.pc)+'% of pay)':'')+' each time, about '+fmtD(k.p.m*KPN[k.p.f]/100)+' a year. It doesn\u2019t use up your limit.'):null,
-    kpPc(k.p)&&kpFull(kpParts(k.p))>k.p.pc?h('small',{class:'kp-m'},'Put in '+kpFull(kpParts(k.p))+'% to get the whole match.'):null),h('button',{type:'button',class:'txtb','aria-label':'Change my paycheck 401(k)',onclick:()=>openKp(back)},'Change'));
+    kpPc(k.p)&&kpFull(kpParts(k.p))>k.p.pc?h('small',{class:'kp-m'},'Put in '+kpFull(kpParts(k.p))+'% to get the whole match.'):null),h('button',{type:'button',class:'txtb','aria-label':'Change my paycheck 401(k)',onclick:()=>openKp(back,shut)},'Change'));
 }
 /* inside the Investing list. Yours alone, so never on someone else's tab */
 function kpSection(){
@@ -61,7 +61,7 @@ function kpSection(){
   return[h('div',{class:'dh'},h('span',{},solo()?'401(k) from your paycheck':'Your own 401(k), only you see this'),k.sum?h('b',{},fmt(k.sum)+' in '+k.y):null),kpRow(()=>{closeBucket();back()}),
     h('div',{class:'hint'},'This comes out before you\u2019re paid, so it isn\u2019t part of your income or the total above.')];
 }
-function openKp(back){
+function openKp(back,shut){
   if(!fReady()||!nwPerson()){loadingNote();return}
   closeStep();blurNow();
   const k=kpNow(),p=k.p,today=ymd(new Date()),y=k.y;
@@ -127,7 +127,8 @@ function openKp(back){
     e.preventDefault();const w=part();if(w.bad){er.textContent=w.bad;w.at.focus();return}
     if(!read()){er.textContent='Pick a recent payday.';da.focus();return}
     const n=plan();if(!n){er.textContent=UNCLEAR;tot.focus();return}
-    kpSave(n);closeStep();if(back)back();toast('Saved. Sown adds '+fmt(w.c)+' each payday.');
+    if(!fReady()){er.textContent='Still loading your budget. Try again in a moment.';return}
+    kpSave(n);closeStep();if(back&&!shut)back();toast('Saved. Sown adds '+fmt(w.c)+' each payday.');
   };
   const stop=()=>{const was={pay:p,put:(k.F&&k.F.put)||{}};kpSave({pay:null,put:{...was.put,[y]:{...(was.put[y]||{}),k401:k.sum,at:today}}});closeStep();if(back)back();toast('Stopped. What\u2019s already in stays.',()=>kpSave(was))};
   const f=(id,t,...el)=>[h('label',{for:id},t),...el];
