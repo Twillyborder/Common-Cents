@@ -43,3 +43,9 @@ body:has(.ov:not([hidden])) .toast{bottom:auto;top:calc(14px + env(safe-area-ins
 .iasteps{padding-left:22px;margin:4px 0 12px;font-size:15px}.iasteps li{margin-bottom:8px}#instcard summary{min-height:44px;display:list-item;color:var(--ink);font-weight:600}
 .iastat{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}.iastat p{margin:4px 0 0!important}.iastat ul{margin:6px 0 0;padding-left:20px}.iastat li{margin-bottom:4px}
 .pop .poprec{display:flex;gap:12px;align-items:flex-start;margin:10px 0 0;padding:0;border:0}.pop .poprec[hidden]{display:none}.pop .poprec input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:#15803d}.pop .poprec b,.pop .poprec small{display:block}.pop .poprec b{color:var(--ink);font-size:15px}
+.billpop{animation:billin .28s ease-out}@keyframes billin{from{transform:translateY(60px);opacity:0}}@media(prefers-reduced-motion:reduce){.billpop{animation:none}}
+.billname{font-size:22px;font-weight:700;margin-top:10px;overflow-wrap:anywhere}.billpop .rmeta{margin-bottom:0}
+.pop label.billbox{display:flex;align-items:center;gap:6px;margin:14px 0 0;padding:4px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);cursor:text}.billbox:focus-within{outline:2px solid var(--ink)}
+.billbox span{font-size:28px;font-weight:700}.billbox small{color:var(--mute);font-size:13px;white-space:nowrap}
+.pop .billbox input.billamt{flex:1;min-width:0;height:60px;border:0!important;outline:0;background:none!important;box-shadow:none!important;padding:0;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.bill-r{white-space:nowrap}.ex .d .x{white-space:nowrap}.billlast{margin-top:8px}.billpop .err:empty{display:none}.pop label.swrow{display:flex;margin:12px 0 0;color:var(--ink);font-size:15px}.pop input.sw{width:46px;height:28px}
