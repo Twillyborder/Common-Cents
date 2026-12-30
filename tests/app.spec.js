@@ -489,3 +489,61 @@ test('a purchase pays the nearest every-2-weeks repeat',async({page,neon})=>{
   expect(ids).toEqual(['r-x-2027-10-25','r-x-2027-11-08','r-x-2027-11-08','r-x-2027-11-22']);
   expect(await page.evaluate(()=>billIdFor({id:'x'},'2027-11-09'))).toBe('r-x-2027-11');
 });
+
+const onField=async(page,neon,time,nw)=>{
+  await page.clock.setSystemTime(new Date(time));
+  const docs=sampleDocs();
+  docs['cfg/cash-nw']={...docs['cfg/cash-nw'],field:{start:'2026-01-02',done:{first:'2026-01-02',match:'2026-01-02',full:'2026-01-02',debt:'2026-01-02'}},...nw};
+  delete docs['payoff/p1'];
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/#field');
+};
+test('the IRA and 401(k) steps show the limit for the year next to what was put in',async({page,neon})=>{
+  await onField(page,neon,'2026-12-30T10:00:00-06:00',{});
+  const box=page.locator('#fieldbox'),ira=page.getByRole('dialog',{name:'Max your Roth IRA'}),k=page.getByRole('dialog',{name:'Max your 401(k)'});
+  await expect(box).toContainText('Up to $7,500 for 2026');
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  await expect(ira).toContainText('In 2027 it stays $7,500');
+  await ira.getByLabel('Put in so far for 2026').fill('about 3');
+  await ira.getByRole('button',{name:'Save'}).click();
+  await expect(ira.getByRole('alert')).not.toBeEmpty();
+  await ira.getByLabel('Put in so far for 2026').fill('3000');
+  await ira.getByRole('button',{name:'Save'}).click();
+  await expect(ira).toContainText('$3,000.00 in, $4,500.00 to go');
+  await expect.poll(()=>neon.saved('cfg',e=>e.field?.put?.[2026]?.roth===300000)).toBe(true);
+  await ira.getByRole('button',{name:'Close'}).click();
+  await expect(box).toContainText('$3,000 of $7,500 for 2026');
+  await page.getByRole('button',{name:'Full map'}).click();
+  await page.getByRole('button',{name:/Max your 401\(k\)/}).click();
+  await expect(k).toContainText('$24,500');
+  await expect(k).toContainText('In 2027 it goes up to $25,500');
+  await k.getByLabel('Put in so far for 2026').fill('24500');
+  await k.getByRole('button',{name:'Save'}).click();
+  await expect(k).toContainText('You filled it.');
+  await expect.poll(()=>neon.saved('cfg',e=>!!e.field?.done?.k401)).toBe(true);
+});
+
+test('the limits follow the year and the age, and last year\u2019s IRA stays open until the tax deadline',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{age:61});
+  await expect(page.locator('#fieldbox')).toContainText('Up to $8,600 for 2027');
+  await page.getByRole('button',{name:'Work on this step'}).click();
+  const ira=page.getByRole('dialog',{name:'Max your Roth IRA'});
+  await ira.getByRole('button',{name:'2026'}).click();
+  await ira.getByLabel('Put in so far for 2026').fill('9000');
+  await ira.getByRole('button',{name:'Save'}).click();
+  await expect(ira).toContainText('$400.00 over the limit');
+  await ira.getByRole('button',{name:'2027'}).click();
+  await expect(ira).toContainText('Nothing added yet');
+  const at=(k,y,age)=>page.evaluate(([k,y,age])=>lmOf(k,y,age),[k,y,age]);
+  expect((await at('k401',2027,61)).cents).toBe(3725000);
+  expect((await at('k401',2027,64)).cents).toBe(3400000);
+  expect((await at('k401',2026,50)).cents).toBe(3250000);
+  expect(await at('k401',2031,30)).toMatchObject({late:true});   // a year with no numbers yet uses the latest ones and says so
+});
+
+test('sharing a field never gives away how much went into an IRA',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{field:{start:'2026-01-02',done:{first:'x',match:'x',full:'x',debt:'x'},put:{2027:{roth:300000}}}});
+  await expect(page.locator('#fieldbox')).toContainText('$3,000 of $7,500');
+  expect(await page.evaluate(()=>fSnap(fieldData()))).toMatchObject({cur:'roth',pc:0});
+});
