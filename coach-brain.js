@@ -84,7 +84,7 @@ function cbIsLog(t){
 function cbGuess(name,tag){
   const k=tagKey(tag),n=nameKey(name),l=Object.values(state.expenses).sort((a,b)=>(b.created||0)-(a.created||0));
   const e=(n&&l.find(e=>nameKey(e.name)===n))||(k&&l.find(e=>tagKey(e.tag)===k));
-  return e?grp(e):NEED_WORDS.test(name+' | '+tag)?'fixed':'';
+  return e?grp(e):guessPay(name)||NEED_WORDS.test(name+' | '+tag)?'fixed':'';
 }
 function cbLog(t,had){
   const d={...(had||{})};
@@ -221,7 +221,7 @@ function cbOwe(t){
   if(!l.length)return{a:'I don’t see any debt in Payoffs.',p:['Add what you owe on the Plan tab and I can count it.']};
   return{a:'You owe '+fmt(L.reduce((x,p)=>x+leftOf(p),0))+(L.length===1?' on '+L[0].name:' in all')+'.',p:L.length>1?L.map(p=>p.name+': '+fmt(leftOf(p))+'.'):[],used:'Payoffs on the Plan tab.'};
 }
-const cbHelp=()=>({a:'I can’t answer that one yet.',p:['This test version knows a few things: what’s left in your budget, what you’ve spent, how long to save for something, renting or buying, where extra money goes, and logging a purchase.']});
+const cbHelp=()=>({a:'I can’t answer that one yet.',p:['This test version knows a few things: what’s left in your budget, what you’ve spent, how long to save for something, renting or buying, where extra money goes, and logging a purchase. You can also ask for advice on debt, an emergency fund, spending less, cars, raises or investing.'],btns:[['How am I doing?','How am I doing?']]});
 function coachReply(text,ctx){
   const t=cbWords(String(text||'').replace(/[’‘]/g,"'").replace(/\b40[13]\s?\(?k\)?/gi,'retirement account').trim()).slice(0,500),k=ctx&&ctx.k,ask=ctx&&ctx.c&&ctx.c.ask;
   if(!t)return cbHelp();
@@ -231,6 +231,7 @@ function coachReply(text,ctx){
   if(cbIsLog(t)&&!(ask&&!/\b(log|record|spent|paid)\b/i.test(t)))return cbLog(t);
   const q=CB_ASKING.test(t),hs=/\b(house|home|condo|townhouse|mortgage)\b/i.test(t)&&/\b(buy|buying|rent|renting|own|mortgage|afford)\b/i.test(t);
   if(k==='log'&&!q)return cbLog(t,ctx.d);
+  if(!ask||q){const v=coachAdvice(t);if(v)return v}
   if(/\bsav(e|ing)\b/i.test(t)&&/\b(how (long|much)|when|save for|save up)\b/i.test(t)&&!/\b(left|remaining)\b/i.test(t)&&!(hs&&/\brent/i.test(t)))return cbSave(t,/\bfor\b/i.test(t)||!k||k!=='save'?undefined:ctx.c);
   if(hs||/\brent(ing)?\b.*\bbuy|\bbuy.*\brent(ing)?\b/i.test(t))return cbHouse(t,k==='house'?ctx.c:undefined);
   if(/\b(stocks?|crypto|bitcoin|ethereum|shares|etfs?|index funds?|coins?|options)\b/i.test(t)&&/\b(buy|which|pick|best|should|invest|good)\b/i.test(t))return{a:'I can’t pick investments for you.',p:['That’s a question for a licensed adviser. I can tell you which money step comes next for you.'],btns:[['What’s my next step?','Where should my extra money go?']]};

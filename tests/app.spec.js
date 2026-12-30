@@ -1188,3 +1188,21 @@ test('the coach asks before it listens, talks back, can be muted, and falls back
   await c.getByRole('button',{name:'Talk instead'}).click();expect(await live()).toBe(1);
   await c.getByRole('button',{name:'End'}).click();await expect(c).toHaveCount(0);expect(await live()).toBe(0);
 });
+
+test('the coach gives advice from the person’s own numbers, in Sown’s own words',async({app:page})=>{
+  await page.evaluate(()=>{state.payoffs.p2={id:'p2',name:'Visa',total:300000,bal:240000,asOf:'2027-04-01',rate:24,who:'a',created:2}});
+  const debt=await chat(page,'which debt should I pay off first');
+  expect(debt).toContain('Start with Visa. Keep the first $1,000 aside');expect(debt).toContain('your smallest debt and the highest rate I know of');
+  expect(await chat(page,'how much should I have in my emergency fund')).toContain('about $5,040 to $10,080');
+  expect(await chat(page,'how can I spend less')).toContain('Dining $42.80');
+  expect(await chat(page,'How am I doing? Any advice?')).toContain('Your next step is: First $1,000 saved.');
+  expect(await chat(page,'how much house can I afford')).toContain('Around $150,000');
+  // these look like advice questions but ask for a number, or log something
+  expect(await chat(page,'how much is left on my car loan')).toContain('You owe $8,700.00');
+  expect(await chat(page,'how long to save for a $5,000 emergency fund')).toContain('About 12 months');
+  expect(await chat(page,'I paid $100 on my Visa')).toContain('Logged $100.00 in Fixed costs.');
+  // nobody else's name, and no hint that they stand behind Sown
+  expect(await chat(page,'what would Dave Ramsey say')).toContain('I can’t speak for anyone else, so this is Sown’s own take.');
+  const all=await page.evaluate(()=>{const o=[];for(const [,f] of CA_TOPICS){caOn='';const r=f();o.push(r.a,...r.p,r.used||'')}return o.join(' ')});
+  expect(all).not.toMatch(/ramsey|sethi|orman|baby step|total money|teach you to be rich|undefined|NaN/i);
+});
