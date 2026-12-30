@@ -242,7 +242,7 @@ function fieldStart(box,d){
       const b=h('button',{type:'button',class:'fd-pick'+(on?' on':''),'aria-pressed':String(on),'data-k':s.k,onclick:()=>{fPick[s.k]=!on;fieldStart(box,d);const n=box.querySelector('[data-k='+s.k+']');if(n)n.focus({preventScroll:true})}},
         h('span',{class:'fd-dot','aria-hidden':'true'},on?'\u2713':''),h('span',{},h('b',{},s.n),h('small',{},lock?fmtD(d.owed/100)+' left on Payoffs':s.s)));
       b.disabled=lock;return b}),
-    h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:6px',onclick:()=>{const t=ymd(new Date()),done={};L.forEach(s=>{if(fPick[s.k])done[s.k]=t});fPick=null;fMap=false;saveField({start:t,done});scrollTo(0,0)}},next?'Start at: '+next.n:'See my field'));
+    h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:6px',onclick:()=>{const t=ymd(new Date()),done={};L.forEach(s=>{if(fPick[s.k])done[s.k]=t});fPick=null;fMap=false;saveField({start:t,done});toTop()}},next?'Start at: '+next.n:'See my field'));
 }
 
 /* ---------- the page, and the card on Plan ---------- */
@@ -258,7 +258,7 @@ function renderField(){
   if(!d.F){fieldStart(box,d);return}
   const c=d.cur,mine=v==='me';
   box.replaceChildren(...[h('div',{class:'fd-top'},h('div',{},h('h2',{class:'fd-h'},fMap?(v==='joint'?'Our full map':mine?'Full map':d.p.name+'\u2019s map'):v==='other'?d.p.name+'\u2019s field':c?c.n:'All grown'),h('div',{class:'fd-p'},fMap?d.n+' of 8 steps grown':!c?'Every step is finished':v==='other'?'Working on: '+(c.k==='debt'?'clearing debt':c.n.charAt(0).toLowerCase()+c.n.slice(1)):fStatus(d,c))),
-      h('button',{type:'button',class:'txtb fd-sw',onclick:()=>{fMap=!fMap;renderField();const at=fMap&&box.querySelector('.fd-lab.cur');if(at)at.scrollIntoView({block:'center'});else scrollTo(0,0)}},fMap?(v==='joint'?'Back to our field':mine?'Back to my field':'Back'):'Full map')),
+      h('button',{type:'button',class:'txtb fd-sw',onclick:()=>{fMap=!fMap;renderField();const at=fMap&&box.querySelector('.fd-lab.cur');if(at)at.scrollIntoView({block:'center'});else toTop()}},fMap?(v==='joint'?'Back to our field':mine?'Back to my field':'Back'):'Full map')),
     fMap?fieldMap(d,season):fieldScene(d,season),
     !fMap&&c&&v!=='other'?h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:()=>openStep(c.k)},'Work on this step'):null,
     ...(v==='joint'&&!fMap?[eachCard(d)]:[]),...(mine&&!solo()&&!fMap?shareRow():[]),

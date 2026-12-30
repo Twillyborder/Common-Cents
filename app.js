@@ -59,6 +59,8 @@ function dropGhost(cfg,docs){
 let state={cfg:normCfg({}),expenses:{},goals:{},payoffs:{}};
 let editingExp=null,editingGoal=null,editingPay=null;
 const typingIn=el=>{const a=document.activeElement;return !!a&&el.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
+/* phones scroll #pages, computers scroll the window (see styles.css) */
+const toTop=()=>{window.scrollTo(0,0);const p=$('pages');if(p)p.scrollTop=0};
 const blurNow=()=>{try{document.activeElement&&document.activeElement.blur()}catch(e){}};
 function askConfirm(title,detail,onContinue){
   blurNow();
@@ -820,7 +822,7 @@ function showPage(p){
   if(typeof flowApply==='function')flowApply(page);
   if(typeof fabShow==='function')fabShow();
   try{renderScopeNote(ym(view))}catch(e){}
-  window.scrollTo(0,0);
+  toTop();
 }
 function go(p){if(location.hash!=='#'+p)location.hash=p;else showPage(p)}
 $('t-budget').onclick=()=>{flowSec.budget='overview';go('budget')};
@@ -1949,7 +1951,7 @@ function flowApply(pg){
 function flowOpen(pg,k){
   flowSec[pg]=k;
   if(pg==='calendar'&&k==='expenses')selDay=null;
-  render();flowApply(pg);window.scrollTo(0,0);
+  render();flowApply(pg);toTop();
 }
 
 
