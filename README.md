@@ -62,7 +62,9 @@ Plan > Field draws the money steps from a first $1,000 to retirement as land tha
 
 ## Your journey
 
-Plan > Your journey keeps jobs, certificates, degrees and other milestones, drawn as one plant that starts from the first one (`journey.js`, `journey.css`). The round + adds one: a name and a year are enough. Something still in progress sits on top as a bud until it's marked finished. Opening a milestone shows pay per hour for the three months before and after it, when there are at least three days with hours logged on each side. Each milestone is saved as `cfg/cash-jr-<id>`, so the owner-only rule for cash records covers it, and nobody in a shared budget receives it.
+Plan > Your journey keeps jobs, certificates, degrees, big life moments (like buying a first home) and other milestones, drawn as one plant that starts from the first one (`journey.js`, `journey.css`). The round + adds one: a name and a year are enough. Something still in progress sits on top as a bud until it's marked finished. Opening a milestone shows pay per hour for the three months before and after it, when there are at least three days with hours logged on each side. A job can also hold what it paid (per hour, week, month or year) and the hours a week. Compare your pay puts every job side by side per hour, per year or in all; anything that can't be worked out asks for what is missing instead of guessing. Each milestone is saved as `cfg/cash-jr-<id>`, so the owner-only rule for cash records covers it, and nobody in a shared budget receives it.
+
+The year story (`year.js`) plays from the same page: this year's from December, last year's before that. It is about one person only and its last screen has no dollar amounts. The month story uses the same player (`playStory` in `story.js`).
 
 ## Your month as a story
 
