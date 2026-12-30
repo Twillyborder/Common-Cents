@@ -1101,3 +1101,90 @@ test('Together opens your own Roth IRA step instead of ticking it',async({page,n
   await page.getByRole('dialog',{name:'Max your Roth IRAs'}).getByRole('button',{name:'Open mine'}).click();
   await expect(page.getByRole('dialog',{name:'Max your Roth IRA',exact:true}).getByLabel('Put in so far for 2027')).toBeVisible();
 });
+
+/* ---------- the hidden money coach ---------- */
+const chat=(page,...qs)=>page.evaluate(qs=>{let ctx=null,r;for(const q of qs){r=coachReply(q,ctx);ctx=r.ctx||null}return[r.a,...(r.p||[]),r.used||''].join(' ')},qs);
+
+test('the coach is hidden until it is switched on for this device',async({app:page})=>{
+  const b=page.getByRole('button',{name:'Ask coach'}),logo=page.locator('.brand img');
+  await expect(b).toHaveCount(0);
+  for(let i=0;i<7;i++)await logo.click();
+  await expect(b).toBeVisible();
+  await page.goto('/?coach=off');await expect(page.locator('#gate')).toBeHidden();await expect(b).toHaveCount(0);
+  await page.goto('/?coach=test');await expect(b).toBeVisible();
+  await page.goto('/');await expect(b).toBeVisible();
+});
+
+test('the coach answers what is left, saving for a car, and renting or buying',async({app:page})=>{
+  expect(await chat(page,'How much of my budget do I have left? This month?')).toContain('You have $2,327.20 left of this month’s $4,200.00.');
+  expect(await chat(page,'how much spending do I have left')).toContain('$1,217.20 left of $1,260.00');
+  expect(await chat(page,'How long would it take for me to save up for this new car?')).toContain('How much does the car cost?');
+  expect(await chat(page,'How long would it take for me to save up for this new car?','thirty thousand')).toContain('About 6 years, so around April 2033.');
+  expect(await chat(page,'How long to save for a car','$30,000','I already have 6,000','what if I save $800 a month')).toContain('About 2 years and 6 months');
+  expect(await chat(page,'how much do I need to save a month to buy a $25k car in 2 years')).toContain('save $1,042 a month');
+  expect(await chat(page,'does it make sense for me to buy this house or continue renting?')).toContain('What’s the price of the house?');
+  const h=await chat(page,'does it make sense for me to buy this house or continue renting?','400 thousand','20 percent');
+  expect(h).toContain('Renting comes out ahead if you stay 7 years');expect(h).toContain('Loan payment $2,174');expect(h).toContain('$1,380, from what you logged');
+  const cheap=await page.evaluate(()=>[cbHome({price:30000000,down:6000000,rent:300000,rate:4},10),cbHome({price:12000000,down:12000000,rent:0,rate:5},1)].map(r=>[r.even,Math.round(r.pay),r.diff>0]));
+  expect(cheap[0][0]).toBeGreaterThan(0);expect(cheap[0]).toEqual([cheap[0][0],114580,true]);expect(cheap[1]).toEqual([0,0,false]);   // $240,000 at 4% is $1,145.80 a month
+  expect(await chat(page,'should I buy bitcoin')).toContain('I can’t pick investments');
+  expect(await chat(page,'how much is left on my car loan')).toContain('You owe $8,700.00 on Car loan.');
+});
+
+test('the coach logs a purchase the way it was said, and Undo takes it back',async({app:page,neon})=>{
+  await page.goto('/?coach=test');await expect(page.locator('#gate')).toBeHidden();
+  await page.getByRole('button',{name:'Ask coach'}).click();
+  const c=page.getByRole('dialog',{name:'Money coach'}),say=async t=>{await c.getByLabel('Your question').fill(t);await c.getByRole('button',{name:'Ask',exact:true}).click()};
+  const type=c.getByRole('button',{name:'I’ll type instead'});if(await type.count())await type.click();
+  await say('Hey, um, yeah, I just went to the grocery store. I want to log $3.71 into my fixed cost. With the hash or with the tag groceries.');
+  await expect(c).toContainText('Logged $3.71 in Fixed costs, tagged Groceries.');
+  await expect.poll(()=>neon.saved('expense',e=>e.cents===371&&e.group==='fixed'&&e.tag==='Groceries'&&e.name==='Grocery store'&&e.date==='2027-04-20'&&e.who==='a')).toBe(true);
+  await c.getByRole('button',{name:'Undo'}).click();
+  await expect(c).toContainText('Undone');
+  await expect.poll(()=>neon.saved('expense',e=>e.cents===371)).toBe(false);
+  await say('I spent 12 bucks at Chipotle yesterday');
+  await expect(c).toContainText('a fixed cost or spending?');
+  await c.getByRole('button',{name:'Spending',exact:true}).click();
+  await expect.poll(()=>neon.saved('expense',e=>e.name==='Chipotle'&&e.cents===1200&&e.group==='spend'&&e.date==='2027-04-19')).toBe(true);
+  await say('undo that');await expect(c).toContainText('I took that back');
+  await expect.poll(()=>neon.saved('expense',e=>e.name==='Chipotle')).toBe(false);
+  const n=await page.evaluate(()=>Object.keys(state.expenses).length);   // none of these are something to log
+  for(const q of['log $3 for coffee and $5 for lunch','can I afford a $200 jacket','I want to buy a car for $20,000','I got paid $500','should I spend $40 on shoes'])await chat(page,q);
+  expect(await page.evaluate(()=>Object.keys(state.expenses).length)).toBe(n);
+  await page.keyboard.press('Escape');await expect(c).toHaveCount(0);
+});
+
+test('in a shared budget the coach counts only your part, and logs as you',async({page,neon})=>{
+  await openFund(page,neon,{},{people:[{id:'a',name:'Maya',income:400000},{id:'b',name:'Lee',income:300000}],links:{u1:'a',u2:'b'}});
+  const o=await page.evaluate(()=>{state.expenses={x:{id:'x',name:'Dinner',cents:5000,group:'spend',need:false,who:'b',date:ymd(new Date())},y:{id:'y',name:'Movie',cents:4000,group:'spend',need:false,who:'shared',split:['a','b'],date:ymd(new Date())}};
+    const a=coachReply('how much spending do I have left').a,r=coachReply('log $10 for snacks in spending');return[a,state.expenses[r.undo].who]});
+  expect(o).toEqual(['Spending: $1,180.00 left of $1,200.00.','a']);
+});
+
+test('the coach asks before it listens, talks back, can be muted, and falls back to typing',async({page,neon})=>{
+  await page.addInitScript(()=>{
+    window.recs=[];window.said=[];const SR=function(){recs.push(this);this.start=()=>{this.on=true};this.abort=()=>{this.on=false}};
+    Object.defineProperty(window,'SpeechRecognition',{value:SR,configurable:true});
+    window.SpeechSynthesisUtterance=function(t){this.text=t};
+    Object.defineProperty(window,'speechSynthesis',{value:{speak:u=>said.push(u),cancel(){}}});
+  });
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',sampleDocs());
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/?coach=test');await expect(page.locator('#gate')).toBeHidden();
+  await page.getByRole('button',{name:'Ask coach'}).click();
+  const c=page.getByRole('dialog',{name:'Money coach'}),live=()=>page.evaluate(()=>recs.filter(r=>r.on).length);
+  await expect(c).toContainText('your browser may send the sound');expect(await live()).toBe(0);
+  await c.getByRole('button',{name:'Turn on voice'}).click();
+  await expect(c).toContainText('I’m listening');expect(await live()).toBe(1);
+  await page.evaluate(()=>{const r=recs.at(-1);r.onresult({results:[[{transcript:'how much of my budget is left this month'}]]});r.on=false;r.onend()});
+  await expect(c).toContainText('Your coach is talking');await expect(c).toContainText('You have $2,327.20 left');
+  expect(await live()).toBe(0);expect(await page.evaluate(()=>said.at(-1).text)).toContain('$1,217.20 for Spending');
+  await page.evaluate(()=>said.at(-1).onend());
+  await expect(c).toContainText('I’m listening');expect(await live()).toBe(1);
+  await c.getByRole('button',{name:'Mute'}).click();await expect(c).toContainText('You’re muted');expect(await live()).toBe(0);
+  await c.getByRole('button',{name:'Muted'}).click();expect(await live()).toBe(1);
+  await page.evaluate(()=>recs.at(-1).onerror({error:'service-not-allowed'}));
+  await expect(c).toContainText('Tap the microphone on your keyboard');expect(await live()).toBe(0);
+  await c.getByRole('button',{name:'Talk instead'}).click();expect(await live()).toBe(1);
+  await c.getByRole('button',{name:'End'}).click();await expect(c).toHaveCount(0);expect(await live()).toBe(0);
+});

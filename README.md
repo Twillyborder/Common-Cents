@@ -99,6 +99,16 @@ Enter the remaining balance, its date and the interest rate. An expense marked a
 
 Bank linking and the Premium screens are in the code but hidden until `premium.functionUrl` is set in `config.js`. See `server/SETUP.md`. To see them with sample data, add `?demo=premium` to the app address.
 
+## Money coach (hidden test)
+
+Tap the Sown logo 7 times quickly, or open the app with `?coach=test`, and an **Ask coach** button shows at the top on that device. Do it again, or use `?coach=off`, to hide it. It is hidden, not locked: anyone who knows the trick can turn it on for themselves, and it only ever uses their own budget.
+
+You can talk or type. It says how much of the budget is left, what was spent on something, how long it takes to save for something, whether buying or renting comes out ahead, and which step extra money goes to. It also logs a purchase, like "Log $3.71 into fixed costs, tag groceries", with Undo.
+
+- `coach-brain.js` works out the answers on the device with written rules. There is no AI in it yet and nothing is sent to an AI company. The mortgage rate at the top is a dated average, so update it now and then.
+- `coach.js` is the screen. Talking uses the browser's own speech recognition, which can send the sound to Apple or Google, so it asks first. It is why `_headers` lets Sown itself ask for the microphone. Apple has said this doesn't work in apps added to the Home Screen, so there the coach falls back to typing, where the keyboard's microphone works.
+- Before this is offered to everyone, `privacy.html` needs a part about it.
+
 ## What's inside
 
 - `config.js`: the two Neon web addresses (not secrets).

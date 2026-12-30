@@ -1,0 +1,35 @@
+/* Money coach (coach.js) */
+.co-pill{margin-left:auto;display:flex;align-items:center;gap:7px;height:44px;padding:0 13px 0 8px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.co-orb{display:block;flex:none;border-radius:50%}
+@keyframes co-turn{to{transform:rotate(360deg)}}
+@keyframes co-swell{from{transform:scale(.92);opacity:.55}to{transform:scale(1.22);opacity:0}}
+.co-glow{animation:co-turn 16s linear infinite;transform-origin:50px 50px}.live .co-glow{animation-duration:3.5s}
+.co-ring{position:absolute;inset:0;border-radius:50%;background:#8fe3c4;animation:co-swell 1.5s ease-out infinite}
+.ov.co{background:var(--bg);z-index:40;align-items:stretch}
+body.look-aurora .ov.co{background:#101330}
+.co-box{width:100%;max-width:720px;display:flex;flex-direction:column;min-height:0}
+.co-top{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;border-bottom:1px solid var(--line)}
+.co-top h2{margin:0;font-size:18px}.co small,.co-fine{color:var(--mute);font-size:13px}
+.co-body{flex:1;min-height:0;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:18px}
+.co-mid{align-items:center;text-align:center;padding-top:24px}.co-mid>*{flex:none}
+.co-body h3{margin:0;font-size:22px;line-height:1.25}.co-body p{margin:0;line-height:1.45}.co-mid>p{max-width:360px;font-size:15px}
+.co-big{position:relative;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}.co-big .co-orb{position:relative}
+.co-say small{display:block;min-height:20px;margin-top:4px;font-size:15px}
+.co-you{color:var(--mute);font-size:15px;max-width:340px}
+.co-ans,.co-a{width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px;font-size:15px;text-align:left;overflow-wrap:anywhere}
+.co-ans>b,.co-a>b{font-size:18px;line-height:1.3}
+.co-turn{display:flex;flex-direction:column;gap:10px}
+.co-q{align-self:flex-end;max-width:82%;background:var(--acc);color:var(--bg);border-radius:16px 16px 4px 16px;padding:10px 14px;font-size:15px;overflow-wrap:anywhere}.co-a{border-radius:16px 16px 16px 4px}
+.co-ok{display:flex;justify-content:space-between;align-items:center;min-height:46px;padding:0 6px 0 14px;border-radius:12px;background:var(--okbg);color:var(--ok)}
+.co-ok button{min-height:44px;padding:0 10px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.co details{border-top:1px solid var(--line);padding-top:4px;color:var(--mute);font-size:14px}.co summary{cursor:pointer;min-height:36px;line-height:36px}
+.co-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.co-mid>.co-chips,.co-body:not(.co-mid)>.co-chips{flex-direction:column}
+.co-chip{min-height:44px;padding:8px 14px;border:1px solid var(--acc);border-radius:22px;background:var(--card);color:var(--acc);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.co-foot{padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.co-fine{text-align:center}.co-note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:15px}
+.co-ctls{display:flex;justify-content:space-evenly}
+.co-ctl{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:84px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.co-ctl span{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card)}
+.co-ctl.on span{background:var(--ink);color:var(--bg)}.co-ctl.end span{background:var(--danger,#cf2f2f);border-color:transparent;color:#fff}
+.co-form{display:flex;gap:8px;align-items:center}.co-form input{flex:1;min-width:0;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+.co-mini{padding:0;border:0;background:none;border-radius:50%;cursor:pointer}
