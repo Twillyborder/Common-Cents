@@ -106,6 +106,7 @@ Tap the Sown logo 7 times quickly, or open the app with `?coach=test`, and an **
 You can talk or type. It says how much of the budget is left, what was spent on something, how long it takes to save for something, whether buying or renting comes out ahead, and which step extra money goes to. It also logs a purchase, like "Log $3.71 into fixed costs, tag groceries", with Undo.
 
 - `coach-brain.js` works out the answers on the device with written rules. There is no AI in it yet and nothing is sent to an AI company. The mortgage rate at the top is a dated average, so update it now and then.
+- `coach-advice.js` holds general advice (debt order, emergency fund, spending less, cars, cards, raises, investing basics) fitted to the person's numbers. It is written in Sown's own words. Don't name, quote or imitate money authors there, and don't pick investments.
 - `coach.js` is the screen. Talking uses the browser's own speech recognition, which can send the sound to Apple or Google, so it asks first. It is why `_headers` lets Sown itself ask for the microphone. Apple has said this doesn't work in apps added to the Home Screen, so there the coach falls back to typing, where the keyboard's microphone works.
 - Before this is offered to everyone, `privacy.html` needs a part about it.
 
