@@ -75,7 +75,9 @@ async function premDo(label,fn){
    Store numbers are dropped, so "KROGER #12" and "KROGER #40" count as the same place. */
 const ruleKey=n=>n.toLowerCase().replace(/[^a-z&]+/g,' ').trim()||n.toLowerCase();
 const ruleOf=x=>Object.hasOwn(PM.set.rules,ruleKey(x.name))?PM.set.rules[ruleKey(x.name)]:null;
-const prefill=x=>{const r=ruleOf(x);return{n:(r&&r.n)||x.name,g:grp({group:(r&&r.g)||x.grp,name:(r&&r.n)||x.name,tag:r&&r.t!=null?r.t:x.tag}),t:r&&r.t!=null?r.t:(x.tag||''),r:!!(r&&r.r),w:fixWho((r&&r.w)||myPerson().id)}};
+/* a store with no saved choice yet: the tag from the last expense logged under the same name */
+const pastTag=x=>{const l=Object.values(state.expenses).filter(e=>e.tag&&e.name&&ruleKey(e.name)===ruleKey(x.name)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));return l.length?l[0].tag:''};
+const prefill=x=>{const r=ruleOf(x),t=r&&r.t!=null?r.t:cleanTag(x.tag||pastTag(x));return{n:(r&&r.n)||x.name,g:grp({group:(r&&r.g)||x.grp,name:(r&&r.n)||x.name,tag:t}),t,r:!!(r&&r.r),w:fixWho((r&&r.w)||myPerson().id)}};
 function learn(x,c){
   const s={rules:{...PM.set.rules,[ruleKey(x.name)]:c}};
   if(c.r)Object.assign(s,{auto_log:true,household_id:budgetId()});   // asked for this one to go in by itself
@@ -169,14 +171,18 @@ const popLater=()=>{popQueue().forEach(x=>later.add(x.id));closePop()};
 function popKey(e){if(e.key==='Escape')popLater()}
 function openPop(x,count){
   const c=prefill(x),known=!!ruleOf(x),dup=twin(x,Object.values(state.expenses));
-  const name=h('input',{id:'pop-name',maxlength:'80',value:c.n,autocomplete:'off'}),tag=h('input',{id:'pop-tag',maxlength:'30',value:c.t,list:'tag-list',autocomplete:'off',placeholder:'Optional'});
+  const name=h('input',{id:'pop-name',maxlength:'80',value:c.n,autocomplete:'off'}),tag=h('input',{id:'pop-tag',maxlength:'30',value:c.t,autocomplete:'off',placeholder:'Optional'}),tags=tagPick(tag).el;
   const who=solo()?null:h('select',{id:'pop-who'},people().map(p=>h('option',{value:p.id},p.name)),h('option',{value:'shared'},togName()));if(who)who.value=c.w;
-  const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:e=>{c.g=g.k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));recBox.hidden=c.g!=='fixed'}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
+  /* like the full form: the label and tag suggest Fixed costs or Spending, until someone picks */
+  let picked=known||!['fixed','spend'].includes(c.g);
+  const setG=k=>{c.g=k;groups.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===k)));recBox.hidden=k!=='fixed'};
+  const guess=()=>{if(!picked)setG(x.grp==='fixed'||isNeed({name:name.value,tag:tag.value})?'fixed':'spend')};name.addEventListener('input',guess);tag.addEventListener('input',guess);
+  const groups=h('div',{class:'popg',role:'group','aria-label':'Move to'},GROUPS.map(g=>h('button',{type:'button','data-g':g.k,'aria-pressed':String(g.k===c.g),onclick:()=>{picked=true;setG(g.k)}},h('span',{class:'dot',style:'background:'+g.c}),g.n)));
   const rec=h('input',{type:'checkbox',id:'pop-rec'});rec.checked=c.r;
   const recBox=h('label',{class:'pswitch poprec'},rec,h('span',{},h('b',{},'Happens every month'),h('small',{},'Next time, add it to Fixed costs without asking.')));recBox.hidden=c.g!=='fixed';
   const pay=Object.keys(state.payoffs).length?paySelect(guessPay(c.n),{id:'pop-pay'}):null;
   if(pay){let mine=false;pay.addEventListener('change',()=>{mine=true});name.addEventListener('input',()=>{if(!mine)pay.value=guessPay(name.value)})}
-  const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:tag.value.trim().slice(0,30),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};
+  const add=()=>{closePop();addOne(x,{...(pay?{p:pay.value}:{}),n:name.value.trim().slice(0,80)||x.name,g:c.g,t:cleanTag(tag.value),w:who?who.value:c.w,r:c.g==='fixed'&&rec.checked})};
   const skip=()=>{closePop();ignore(x)};
   popOv=h('div',{class:'ov popov',onclick:e=>{if(e.target===popOv)popLater()}},h('form',{class:'pop',role:'dialog','aria-label':'New expense',onsubmit:e=>{e.preventDefault();if(dup)skip();else add()}},
     h('div',{class:'poptop'},h('span',{},known?'Same as last time?':'New expense'),count>1?h('span',{},count+' to go'):null),
@@ -185,7 +191,7 @@ function openPop(x,count){
     dup?h('p',{class:'rdup'},'Looks like \u201c'+dup.name+'\u201d, which you already logged.'):null,
     h('label',{for:'pop-name'},'Label'),name,
     h('label',{},'Move to'),groups,recBox,
-    h('div',{class:'poprow'},h('div',{},h('label',{for:'pop-tag'},'Tag'),tag),who?h('div',{},h('label',{for:'pop-who'},'Spent by'),who):null),
+    h('div',{class:'poprow'},h('div',{},h('label',{for:'pop-tag'},'Tag'),tag),who?h('div',{},h('label',{for:'pop-who'},'Spent by'),who):null),tags,
     pay?h('label',{for:'pop-pay'},'Payoff'):null,pay,
     h('button',{class:'addbtn'},dup?'Skip, already logged':'Add expense'),
     h('div',{class:'popact'},h('button',{type:'button',class:'link',onclick:dup?add:skip},dup?'Add it anyway':'Not an expense'),
