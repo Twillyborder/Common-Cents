@@ -688,30 +688,47 @@ test('paydays are counted right for every schedule, across years and up to the l
   expect(await total({pay:{c:'x',f:'w',d:'2027-01-08'},put:{2027:{k401:500}}},2027,'2027-12-31')).toBe(500);
 });
 
-test('a 401(k) can be a percentage of pay with a company match, and the match never uses up the limit',async({page,neon})=>{
+test('a 401(k) can be a percentage of total pay with a match in parts, and the match never uses up the limit',async({page,neon})=>{
   await onField(page,neon,'2027-02-10T10:00:00-06:00',{});
-  const k=page.getByRole('dialog',{name:'Max your 401(k)'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'});
+  const k=page.getByRole('dialog',{name:'Max your 401(k)'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'}),alert=kp.getByRole('alert'),save=()=>kp.getByRole('button',{name:'Save'}).click();
   await page.getByRole('button',{name:'Full map'}).click();
   await page.getByRole('button',{name:/Max your 401\(k\)/}).click();
   await k.getByRole('button',{name:'Set my percentage and match'}).click();
-  await kp.getByRole('button',{name:'Save'}).click();
-  await expect(kp.getByRole('alert')).toContainText('before anything comes out');
-  await kp.getByLabel('Each paycheck, before anything comes out').fill('2500');
+  await save();
+  await expect(alert).toContainText('Enter your total pay');
+  await kp.getByLabel('Your total pay, before anything comes out').fill('65000');       // a year, so $2,500 every 2 weeks
   await kp.getByLabel('Goes into your 401(k)').fill('140');
-  await kp.getByRole('button',{name:'Save'}).click();
-  await expect(kp.getByRole('alert')).toContainText('Pick a percentage');
+  await save();
+  await expect(alert).toContainText('Pick a percentage');
+  await kp.getByRole('button',{name:'5%',exact:true}).click();
+  await kp.getByLabel('Match part 1, how much they match').fill('100%');
+  await save();
+  await expect(alert).toContainText('how much of your pay that covers');
+  await kp.getByLabel('Match part 1, of how much of your pay').fill('3');
+  await kp.getByRole('button',{name:/Add a second part/}).click();
+  await kp.getByLabel('Match part 2, how much they match').fill('50');
+  await kp.getByLabel('Match part 2, of how much of your pay').fill('3');
+  await expect(kp).toContainText('You: $125.00 each paycheck. Your company: $100.00, or 4% of your pay. Put in 6% to get the whole match.');
   await kp.getByRole('button',{name:'10%',exact:true}).click();
-  await kp.getByLabel(/^Your company adds/).fill('4.5%');
-  await expect(kp).toContainText('You: $250.00 each paycheck. Your company: $112.50.');
+  await expect(kp).toContainText('You: $250.00 each paycheck. Your company: $112.50, or 4.5% of your pay.');
+  await expect(kp).not.toContainText('to get the whole match');
   await kp.getByLabel('Your last payday').fill('2027-02-05');
   await kp.getByRole('button',{name:'It\u2019s been the same since January'}).click();
   await expect(kp).toContainText('To fill it you\u2019d need about 44%.');         // $24,750 over 23 paydays of $2,500
-  await kp.getByRole('button',{name:'Save'}).click();
+  await save();
   await expect(k).toContainText('$750.00 in, $24,750.00 to go');                    // only the person's own part
   await expect(k).toContainText('10% of pay, $250.00 every 2 weeks');
-  await expect(k).toContainText('Your company adds $112.50 (4.5%) each time, about $2,925 a year.');
-  await expect.poll(()=>neon.saved('cfg',e=>{const p=e.field?.pay;return p?.c===25000&&p.g===250000&&p.pc===10&&p.m===11250&&p.mp===4.5})).toBe(true);
+  await expect(k).toContainText('Your company adds $112.50 (4.5% of pay) each time, about $2,925 a year.');
+  await expect.poll(()=>neon.saved('cfg',e=>{const p=e.field?.pay;return p?.c===25000&&p.g===250000&&p.gy===6500000&&p.pc===10&&p.m===11250&&JSON.stringify(p.mt)==='[[100,3],[50,3]]'})).toBe(true);
   await k.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
-  await expect(kp.getByLabel('Goes into your 401(k)')).toHaveValue('10');
-  await expect(kp.getByLabel(/^Your company adds/)).toHaveValue('4.5');
+  await expect(kp.getByLabel('Your total pay, before anything comes out')).toHaveValue('65000.00');
+  await expect(kp.getByLabel('Match part 2, how much they match')).toHaveValue('50');
+  await kp.getByLabel('Is that a year or a paycheck?').selectOption('p');
+  await kp.getByLabel('Your total pay, before anything comes out').fill('3000');
+  await kp.getByRole('button',{name:'Remove match part 2'}).click();
+  await expect(kp).toContainText('You: $300.00 each paycheck. Your company: $90.00, or 3% of your pay.');
+  const earn=(mt,pc)=>page.evaluate(([mt,pc])=>kpEarn(mt,pc),[mt,pc]);
+  expect(await earn([[100,3],[50,3]],2)).toBe(2);
+  expect(await earn([[100,3],[50,3]],6)).toBe(4.5);
+  expect(await earn([[50,6]],20)).toBe(3);
 });

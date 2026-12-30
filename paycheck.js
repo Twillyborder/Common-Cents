@@ -4,8 +4,10 @@
    Kept beside the limits in nwPerson().field, so it is as private as net worth:
      pay = {c, f, d}         cents from each paycheck, how often (a key of KPF), and any one payday
            m                 cents the company adds each paycheck. Shown on its own: the IRS limit is only for what the employee puts in
-           g, pc, mp         when it was entered as percentages: pay before anything comes out, the person's part and the company's.
+           g, pc, mt         when it was entered as percentages: total pay each paycheck before anything comes out, the person's percentage,
+                             and the match in parts, [[100,3],[50,3]] for 100% of the first 3% of pay and 50% of the next 3%.
                              c and m are worked out from these when saved, and are what everything else reads
+           gy                the total pay for a year, in cents, when it was typed that way
      put[year].at            the day the typed total (put[year].k401) was right. Paydays after it are added to it.
    Nothing is posted: the total is worked out from the dates each time, so it can't be added twice. */
 const KPF={w:['Every week','every week'],b:['Every 2 weeks','every 2 weeks'],s:['Twice a month','twice a month'],m:['Once a month','once a month']};
@@ -36,6 +38,10 @@ const kpPc=p=>Number.isFinite(p.g)&&p.g>0&&Number.isFinite(p.pc)&&p.pc>0;
 const kpSay=p=>(kpPc(p)?p.pc+'% of pay, ':'')+fmt(p.c)+' '+KPF[p.f][1];
 const kpMatch=p=>Number.isFinite(p.m)&&p.m>0?p.m:0;
 const KPN={w:52,b:26,s:24,m:12},KPQ=[3,5,6,10,15];
+/* the match as a percentage of pay, for someone putting in pc percent */
+const kpEarn=(mt,pc)=>{let left=pc,got=0;mt.forEach(([rate,of])=>{const x=Math.min(left,of);got+=x*rate/100;left-=x});return Math.round(got*1e4)/1e4};
+const kpFull=mt=>Math.round(mt.reduce((s,x)=>s+x[1],0)*100)/100;   // what to put in to get all of it
+const kpParts=p=>Array.isArray(p&&p.mt)?p.mt.filter(x=>Array.isArray(x)&&x[0]>0&&x[1]>0).slice(0,4):[];
 /* a percentage as typed: 6, 6% or 4.5 */
 const kpNum=s=>{const t=String(s).replace(/[%\s]/g,'');return/^(\d{1,3}(\.\d{0,2})?|\.\d{1,2})$/.test(t)?+t:NaN};
 const kpNext=p=>{const t=ymd(new Date());return kpDays(p,t,addDays(t,62))[0]};
@@ -45,7 +51,8 @@ function kpSave(o){const P=nwPerson();saveNW({...P,field:{...(P.field||{}),...o}
 function kpRow(back){
   const k=kpNow();
   if(!k.p)return h('button',{type:'button',class:'addbtn kp-add',onclick:()=>openKp(back)},'Set my percentage and match');
-  return h('div',{class:'kp-r'},h('div',{},h('b',{},kpSay(k.p)),h('small',{},'Next: '+dayLabel(kpNext(k.p))),kpMatch(k.p)?h('small',{class:'kp-m'},'Your company adds '+fmt(k.p.m)+(kpPc(k.p)&&k.p.mp?' ('+k.p.mp+'%)':'')+' each time, about '+fmtD(k.p.m*KPN[k.p.f]/100)+' a year. It doesn\u2019t use up your limit.'):null),h('button',{type:'button',class:'txtb','aria-label':'Change my paycheck 401(k)',onclick:()=>openKp(back)},'Change'));
+  return h('div',{class:'kp-r'},h('div',{},h('b',{},kpSay(k.p)),h('small',{},'Next: '+dayLabel(kpNext(k.p))),kpMatch(k.p)?h('small',{class:'kp-m'},'Your company adds '+fmt(k.p.m)+(kpPc(k.p)&&kpParts(k.p).length?' ('+kpEarn(kpParts(k.p),k.p.pc)+'% of pay)':'')+' each time, about '+fmtD(k.p.m*KPN[k.p.f]/100)+' a year. It doesn\u2019t use up your limit.'):null,
+    kpPc(k.p)&&kpFull(kpParts(k.p))>k.p.pc?h('small',{class:'kp-m'},'Put in '+kpFull(kpParts(k.p))+'% to get the whole match.'):null),h('button',{type:'button',class:'txtb','aria-label':'Change my paycheck 401(k)',onclick:()=>openKp(back)},'Change'));
 }
 /* inside the Investing list. Yours alone, so never on someone else's tab */
 function kpSection(){
@@ -60,12 +67,33 @@ function openKp(back){
   const k=kpNow(),p=k.p,today=ymd(new Date()),y=k.y;
   let byPc=!p||kpPc(p);
   const box=(id,ph)=>h('input',{class:'money',inputmode:'decimal',placeholder:ph,id,autocomplete:'off'});
-  const gr=box('kp-gross','$0.00'),pc=box('kp-pc','0%'),mp=box('kp-mp','0%'),am=box('kp-amt','$0.00'),ma=box('kp-match','$0.00'),
+  const gr=box('kp-gross','$0.00'),pc=box('kp-pc','0%'),am=box('kp-amt','$0.00'),ma=box('kp-match','$0.00'),
+    per=h('select',{id:'kp-per','aria-label':'Is that a year or a paycheck?'},h('option',{value:'y'},'a year'),h('option',{value:'p'},'each paycheck')),
     of=h('select',{id:'kp-often'},Object.entries(KPF).map(([v,n])=>h('option',{value:v},n[0]))),
     da=h('input',{type:'date',id:'kp-date'}),
     tot=h('input',{class:'money',inputmode:'decimal',placeholder:'$0.00',id:'kp-tot',autocomplete:'off'}),er=h('div',{class:'err',role:'alert'}),say=h('div',{class:'hint'});
-  if(p){am.value=(p.c/100).toFixed(2);if(kpMatch(p))ma.value=(p.m/100).toFixed(2);if(byPc){gr.value=(p.g/100).toFixed(2);pc.value=p.pc;if(p.mp)mp.value=p.mp}of.value=p.f;da.value=kpDays(p,addDays(today,-62),today).pop()||p.d}else of.value='b';
+  if(p){am.value=(p.c/100).toFixed(2);if(kpMatch(p))ma.value=(p.m/100).toFixed(2);if(byPc){const yr=p.gy>0;per.value=yr?'y':'p';gr.value=((yr?p.gy:p.g)/100).toFixed(2);pc.value=p.pc}of.value=p.f;da.value=kpDays(p,addDays(today,-62),today).pop()||p.d}else of.value='b';
   if(k.sum)tot.value=(k.sum/100).toFixed(2);
+  /* the match, one row for each part */
+  const rows=[],mb=h('div',{class:'kp-ms'}),more=h('button',{type:'button',class:'link st-all',onclick:()=>{addRow();rows[rows.length-1].a.focus();tell()}});
+  const addRow=(x=['',''])=>{const cell=(v,ph)=>{const e=h('input',{class:'money',inputmode:'decimal',autocomplete:'off',placeholder:ph});e.value=v;return e},w={a:cell(x[0],rows.length?'50%':'100%'),b:cell(x[1],'3%')};rows.push(w);drawRows()};
+  const drawRows=()=>{
+    mb.replaceChildren(...rows.map((w,i)=>{const n=i?'part '+(i+1):'part 1';w.a.setAttribute('aria-label','Match '+n+', how much they match');w.b.setAttribute('aria-label','Match '+n+', of how much of your pay');
+      return h('div',{class:'kp-mr'},w.a,h('span',{},i?'% of the next':'% of the first'),w.b,h('span',{},'%'),i?h('button',{type:'button',class:'ib','aria-label':'Remove match '+n,onclick:()=>{rows.splice(i,1);er.textContent='';drawRows();tell()}},'\u2715'):h('span',{class:'kp-x'}))}));
+    more.textContent=rows.length>1?'Add another part':'Add a second part, like 50% of the next 3%';more.hidden=rows.length>3;
+  };
+  const was=byPc?kpParts(p):[];(was.length?was:[undefined]).forEach(x=>addRow(x));
+  const match=()=>{
+    const out=[];
+    for(const w of rows){
+      const A=w.a.value.trim(),B=w.b.value.trim();if(!A&&!B)continue;
+      const a=kpNum(A),b=kpNum(B);
+      if(!(a>0&&a<=300))return{bad:'Enter how much they match, like 100 or 50.',at:w.a};
+      if(!(b>0&&b<=100))return{bad:'Enter how much of your pay that covers, like 3.',at:w.b};
+      out.push([a,b]);
+    }
+    return kpFull(out)>100?{bad:'The parts of the match add up to more than 100% of your pay.',at:rows[0].b}:{mt:out};
+  };
   /* what comes out and what the company adds, or what is wrong and where */
   const part=()=>{
     if(!byPc){
@@ -73,11 +101,11 @@ function openKp(back){
       if(!(c>0))return{bad:unclear(am.value)?UNCLEAR:'Enter the amount from each paycheck.',at:am};
       return m>=0?{c,...(m?{m}:{})}:{bad:UNCLEAR,at:ma};
     }
-    const g=parseMoney(gr.value),n=kpNum(pc.value),u=mp.value.trim()?kpNum(mp.value):0;
-    if(!(g>0))return{bad:unclear(gr.value)?UNCLEAR:'Enter your pay before anything comes out.',at:gr};
+    const typed=parseMoney(gr.value),yr=per.value==='y',g=yr?Math.round(typed/KPN[of.value]):typed,n=kpNum(pc.value),M=match();
+    if(!(g>0))return{bad:unclear(gr.value)?UNCLEAR:'Enter your total pay, before anything comes out.',at:gr};
     if(!(n>0&&n<=100))return{bad:'Pick a percentage, like 6.',at:pc};
-    if(!(u>=0&&u<=100))return{bad:'Enter the match as a percentage, like 3.',at:mp};
-    const c=Math.round(g*n/100),m=Math.round(g*u/100);return c>0?{c,g,pc:n,...(m?{m,mp:u}:{})}:{bad:'That comes to less than a cent. Check your pay.',at:gr};
+    if(M.bad)return M;
+    const c=Math.round(g*n/100),m=Math.round(g*kpEarn(M.mt,n)/100);return c>0?{c,g,pc:n,...(yr?{gy:typed}:{}),...(M.mt.length?{m,mt:M.mt}:{})}:{bad:'That comes to less than a cent. Check your pay.',at:gr};
   };
   const read=()=>{const w=part(),d=da.value;return!w.bad&&/^\d{4}-\d\d-\d\d$/.test(d)&&Math.abs(+d.slice(0,4)-y)<=1?{...w,f:of.value,d}:null};
   const all=h('button',{type:'button',class:'link st-all',onclick:()=>{const n=read();if(!n){er.textContent='Fill in the boxes above first.';return}tot.value=(Math.min(k.l,n.c*kpDays(n,(y-1)+'-12-31',today).length)/100).toFixed(2);er.textContent='';tell()}},'It\u2019s been the same since January');
@@ -87,7 +115,7 @@ function openKp(back){
     return{pay:n,put:{...((k.F&&k.F.put)||{}),[y]:{...(((k.F&&k.F.put)||{})[y]||{}),k401:c,at}}};
   };
   const tell=()=>{
-    const w=part();sum.hidden=!!w.bad;if(!w.bad)sum.textContent='You: '+fmt(w.c)+' each paycheck.'+(w.m?' Your company: '+fmt(w.m)+'.':'');
+    const w=part();sum.hidden=!!w.bad;if(!w.bad)sum.textContent='You: '+fmt(w.c)+' each paycheck.'+(w.m?' Your company: '+fmt(w.m)+(w.mt?', or '+kpEarn(w.mt,w.pc)+'% of your pay':'')+'.':'')+(w.mt&&kpFull(w.mt)>w.pc?' Put in '+kpFull(w.mt)+'% to get the whole match.':'');
     quick.querySelectorAll('button').forEach(b=>{const on=kpNum(pc.value)===+b.dataset.v;b.className=on?'on':'';b.setAttribute('aria-pressed',String(on))});
     const n=plan();if(!n){say.textContent='Your pay stub shows your pay, what comes out and your total for the year.';return}
     const end=kpTotal(n,y,k.l,y+'-12-31');say.textContent=end>=k.l?'At this pace you\u2019ll reach the '+fmtD(k.l/100)+' limit in '+y+'.':'At this pace you\u2019ll have '+fmt(end)+' in by the end of '+y+'. The limit is '+fmtD(k.l/100)+'.'+need(n,end)};
@@ -107,7 +135,7 @@ function openKp(back){
   const sum=h('div',{class:'kp-sum',role:'status'}),how=h('div',{class:'lm-y',role:'group','aria-label':'How to enter it'}),top=h('div',{class:'kp-top'});
   const draw=()=>{
     how.replaceChildren(...[[true,'Percent of pay'],[false,'Dollar amount']].map(([v,t])=>h('button',{type:'button',class:v===byPc?'on':'','aria-pressed':String(v===byPc),onclick:()=>{byPc=v;er.textContent='';draw();tell()}},t)));
-    top.replaceChildren(...(byPc?[...f('kp-gross','Each paycheck, before anything comes out',gr),...f('kp-pc','Goes into your 401(k)',quick,pc),...f('kp-mp','Your company adds (optional)',mp),h('div',{class:'hint'},'As a percentage of your pay. If they match half of the first 6%, that\u2019s 3%.')]
+    top.replaceChildren(...(byPc?[...f('kp-gross','Your total pay, before anything comes out',h('div',{class:'kp-g'},gr,per)),...f('kp-pc','Goes into your 401(k)',quick,pc),h('div',{class:'kp-l'},'Your company matches (optional)'),mb,more]
       :[...f('kp-amt','Taken out of each paycheck',am),...f('kp-match','Your company adds each time (optional)',ma)]));
   };
   draw();
