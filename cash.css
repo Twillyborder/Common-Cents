@@ -28,3 +28,4 @@ body.cashpg #seg,body.cashpg #scopenote,body.cashpg #today{display:none!importan
 .cashcal .day.sel:not(.blank){background:var(--acc)}.cashcal .day.sel .amt{color:var(--bg)}.cashcal .day.sel .dots i{background:var(--bg)!important}
 .ccday{background:var(--pop);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
 .cashcal .ym{flex-direction:column;gap:0;min-height:46px;background:var(--pop)}.cashcal .ym small{color:var(--mute);font-variant-numeric:tabular-nums}
+body.look-soft .cashcal .day.sel,body.look-soft .cashcal .day.sel .amt{color:var(--ink)}body.look-soft .cashcal .day.sel .dots i{background:var(--ink)!important}
