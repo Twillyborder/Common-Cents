@@ -417,3 +417,75 @@ test('a store you logged by hand before comes with its tag, and your own choice 
   await pop.getByRole('button',{name:'Add expense'}).click();
   await expect.poll(()=>neon.saved('expense',e=>e.id==='bk-in-3'&&e.tag==='Groceries'&&e.group==='spend')).toBe(true);
 });
+
+/* the app on a later day */
+const reopenOn=async(page,day,seen)=>{
+  await page.clock.setFixedTime(new Date(day+'T10:00:00-05:00'));
+  await page.addInitScript(m=>localStorage.setItem('cc-repseen:h1',m),seen);
+  await page.reload();await expect(page.locator('#gate')).toBeHidden();await page.clock.runFor(5000);
+};
+const posts=(neon,id)=>Object.values(neon.houses).flatMap(h=>[...h.docs]).filter(([k,r])=>k.startsWith('expense/')&&r.data.bill===id).map(([,r])=>r.data.date).sort();
+
+test('an expense can repeat every 2 weeks, and each one asks for its amount',async({page,neon})=>{
+  await withBills(page,neon,[]);
+  await page.locator('#groups > *').first().click();
+  await page.getByRole('button',{name:'Add a repeating expense'}).click();
+  const form=page.locator('#form');
+  await form.locator('#f-name').fill('Meal kit');await form.locator('#f-amt').fill('45');await form.locator('#f-date').fill('2027-04-05');
+  await expect(form.getByRole('switch',{name:'Repeats'})).toBeChecked();
+  await form.getByLabel('How often it repeats').selectOption({label:'Every 2 weeks'});
+  await expect(form).toContainText('every 2 weeks on Monday');
+  await form.getByRole('button',{name:'Add expense'}).click();
+  await expect.poll(()=>neon.saved('cfg',c=>c.bills?.[0]?.wk===2&&c.bills[0].from==='2027-04-19')).toBe(true);
+  const id=[...neon.houses.h1.docs.get('cfg/main').data.bills][0].id,pop=page.getByRole('dialog',{name:'Meal kit is due'});
+  await reopenOn(page,'2027-05-18','2027-04');
+  await expect(pop).toContainText('3 to check');                            // Apr 19, May 3 and May 17
+  await expect(pop).toContainText('Skip this one');
+  await pop.getByRole('switch',{name:'Same amount every time'}).check();
+  await pop.getByRole('button',{name:'Confirm $45.00'}).click();
+  await page.clock.runFor(1500);
+  await pop.getByRole('button',{name:'Skip this one'}).click();
+  await expect.poll(()=>posts(neon,id)).toEqual(['2027-04-05','2027-04-19','2027-05-17']);
+  await reopenOn(page,'2027-05-31','2027-04');
+  await expect.poll(()=>posts(neon,id)).toEqual(['2027-04-05','2027-04-19','2027-05-17','2027-05-31']);   // the skipped one stays out
+  if(await pop.count())await pop.getByRole('button',{name:'Later'}).click();
+  await page.locator('#groups > *').first().click();
+  await expect(page.locator('.ex-body')).toContainText('Every 2 weeks \u00b7 Next Mon, Jun 14');
+});
+
+test('a monthly repeat can change to every 2 weeks and back, without adding anything twice',async({page,neon})=>{
+  await withBills(page,neon,[bill('s','Streaming',1500,{day:6,auto:true})]);
+  await expect.poll(()=>posts(neon,'s')).toEqual(['2027-04-06']);
+  const saved=()=>neon.houses.h1.docs.get('cfg/main').data.bills[0];
+  const change=async label=>{
+    if(!await page.locator('.ex-body').count())await page.locator('#groups > *').first().click();
+    await page.getByRole('button',{name:'Edit Streaming'}).first().click();
+    await page.locator('.ex-body').getByLabel('How often it repeats').selectOption({label});
+    await page.getByRole('button',{name:'Save changes'}).click();
+  };
+  await change('Every 2 weeks');
+  await expect.poll(()=>[saved().wk,saved().from,saved().start]).toEqual([2,'2027-04-20','9999-12']);
+  await expect.poll(()=>saved().auto).toBe(true);
+  await reopenOn(page,'2027-04-21','2027-03');
+  await expect.poll(()=>posts(neon,'s')).toEqual(['2027-04-06','2027-04-20']);
+  await change('Every month');
+  await expect.poll(()=>[saved().wk,saved().start,saved().day]).toEqual([undefined,'2027-05',20]);
+  await reopenOn(page,'2027-05-21','2027-04');
+  await expect.poll(()=>posts(neon,'s')).toEqual(['2027-04-06','2027-04-20','2027-05-20']);
+});
+
+test('switching an every-2-weeks repeat back on skips the time it was off',async({page,neon})=>{
+  await withBills(page,neon,[bill('g','Lawn care',4000,{wk:2,from:'2027-03-09',start:'9999-12',off:true})]);
+  await page.locator('#groups > *').first().click();
+  await page.getByRole('switch',{name:'Repeat Lawn care'}).check();
+  await expect.poll(()=>neon.saved('cfg',c=>c.bills?.[0].from==='2027-05-04'&&!c.bills[0].off)).toBe(true);
+  await expect(page.locator('.ex-body')).toContainText('Every 2 weeks \u00b7 Next Tue, May 4');
+  expect(posts(neon,'g')).toEqual([]);
+});
+
+test('a purchase pays the nearest every-2-weeks repeat',async({page,neon})=>{
+  await withBills(page,neon,[]);
+  const ids=await page.evaluate(()=>['2027-10-25','2027-11-07','2027-11-09','2027-11-16'].map(d=>billIdFor({id:'x',wk:2,from:'2027-10-25'},d)));   // across the clock change
+  expect(ids).toEqual(['r-x-2027-10-25','r-x-2027-11-08','r-x-2027-11-08','r-x-2027-11-22']);
+  expect(await page.evaluate(()=>billIdFor({id:'x'},'2027-11-09'))).toBe('r-x-2027-11');
+});

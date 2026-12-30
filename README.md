@@ -22,8 +22,8 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 ## Also included
 
-- Repeating expenses post themselves each month. Switch on **Repeats every month** on the full form or when editing an expense. The full list, with an on/off switch for each, is under Budget > Overview > Fixed costs.
-- When a repeating expense comes due, a pop-up shows its amount to confirm or change, since bills like water and electric differ each month. It starts from the last amount, and counts at that amount until it is checked. **Same amount every month** stops the asking for that one, and the Fixed costs list turns it back on. In a shared budget, people with their own account are asked only about their own and shared ones. It shows when the app is open, not as a phone notification.
+- Repeating expenses post themselves every week, every 2 weeks or every month. Switch on **Repeats** on the full form or when editing an expense, and pick how often. The ones by weeks count from the date of that expense. The full list, with an on/off switch for each, is under Budget > Overview > Fixed costs.
+- When a repeating expense comes due, a pop-up shows its amount to confirm or change, since bills like water and electric differ each time. It starts from the last amount, and counts at that amount until it is checked. **Same amount every month** (or **every time**) stops the asking for that one, and the Fixed costs list turns it back on. In a shared budget, people with their own account are asked only about their own and shared ones. It shows when the app is open, not as a phone notification.
 - One-tap quick add buttons appear for expenses you repeat.
 - Optional tags and a spending-by-tag summary. Tags you've used show as buttons, most used first, so you only type a tag once.
 - Settings > Your data: download CSV or a full JSON backup.

@@ -81,7 +81,7 @@ function renderInstant(){
     const o={...r};delete o.r;const rules={...PM.set.rules,[k]:o};await PM.api.save({rules});PM.set.rules=rules;
   }),'txtb')));
   put(top,err,IA.set?iaStatus(btn):null,
-    h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeating fixed expenses for me'),h('small',{},'Only bills like rent or utilities that you mark \u201cHappens every month\u201d. Every other purchase waits for you to pick its category.'))),auto.checked?rep:null,
+    h('label',{class:'pswitch'},auto,h('span',{},h('b',{},'Add repeating fixed expenses for me'),h('small',{},'Only bills like rent or utilities that you mark \u201cThis repeats\u201d. Every other purchase waits for you to pick its category.'))),auto.checked?rep:null,
     h('h3',{},'1. Notifications'),pushStep,
     h('h3',{},'2. Your private link'),
     IA.key?[h('p',{class:'gmute'},'Copy this now. It is only shown once. Anyone who has it can add purchases for you to review, so keep it to yourself.'),copyRow('Link',link),btn('Send a $1.00 test purchase',testBuy,'txtb gwide')]
