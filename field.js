@@ -45,8 +45,8 @@ const fHasAccount=p=>p.id===myPerson().id||Object.values(state.cfg.links||{}).in
 const fOthers=()=>people().filter(p=>p.id!==myPerson().id&&fHasAccount(p));
 /* the Roth IRA and 401(k) steps are done only when the numbers say so (limits.js, paycheck.js), never by a tap. F.no marks one that doesn't apply or was skipped: it isn't green, and the path goes on past it. */
 const FCALC=['match','roth','k401'];
-/* these and the full emergency fund ignore any done that was stored: going below the number takes the green away again */
-const FNUM=[...FCALC,'full'];
+/* these and both savings steps ignore any done that was stored: going below the number takes the green away again */
+const FNUM=[...FCALC,'first','full'];
 const fNo=(F,k)=>!!(F&&F.no&&F.no[k])&&FCALC.includes(k);
 /* the match: done when the percentage going in is enough to get all of it. Both numbers come from the paycheck 401(k) when it has them
    (paycheck.js), and otherwise from the two boxes on the step, kept as F.mq = {pc, up}: what goes in, and where the match stops. */
@@ -103,20 +103,19 @@ function otherData(){
 function jointData(){
   const J=state.cfg.jointField||{},jd=J.done||{},mine=fReady()&&nwPerson()?fieldData():null,meId=myPerson().id,S={};
   const seen=people().map(p=>({p,me:p.id===meId,f:p.id===meId?(mine&&mine.F?fSnap(mine):null):fHasAccount(p)?fRead(p.fs):null}));
-  const told=people().map(p=>fRead(p.fs)).filter(Boolean);   // only what everyone can see, so both phones agree on the shared steps
   const all=Object.values(state.goals).filter(g=>/emergency|rainy/i.test(g.name||'')),saved=all.reduce((t,g)=>t+gSaved(g),0),aim=all.reduce((t,g)=>t+(g.target||0),0);
   const ft=fFull(aim,'all'),full=ft.full;
   const D=Object.values(state.payoffs).filter(p=>p.total>0&&!isHouseLoan(p)).sort((a,b)=>(a.created||0)-(b.created||0)).map(p=>{const left=leftOf(p);return{name:p.name,left,total:p.total,who:p.who==='shared'?'Shared':nm(p.who),pc:left<=0?100:Math.min(99,fCap((p.total-left)/p.total*100))}});
   const owed=D.reduce((s,d)=>s+d.left,0),tot=D.reduce((s,d)=>s+d.total,0);
   Object.keys(FSTEPS).forEach(k=>{
-    const s=S[k]={k,...FSTEPS[k],...(FJOINT[k]||{}),done:!!jd[k]&&k!=='full',pc:0};
+    const s=S[k]={k,...FSTEPS[k],...(FJOINT[k]||{}),done:!!jd[k]&&!FNUM.includes(k),pc:0};
     if(FEACH.includes(k)){
       s.parts=seen.map(({p,me,f})=>({p,me,st:f?(f.done.includes(k)?'done':f.no&&f.no.includes(k)?'none':'todo'):me?'new':'private',pc:f?(f.done.includes(k)?100:f.cur===k?f.pc:0):0}));
       s.done=s.parts.some(x=>x.st==='done')&&s.parts.every(x=>x.st==='done'||x.st==='none');s.skip=!s.done&&s.parts.every(x=>x.st!=='todo');   // nobody we can see is still working on it
       s.pc=s.parts.filter(x=>x.st==='done').length/s.parts.length*100;
     }
   });
-  if(!S.first.done){S.first.auto=saved>=FFUND||told.some(f=>f.done.includes('first'));S.first.done=S.first.auto;S.first.pc=fCap(saved/FFUND*100)}
+  S.first.done=saved>=FFUND;S.first.pc=fCap(saved/FFUND*100);
   S.full.done=all.length>0&&fFullDone(ft,saved);S.full.pc=S.full.done?100:S.first.done?Math.min(99,fCap(saved/full*100)):0;
   if(D.length){S.debt.done=owed<=0;S.debt.pc=owed<=0?100:Math.min(99,fCap((tot-owed)/tot*100))}
   return fFinish({view:'joint',F:J,S,D,owed,tot,g:all.length===1?all[0]:all.length?{name:'Emergency savings'}:null,goalReal:all[0]||null,canPick:!all.length||(all.length===1&&all[0].who==='shared'),saved,...ft,mine},fOrder(J).map(k=>S[k]));
@@ -134,7 +133,7 @@ function fieldData(){
   const D=debts.map(p=>{const left=leftOf(p);return{name:p.name,left,total:p.total,pc:left<=0?100:Math.min(99,fCap((p.total-left)/p.total*100)),id:p.id}});
   const owed=D.reduce((s,d)=>s+d.left,0),tot=D.reduce((s,d)=>s+d.total,0),ft=fFull(g?g.target||0:0,solo()?'all':myPerson().id),full=ft.full;
   const S={};Object.keys(FSTEPS).forEach(k=>{const y=!!done[k]&&!FNUM.includes(k);S[k]={k,...FSTEPS[k],done:y,pc:y?100:0}});
-  if(!S.first.done&&g){S.first.pc=fCap(saved/FFUND*100);S.first.done=saved>=FFUND}
+  if(g){S.first.pc=fCap(saved/FFUND*100);S.first.done=saved>=FFUND}
   if(g&&S.first.done){S.full.done=fFullDone(ft,saved);S.full.pc=S.full.done?100:Math.min(99,fCap(saved/full*100))}
   if(D.length){S.debt.done=owed<=0;S.debt.pc=owed<=0?100:Math.min(99,fCap((tot-owed)/tot*100))}   // Payoffs always has the last word
   LMK.forEach(k=>lmStep(S[k],P||{},F));matchStep(S.match,F);FCALC.forEach(k=>{if(!S[k].done&&fNo(F,k)){S[k].skip=true;S[k].s=k==='match'?'No company match':k==='k401'?'No 401(k)':'Skipped'+(S[k].put?', '+fmtD(S[k].put/100)+' in':'')}});
@@ -269,7 +268,7 @@ function fundBase(d){
       h('div',{class:'rp-item ef-t'},h('span',{},'One month'),h('span',{},fmt(rg.m))),
       h('div',{class:'hint'},'Basics like groceries and gas count as fixed costs. To change something here, edit it in '+rg.when.replace(' so far','')+' on the Calendar tab.')));
 }
-const fullHint=d=>h('div',{class:'hint'},'This turns green when what\u2019s saved reaches '+(d.guess?'a goal you pick. Set one on the Goals tab, or log your fixed costs to see 3 to 6 months.':d.rg&&!d.set?'the goal you pick. Until you pick one, that\u2019s 6 months.':'the goal.')+' If it drops below, it goes back to not done.');
+const fundHint=(k,d)=>h('div',{class:'hint'},'This turns green when what\u2019s saved reaches '+(k==='first'?'$1,000.':d.guess?'a goal you pick. Set one on the Goals tab, or log your fixed costs to see 3 to 6 months.':d.rg&&!d.set?'the goal you pick. Until you pick one, that\u2019s 6 months.':'the goal.')+' If it drops below, it goes back to not done.');
 /* the full fund, opened: the range from what was logged, and a tap to make 3, 4, 5 or 6 months the goal */
 function fundPick(d,onPick){
   const rg=d.rg,ours=d.view==='joint',out=[fundBase(d)];
@@ -315,14 +314,13 @@ function fundTrack(k,d,s){
   return{out,pick:n=>{months=n;tell()}};
 }
 function fundSave(k,d,c,target){
-  const old=d.goalReal&&state.goals[d.goalReal.id],was=((nwPerson()||{}).field||{}).done||{};
+  const old=d.goalReal&&state.goals[d.goalReal.id];
   const g=old?{...old,saved:c-goalLinked(old)}:{id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'Emergency fund',target,saved:c,date:'',who:d.view==='joint'?'shared':myPerson().id,created:Date.now()};
   const put=x=>{state.goals[x.id]=x;persistGoal(x)},left=(old?fundAim(k,d,c):target)-c;
   put(g);closeStep();render();
   toast(k==='full'&&d.guess?'Saved':left>0?'Saved. '+fmt(left)+' to go.':k==='first'?'You reached $1,000':'Your emergency fund is fully funded',()=>{
     if(!old){delete state.goals[g.id];removeGoal(g.id)}else if(state.goals[g.id])put({...state.goals[g.id],saved:old.saved||0});
-    const now=((nwPerson()||{}).field||{}).done||{},off=['first'].filter(x=>now[x]&&!was[x]);   // a step the typed amount finished by itself
-    if(off.length)saveField({done:{...now,...Object.fromEntries(off.map(x=>[x,null]))}});else render();
+    render();
   });
 }
 function startFund(cents){go('goals');openAdd('goals');$('g-name').value='Emergency fund';$('g-target').value=(cents/100).toFixed(2)}
@@ -349,13 +347,13 @@ function openStep(k){
   const pick=k==='full'&&!s.done&&d.rg;if(pick)kids.push(...fundPick(d,track.pick));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
   if((k==='first'||k==='full')&&!s.done&&!(track&&!d.g)&&!(pick&&d.canPick&&!d.set))kids.push(h('button',{type:'button',class:track&&d.canPick?'txtb gwide':'addbtn',style:wide,onclick:()=>{closeStep();if(d.g)go('goals');else startFund(k==='first'?FFUND:d.full)}},d.g?'Add to '+d.g.name:'Start an emergency fund goal'));
   const calc=FCALC.includes(k),auto=FNUM.includes(k)||(k==='debt'&&d.D.length>0);   // the numbers decide these
-  if(k==='full'&&!s.done)kids.push(fullHint(d));
+  if((k==='first'||k==='full')&&!s.done)kids.push(fundHint(k,d));
   if(calc&&!s.done){
     kids.push(h('div',{class:'hint'},s.skip?'This is skipped, so your path goes past it.':k==='match'?'This turns green when the percentage you put in is enough to get all of your company\u2019s match. Your HR team or 401(k) plan can tell you how the match works.':'This turns green when what you\u2019ve put in reaches the limit for the year. It starts over each January.'+(k==='roth'?' If you earn too much to put in the full amount, or don\u2019t want one, skip it. What you\u2019ve entered stays.':'')));
     kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>skipStep(k,!s.skip)},k==='match'?(s.skip?'My job does offer a match':'My job doesn\u2019t offer a match'):k==='roth'?(s.skip?'Put it back on my path':'Skip this step'):s.skip?'I do have a 401(k)':'I don\u2019t have a 401(k)'));
   }
   if(!s.done&&!auto)kids.push(h('button',{type:'button',class:k==='debt'||k==='first'||k==='full'||lim?'txtb gwide':'addbtn',style:wide,onclick:()=>markStep(k,true)},k==='debt'?'I don\u2019t owe anything':k==='harvest'?'I\u2019ve retired':'I\u2019ve done this'));
-  if(s.done&&!auto&&!(k==='first'&&d.saved>=FFUND))kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markStep(k,false)},'Mark as not done'));
+  if(s.done&&!auto)kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markStep(k,false)},'Mark as not done'));
   if((k==='match'||k==='debt')&&!(d.S.match.done&&d.S.debt.done)){const f=!!d.F.debtFirst;kids.push(h('button',{type:'button',class:'link st-all',style:'min-height:44px',onclick:()=>{saveField({debtFirst:!f});closeStep();toast(f?'The company match now comes before debt':'Debt now comes before the company match')}},f?'Put the company match before debt':'Put debt before the company match'))}
   stepSheet(s,kids);
 }
@@ -383,12 +381,12 @@ function openOther(d,k){
     if(d.D.length)kids.push(h('div',{class:'card',style:'margin:12px 0 0'},d.D.map(x=>h('div',{class:'rp-item'},h('span',{},x.name+' \u00b7 '+x.who),h('b',{class:x.left<=0?'ok':''},x.left<=0?'Paid off':fmt(x.left)+' left')))));
     kids.push(h('button',{type:'button',class:'addbtn',style:wide,onclick:go2('payoffs')},d.D.length?'Log a payment':'Add what we owe'));
   }
-  const fund=k==='first'||k==='full',auto=k==='full'||(k==='debt'&&d.D.length>0);
+  const fund=k==='first'||k==='full',auto=fund||(k==='debt'&&d.D.length>0);
   const pick=k==='full'&&!s.done&&d.rg;if(pick)kids.push(...fundPick(d,track.pick));else if(k==='full'){const base=fundBase(d);if(base)kids.push(base)}
   if(fund&&!s.done&&!(track&&!d.g)&&!(pick&&d.canPick&&!d.set))kids.push(h('button',{type:'button',class:track&&d.canPick?'txtb gwide':'addbtn',style:wide,onclick:()=>{closeStep();if(d.goalReal)go('goals');else startFund(k==='first'?FFUND:d.full)}},d.goalReal?'Add to our savings':'Start an emergency fund goal'));
-  if(k==='full'&&!s.done)kids.push(fullHint(d));
+  if((k==='first'||k==='full')&&!s.done)kids.push(fundHint(k,d));
   if(!s.done&&!auto)kids.push(h('button',{type:'button',class:fund||k==='debt'?'txtb gwide':'addbtn',style:wide,onclick:()=>markJoint(k,true)},k==='debt'?'We don\u2019t owe anything':k==='harvest'?'We\u2019ve retired':'We\u2019ve done this'));
-  if(s.done&&!auto&&!s.auto)kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markJoint(k,false)},'Mark as not done'));
+  if(s.done&&!auto)kids.push(h('button',{type:'button',class:'txtb gwide',style:wide,onclick:()=>markJoint(k,false)},'Mark as not done'));
   if(k==='debt'&&!s.done){const f=!!d.F.debtFirst;kids.push(h('button',{type:'button',class:'link st-all',style:'min-height:44px',onclick:()=>{closeStep();setCfg({jointField:{...(state.cfg.jointField||{}),debtFirst:!f}})}},f?'Put the company match before debt':'Put debt before the company match'))}
   stepSheet(s,kids);
 }
@@ -403,7 +401,7 @@ function fieldStart(box,d){
       const b=h('button',{type:'button',class:'fd-pick'+(on?' on':''),'aria-pressed':String(on),'data-k':s.k,onclick:()=>{fPick[s.k]=!on;fieldStart(box,d);const n=box.querySelector('[data-k='+s.k+']');if(n)n.focus({preventScroll:true})}},
         h('span',{class:'fd-dot','aria-hidden':'true'},on?'\u2713':''),h('span',{},h('b',{},s.n),h('small',{},lock?fmtD(d.owed/100)+' left on Payoffs':s.s)));
       b.disabled=lock;return b}),
-    h('div',{class:'hint'},'The full emergency fund, Roth IRA and 401(k) steps go by your real numbers, so you\u2019ll enter those on the map.'),
+    h('div',{class:'hint'},'The savings, Roth IRA and 401(k) steps go by your real numbers, so you\u2019ll enter those on the map.'),
     h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:6px',onclick:()=>{const t=ymd(new Date()),done={};L.forEach(s=>{if(fPick[s.k])done[s.k]=t});fPick=null;fMap=false;saveField({start:t,done});toTop()}},next?'Start at: '+next.n:'See my field'));
 }
 
