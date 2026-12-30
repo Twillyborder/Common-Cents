@@ -621,7 +621,8 @@ test('401(k) from a paycheck adds itself up, and never touches income or the bud
   await page.locator('#fieldbox').getByText('Max your Roth IRA').first().waitFor();
   const before=await money();
   await page.evaluate(()=>openStep('k401'));
-  await k.getByRole('button',{name:'Add it from my paycheck'}).click();
+  await k.getByRole('button',{name:'Set my percentage and match'}).click();
+  await kp.getByRole('button',{name:'Dollar amount'}).click();
   await kp.getByRole('button',{name:'Save'}).click();
   await expect(kp.getByRole('alert')).toContainText('Enter the amount');
   await kp.getByLabel('Taken out of each paycheck').fill('250');
@@ -646,7 +647,7 @@ test('401(k) from a paycheck adds itself up, and never touches income or the bud
   await k.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
   await kp.getByRole('button',{name:'Stop adding it'}).click();
   await expect(k).toContainText('$900.00 in');
-  await expect(k.getByRole('button',{name:'Add it from my paycheck'})).toBeVisible();
+  await expect(k.getByRole('button',{name:'Set my percentage and match'})).toBeVisible();
 });
 
 test('401(k) from a paycheck can be added from Investing or income, before the field is set up',async({app:page,neon})=>{
@@ -656,7 +657,8 @@ test('401(k) from a paycheck can be added from Investing or income, before the f
   await expect(kp).toBeVisible();
   await kp.getByRole('button',{name:'Close'}).click();
   await page.evaluate(()=>openBucket('invest'));
-  await inv.getByRole('button',{name:'Add it from my paycheck'}).click();
+  await inv.getByRole('button',{name:'Set my percentage and match'}).click();
+  await kp.getByRole('button',{name:'Dollar amount'}).click();
   await kp.getByLabel('Taken out of each paycheck').fill('100');
   await kp.getByLabel('How often you\u2019re paid').selectOption('w');
   await kp.getByLabel('Your last payday').fill('2027-04-16');
@@ -684,4 +686,32 @@ test('paydays are counted right for every schedule, across years and up to the l
   expect(await total(F,2027,'2027-01-01')).toBe(100000);      // and the new one starts from zero
   expect(await total({pay:{c:300000,f:'w',d:'2027-01-08'}},2027,'2027-12-31')).toBe(2550000);
   expect(await total({pay:{c:'x',f:'w',d:'2027-01-08'},put:{2027:{k401:500}}},2027,'2027-12-31')).toBe(500);
+});
+
+test('a 401(k) can be a percentage of pay with a company match, and the match never uses up the limit',async({page,neon})=>{
+  await onField(page,neon,'2027-02-10T10:00:00-06:00',{});
+  const k=page.getByRole('dialog',{name:'Max your 401(k)'}),kp=page.getByRole('dialog',{name:'401(k) from my paycheck'});
+  await page.getByRole('button',{name:'Full map'}).click();
+  await page.getByRole('button',{name:/Max your 401\(k\)/}).click();
+  await k.getByRole('button',{name:'Set my percentage and match'}).click();
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(kp.getByRole('alert')).toContainText('before anything comes out');
+  await kp.getByLabel('Each paycheck, before anything comes out').fill('2500');
+  await kp.getByLabel('Goes into your 401(k)').fill('140');
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(kp.getByRole('alert')).toContainText('Pick a percentage');
+  await kp.getByRole('button',{name:'10%',exact:true}).click();
+  await kp.getByLabel(/^Your company adds/).fill('4.5%');
+  await expect(kp).toContainText('You: $250.00 each paycheck. Your company: $112.50.');
+  await kp.getByLabel('Your last payday').fill('2027-02-05');
+  await kp.getByRole('button',{name:'It\u2019s been the same since January'}).click();
+  await expect(kp).toContainText('To fill it you\u2019d need about 44%.');         // $24,750 over 23 paydays of $2,500
+  await kp.getByRole('button',{name:'Save'}).click();
+  await expect(k).toContainText('$750.00 in, $24,750.00 to go');                    // only the person's own part
+  await expect(k).toContainText('10% of pay, $250.00 every 2 weeks');
+  await expect(k).toContainText('Your company adds $112.50 (4.5%) each time, about $2,925 a year.');
+  await expect.poll(()=>neon.saved('cfg',e=>{const p=e.field?.pay;return p?.c===25000&&p.g===250000&&p.pc===10&&p.m===11250&&p.mp===4.5})).toBe(true);
+  await k.getByRole('button',{name:'Change my paycheck 401(k)'}).click();
+  await expect(kp.getByLabel('Goes into your 401(k)')).toHaveValue('10');
+  await expect(kp.getByLabel(/^Your company adds/)).toHaveValue('4.5');
 });

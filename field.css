@@ -43,3 +43,5 @@
 .kp-add{width:100%;margin-top:12px}
 .kp-f>label{display:block;margin:12px 0 6px;font-weight:650;font-size:15px}.kp-f input,.kp-f select{margin:0}.kp-f .addbtn{width:100%;margin-top:12px}.kp-f .err:empty{display:none}
 .kp-f select{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}.kp-f input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;min-height:44px}
+.kp-r .kp-m{display:block;margin-top:4px}.kp-top>label{display:block;margin:12px 0 6px;font-weight:650;font-size:15px}.kp-sum{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--okbg);font-weight:650;font-size:15px}.kp-sum[hidden]{display:none}
+.kp-q{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}.kp-q button{min-width:0;min-height:44px;padding:0;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:650;cursor:pointer}.kp-q .on{border-color:var(--ok);background:var(--okbg)}
