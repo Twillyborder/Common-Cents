@@ -182,6 +182,66 @@ test('a milestone shows pay per hour before and after, when both sides have hour
   await expect(page.getByRole('dialog',{name:'Old certificate'})).not.toContainText('pay per hour');
 });
 
+test('jobs can hold what they paid and be compared, without guessing what is missing',async({page,neon})=>{
+  const docs=sampleDocs(),jr=(id,x)=>docs['cfg/cash-jr-'+id]={id:'jr-'+id,t:'jr',k:'job',ts:1,...x};
+  jr(1,{n:'Host',d:'2020-01',e:'2021-01',p:1200,u:'h',hw:25});            // $15,600 a year for one year
+  jr(2,{n:'Manager',d:'2021-01',e:'2023-01',p:5200000,u:'y'});            // no hours, so no pay per hour
+  jr(3,{n:'Server',d:'2023-01'});
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/#journey');
+  await page.getByRole('button',{name:'Compare your pay'}).click();
+  const cmp=page.getByRole('dialog',{name:'Compare your pay'});
+  await expect(cmp).toContainText('$36,400 more a year');
+  await cmp.getByRole('button',{name:'In all'}).click();
+  await expect(cmp).toContainText('About $119,600');
+  await cmp.getByRole('button',{name:'Per hour'}).click();
+  await expect(cmp.getByRole('button',{name:'Add hours a week for Manager'})).toBeVisible();
+  await cmp.getByRole('button',{name:'Add pay for Server'}).click();
+  const edit=page.getByRole('dialog',{name:'Edit milestone'});
+  await expect(edit.getByLabel('What it paid')).toBeFocused();
+  await edit.getByLabel('What it paid').fill('about 20');
+  await edit.getByLabel('Hours a week').fill('200');
+  await edit.getByRole('button',{name:'Save'}).click();
+  await expect(edit.getByRole('alert')).not.toBeEmpty();
+  await edit.getByLabel('What it paid').fill('20.50');
+  await edit.getByRole('button',{name:'Save'}).click();
+  await expect(edit.getByRole('alert')).toContainText('between 1 and 100');
+  await edit.getByLabel('Hours a week').fill('30');
+  await edit.getByRole('button',{name:'Save'}).click();
+  await expect.poll(()=>neon.saved('cfg',e=>e.id==='jr-3'&&e.p===2050&&e.u==='h'&&e.hw===30)).toBe(true);
+  await page.getByRole('button',{name:'Compare your pay'}).click();
+  await cmp.getByRole('button',{name:'Per hour'}).click();
+  await expect(cmp).toContainText('$8.50 more an hour');
+});
+
+test('the year story plays, and its last screen has no dollar amounts',async({page,neon})=>{
+  const docs=sampleDocs(),put=(id,date,cents,group)=>docs['expense/'+id]={id,name:id,cents,group,who:'a',date,created:1};
+  put('y1','2026-02-03',30000,'save');put('y2','2026-06-03',50000,'invest');put('y3','2025-06-03',20000,'save');
+  docs['cfg/cash-y4']={id:'y4',t:'in',k:'tips',cents:45000,d:'2026-07-04',ts:1};
+  docs['cfg/cash-jr-1']={id:'jr-1',t:'jr',k:'job',n:'Host',d:'2020',e:'2026',p:1200,u:'h',ts:1};
+  docs['cfg/cash-jr-2']={id:'jr-2',t:'jr',k:'job',n:'Lead server',d:'2026-05',p:1850,u:'h',ts:2};
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',docs);
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/#journey');
+  await page.locator('#fab').click();
+  const add=page.getByRole('dialog',{name:'Add to your journey'});
+  await add.getByRole('button',{name:'Big life moment'}).click();
+  await add.getByRole('button',{name:'Bought my first home'}).click();
+  await add.getByLabel('When it happened, year').fill('2026');
+  await add.getByRole('button',{name:'Add it'}).click();
+  await expect.poll(()=>neon.saved('cfg',e=>e.k==='big'&&e.n==='Bought my first home'&&!e.g)).toBe(true);
+  await page.getByRole('button',{name:'Play your 2026 story'}).click();
+  const story=page.getByRole('dialog',{name:'2026 story'}),next=story.getByRole('button',{name:'Next'});
+  await expect(story).toContainText('Your 2026');let seen='';
+  while(await next.isVisible()){await next.click();seen+=await story.innerText()}
+  for(const t of ['Bought my first home','Lead server','$18.50 an hour','$450','$800','$600 more than in 2025'])expect(seen).toContain(t);
+  await expect(story).toContainText('My 2026');
+  expect(await story.innerText()).not.toMatch(/\$\d/);
+  await story.getByRole('button',{name:'Done'}).click();
+  await expect(story).toHaveCount(0);
+});
+
 test('someone new can create an account, confirm it and reach their budget',async({page,neon})=>{
   await page.goto('/');
   await page.getByRole('button',{name:/Create an account/}).click();

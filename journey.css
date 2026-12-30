@@ -23,3 +23,14 @@ body.jrpg #seg,body.jrpg #scopenote,body.jrpg #today{display:none!important}
 .sheet.asform label.jr-sw{display:flex;margin:4px 0 10px}.sheet.asform .jr-sw input.sw{width:46px;height:28px;min-height:0;padding:0;margin:0}
 .sheet.asform .jr-when{margin-top:4px}
 @media(max-width:350px){.jr-card{width:calc(50% - 52px);padding:7px}.jr-card b{font-size:14px;hyphens:auto;-webkit-hyphens:auto}}
+/* what jobs paid */
+.jr-acts{display:grid;gap:8px;margin-bottom:12px}.jr-acts button{width:100%;height:auto;min-height:48px;margin:0}
+.jr-card .jr-p{margin-top:2px;font-weight:700;color:#0f5f4a}
+.jr-ln{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:15px}.jr-ln span{color:var(--mute)}.jr-ln b{text-align:right;font-variant-numeric:tabular-nums}
+.jr-big{margin:14px 0 6px}.jr-big b{display:block;font-size:26px;line-height:1.15;letter-spacing:-.02em}.jr-big span{color:var(--mute);font-size:15px}
+.jr-cmp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.jr-cmp>div>b,.jr-cmp small{display:block;overflow-wrap:anywhere}.jr-cmp small{color:var(--mute);font-size:13px}
+.jr-cmp .jr-v{font-size:17px;font-variant-numeric:tabular-nums}.jr-cmp .link{min-height:44px}.jr-cmp>i{grid-column:1/-1;display:block}.jr-cmp>i>i{display:block;height:10px;border-radius:5px;background:var(--ok)}
+.st-r b{overflow-wrap:anywhere;text-align:right}
+/* big life moments: a sunflower, and a card edged in gold */
+.jr-card.big{border-color:#f0a92e}.jr-kinds button:last-child:nth-child(odd){grid-column:1/-1}.jr-kinds button{text-align:left;line-height:1.15}
+.jr-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.jr-quick .txtb{height:auto;min-height:44px;padding:6px 12px}
