@@ -8,7 +8,7 @@ const FSTEPS={
   first:{n:'First $1,000 saved',s:'A starter emergency fund',t:'A small cushion, so a flat tire doesn\u2019t end up on a credit card.'},
   match:{n:'Get the full match',s:'All of what your employer adds',t:'If your job adds money to your retirement account when you do, put in enough to get all of it. If your job doesn\u2019t offer one, mark this done and move on.'},
   debt:{n:'Clear your debt',s:'Everything but the house',t:'Cards, car loans, student loans and anything else you owe, apart from a mortgage. Each one on Payoffs gets its own row.'},
-  full:{n:'Full emergency fund',s:'3 to 6 months of bills',t:'Enough to cover the bills for a few months if your income stopped.'},
+  full:{n:'Full emergency fund',s:'3 to 6 months of bills',t:'Enough to cover the bills for 3 to 6 months if your income stopped.'},
   roth:{n:'Max your Roth IRA',s:'Fill it for the year',t:'Put in as much as the IRS allows for the year. The limit changes most years, and there are income rules, so check irs.gov.'},
   k401:{n:'Max your 401(k)',s:'Go past the match',t:'Raise what you put in until you reach the yearly limit. The limit is on irs.gov and changes most years.'},
   beyond:{n:'Invest beyond that',s:'Other accounts',t:'A regular investing account, or any other place you\u2019re growing money for later.'},
