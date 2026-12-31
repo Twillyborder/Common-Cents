@@ -2,7 +2,7 @@
    Bump CACHE whenever you change any file below, then run `node tests/stamp.js`, so installed copies update.
    A new version takes a little while to reach every Cloudflare server. SUMS says what each file should be, so a phone that asks
    in the middle of that waits for the rest instead of keeping some old files and some new ones. */
-const CACHE='sown-v102';
+const CACHE='sown-v103';
 const SHELL=[
   './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','sample.js','sample.css','coach-brain.js','coach.js','coach.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
@@ -13,7 +13,7 @@ const SHELL=[
 const SUMS={
   './':'1f9e50ebc194e323',
   'styles.css':'46fdd343020a5ce7',
-  'app.js':'9ca877036dbed869',
+  'app.js':'6eaa73be6bec8563',
   'premium.js':'aa890dfc9cadf824',
   'instant.js':'b0b6de2548733df4',
   'assets.js':'dfd52da1fc648cc6',
@@ -22,7 +22,7 @@ const SUMS={
   'credit.css':'b01a10d93370dbc0',
   'share.js':'e89192fef93b33dc',
   'fair.js':'2b5a58506e2bb7f1',
-  'secure.js':'a84cb6bbde935eda',
+  'secure.js':'8dee9b299812c88c',
   'progress.js':'28d27452dd4bda6e',
   'streak.js':'72c3026166fc00eb',
   'week.js':'1d61ca8852fadd8f',
