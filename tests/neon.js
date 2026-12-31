@@ -22,7 +22,7 @@ export function sampleDocs(){
 }
 
 export class Neon{
-  constructor(){this.users={};this.houses={};this.signedIn=null;this.inbox=[];this.settings=null;this.unknown=[]}
+  constructor(){this.users={};this.houses={};this.signedIn=null;this.inbox=[];this.settings=null;this.unknown=[];this.stamps=true;this.reads=0}
   addUser(id,name,email,password,ok=true){return this.users[email]={id,name,email,password,emailVerified:ok,createdAt:'2027-04-20T15:00:00Z'}}
   addHouse(id,owner,docs={}){return this.houses[id]={id,name:'My budget',owner,personal:true,code:'TESTCODE'+id,docs:new Map(Object.entries(docs).map(([k,data])=>[k,{data,updated_at:'t0'}]))}}
   saved(kind,test){return Object.values(this.houses).flatMap(h=>[...h.docs]).some(([k,r])=>k.startsWith(kind+'/')&&test(r.data))}
@@ -52,6 +52,7 @@ export class Neon{
       case'POST /rpc/ensure_personal_household':{
         const have=Object.values(this.houses).find(h=>h.owner===this.signedIn.id),h=have||this.addHouse('h'+this.signedIn.id,this.signedIn.id);
         return{body:[{pid:h.id,is_new:!have}]}}
+      case'POST /rpc/budget_stamp':{if(!this.stamps)return{status:404,body:{message:'Could not find the function'}};const h=this.houses[data.hid];return{body:h?JSON.stringify([...h.docs]):null}}
       case'GET /spend_keys':case'GET /bank_connections':case'GET /subscriptions':return{body:[]};
       case'GET /bank_inbox':return{body:this.inbox.filter(x=>x.status==='new')};
       case'PATCH /bank_inbox':this.inbox.forEach(x=>{if(q.get('id').includes('"'+x.id+'"'))x.status=data.status});return{status:204,body:null};
@@ -65,6 +66,7 @@ export class Neon{
       const docs=this.houses[is('household_id')].docs;
       const rows=[...docs].map(([k,r])=>({kind:k.slice(0,k.indexOf('/')),id:k.slice(k.indexOf('/')+1),...r}))
         .filter(r=>['kind','id','updated_at'].every(k=>!q.has(k)||r[k]===is(k)));
+      if(method==='GET'&&!q.has('id'))this.reads++;
       if(method==='GET')return{body:rows.slice(+q.get('offset')||0)};
       if(method==='PATCH'){rows.forEach(r=>docs.set(r.kind+'/'+r.id,{data:data.data,updated_at:data.updated_at}));return{body:rows.map(r=>({id:r.id}))}}
       if(method==='DELETE'){rows.forEach(r=>docs.delete(r.kind+'/'+r.id));return{status:200,body:null}}

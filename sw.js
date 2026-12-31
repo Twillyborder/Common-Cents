@@ -2,7 +2,7 @@
    Bump CACHE whenever you change any file below, then run `node tests/stamp.js`, so installed copies update.
    A new version takes a little while to reach every Cloudflare server. SUMS says what each file should be, so a phone that asks
    in the middle of that waits for the rest instead of keeping some old files and some new ones. */
-const CACHE='sown-v97';
+const CACHE='sown-v98';
 const SHELL=[
   './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','coach-brain.js','coach.js','coach.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
@@ -51,7 +51,7 @@ const SUMS={
   'config.js':'f7d0e1f2ba4f39d6',
   'move.js':'62856edddc139e19',
   'backend-loader.js':'c673f9d80e1c144c',
-  'backend-neon.js':'b9f7e8b973d2abfc',
+  'backend-neon.js':'b6a724b1e0e2be04',
   'manifest.json':'229aba0521e64a8d',
   'icons/icon.svg':'99c5ead4d080f376',
   'icons/icon-192.png':'a592535398cfeb21',

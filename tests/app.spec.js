@@ -8,7 +8,7 @@ const test=base.extend({
   neon:async({page},use)=>{
     const neon=new Neon(),errors=[],outside=[];
     page.on('pageerror',e=>errors.push(e.message));
-    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+    page.on('console',m=>{if(m.type()==='error'&&(neon.stamps||!/status of 404/.test(m.text())))errors.push(m.text())});
     await page.route(u=>u.hostname!=='localhost',r=>{
       const u=new URL(r.request().url());
       if(u.hostname.endsWith('.neon.invalid'))return neon.route(r);
@@ -310,6 +310,29 @@ test('someone with an account can sign in and see their budget',async({page,neon
   await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
   await submit.click();
   await expect(page.locator('#totline')).toContainText('$1,872.80');
+});
+
+/* someone else in the budget saves or deletes something while the app is open */
+const other=(neon,k,data)=>{const d=neon.houses.h1.docs;if(data)d.set(k,{data,updated_at:'t0'});else d.delete(k)};   // the time saved is no help: it comes from a phone's clock
+const dinner={id:'e9',name:'Their dinner',cents:10000,group:'spend',who:'a',date:'2027-04-19',created:1};
+test('an open budget is only downloaded again when something changed, and changes still show up',async({app:page,neon})=>{
+  await page.clock.runFor(12000);
+  const n=neon.reads;await page.clock.runFor(60000);
+  expect(neon.reads,'nothing changed, so nothing to download').toBe(n);
+  other(neon,'expense/e9',dinner);await page.clock.runFor(5000);
+  await expect(page.locator('#totline')).toContainText('$1,972.80');
+  other(neon,'expense/e9',{...dinner,cents:20000});await page.clock.runFor(5000);
+  await expect(page.locator('#totline')).toContainText('$2,072.80');
+  other(neon,'expense/e9');await page.clock.runFor(5000);
+  await expect(page.locator('#totline')).toContainText('$1,872.80');
+});
+test('changes still show up while the server has no change marks yet',async({page,neon})=>{
+  neon.stamps=false;
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');neon.addHouse('h1','u1',sampleDocs());
+  await page.addInitScript(()=>{localStorage.setItem('cc_neon_session','session_token=test');localStorage.setItem('cc-repseen:h1','2027-03')});
+  await page.goto('/');await expect(page.locator('#totline')).toContainText('$1,872.80');
+  await page.clock.runFor(9000);other(neon,'expense/e9',dinner);await page.clock.runFor(5000);
+  await expect(page.locator('#totline')).toContainText('$1,972.80');
 });
 
 /* bills that come due the day the app is opened */
