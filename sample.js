@@ -1,9 +1,13 @@
 /* Sample previews: what each tab looks like once it is being used, for people who haven't added anything yet.
    Made-up numbers only. They are drawn here and never put in the budget, so nothing is saved, counted, exported or shared.
    Each one goes away by itself when that part of the app has something real in it, or when Hide is tapped. */
-const SMLS='cc-nosample';
-const smOff=()=>{try{const v=JSON.parse(localStorage.getItem(SMLS)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
-function smHide(k){try{localStorage.setItem(SMLS,JSON.stringify([...new Set([...smOff(),k])]))}catch(e){}render();toast('Sample hidden',()=>{try{localStorage.setItem(SMLS,JSON.stringify(smOff().filter(x=>x!==k)))}catch(e){}render()})}
+/* kept for each account on its own, so hiding one never hides it for the next person to sign in on the same phone */
+const smKey=()=>'cc-nosample:'+(authUser?authUser.uid:'device');
+const smOff=(k=smKey())=>{try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+function smHide(s){
+  const k=smKey(),put=l=>{try{localStorage.setItem(k,JSON.stringify(l))}catch(e){}render()};
+  put([...new Set([...smOff(k),s])]);toast('Sample hidden',()=>put(smOff(k).filter(x=>x!==s)));
+}
 /* never while things are still loading: a sample must not flash up over a real budget */
 const smReady=()=>!DEMO&&!stillLoading()&&!(dbm&&dbm.stale&&dbm.stale())&&!(backend&&!localOnly()&&!activeHid);
 

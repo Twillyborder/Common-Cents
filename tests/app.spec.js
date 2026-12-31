@@ -1287,3 +1287,12 @@ test('a sample goes away when something real is added, or when it is hidden',asy
 test('a budget with things in it shows no samples',async({app:page})=>{
   for(const p of ['budget','calendar','cash','forecast','goals','payoffs','rank']){await page.evaluate(x=>go(x),p);await expect(page.locator('.sm')).toHaveCount(0)}
 });
+test('hiding a sample on one account leaves it there for another account on the same phone',async({page,neon})=>{
+  await blank(page,neon);const S=page.locator('.sm');
+  await tab(page,'Cash');await S.getByRole('button',{name:'Hide this sample'}).click();await expect(S).toHaveCount(0);
+  neon.addUser('u2','Sam','sam@example.com','correct-horse');
+  neon.addHouse('h2','u2',{'cfg/main':{people:[{id:'a',name:'Sam',income:0}],links:{u2:'a'},onboarded:true,personal:true,pFixed:50,pSpend:30,pSave:10,pInvest:10}});
+  const swap=async email=>{await page.evaluate(()=>backend.signOut());await expect(page.locator('#gate')).toBeVisible();await page.evaluate(e=>backend.signIn(e,'correct-horse'),email);await expect(page.locator('#gate')).toBeHidden();await tab(page,'Budget');await expect(S).toHaveAttribute('data-k','budget');await tab(page,'Cash')};
+  await swap('sam@example.com');await expect(S).toHaveAttribute('data-k','cash');
+  await swap('maya@example.com');await expect(S).toHaveCount(0);
+});

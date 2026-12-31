@@ -33,7 +33,7 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 ## Sample previews
 
-Until someone adds their own, each tab and section shows a framed preview marked **Sample** with made-up numbers, one line on what it does and a button for the first step (`sample.js`, `sample.css`). Before an income is set, the one on Budget takes the place of the rows of zeros. The numbers are only drawn on the page: never saved, counted, exported or shared. Each preview goes away by itself once that part has something real in it, or with **Hide**, which is remembered on that device. To change what one says, edit `SAMPLES` in `sample.js`.
+Until someone adds their own, each tab and section shows a framed preview marked **Sample** with made-up numbers, one line on what it does and a button for the first step (`sample.js`, `sample.css`). Before an income is set, the one on Budget takes the place of the rows of zeros. The numbers are only drawn on the page: never saved, counted, exported or shared. Each preview goes away by itself once that part has something real in it, or with **Hide**, which is remembered on that device for that account. To change what one says, edit `SAMPLES` in `sample.js`.
 
 ## The four buckets
 
