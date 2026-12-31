@@ -91,11 +91,11 @@ function syncNW(){
 }
 function renderShareNW(){
   let box=$('rk-share');if(!box){box=h('div',{id:'rk-share'});$('rk-nw').after(box)}
-  if(!nwPrivate()||!MINE.ready||solo()){box.replaceChildren(...(nwPrivate()?[h('div',{class:'hint',style:'margin-top:12px'},'Only you can see your age, assets and net worth.')]:[]));return}
+  if(!nwPrivate()||!MINE.ready||solo()){box.replaceChildren(...(nwPrivate()?[h('div',{class:'hint',style:'margin-top:12px'},'People you share a budget with can\u2019t see your age, assets and net worth unless you choose to show them.')]:[]));return}
   if(typingIn(box))return;
   const on=sharingNW(),who=othersIn(),i=h('input',{type:'checkbox',role:'switch',class:'sw',id:'nw-share',onchange:e=>{const v=e.target.checked;putSum(v?nwSum(nwPerson()):null);toast(v?who+' can now see your net worth':'Your net worth is private again')}});i.checked=on;
   box.replaceChildren(h('label',{class:'swrow',style:'margin-top:14px;padding-top:12px;border-top:1px solid var(--line)'},h('span',{},h('b',{},'Show my net worth to '+who),
-    h('small',{},on?'Everyone in this budget can see your age, what you own by type, what you owe and your net worth. Account names stay private.':'Off: only you can see your age, assets and net worth.')),i));
+    h('small',{},on?'Everyone in this budget can see your age, what you own by type, what you owe and your net worth. Account names stay private.':'Off: people in this budget can\u2019t see your age, assets and net worth.')),i));
 }
 /* stop showing your own numbers before you leave a budget or delete your account */
 async function unshareIn(hid){
@@ -399,7 +399,7 @@ function gatePhone(n){
     catch(e){err.textContent=(/fetch|network|load failed/i.test(e.message)?'No connection.':authMsg(e))+' Nothing was lost. Try again.';b.disabled=false}
   });
   showGate(h('h2',{},'Bring your budget with you?'),h('p',{class:'gmute'},'This phone has a budget from before you signed in: '+listOf(n)+'.'),
-    h('p',{class:'gmute'},own?'Add it to your account so it is saved and works on all your devices.':'Add it to your own private budget. Nobody else can see it there.'),err,b,
+    h('p',{class:'gmute'},own?'Add it to your account so it is saved and works on all your devices.':'Add it to your own budget, not the shared one you have open.'),err,b,
     gLink('Not now',()=>{store(phoneSkip(),1);hideGate();render()}));
 }
 function phoneNote(){
@@ -462,7 +462,7 @@ async function putMany(l){
 function offerCopy(){
   const x=state.cfg.handed;if(!x||!backend||localOnly()||!authUser||!$('gate').hidden)return false;
   const L=Object.values(state.expenses),n=[...(people()[0].income>0?['your income']:[]),...[[L.length,'expense'],[Object.keys(state.goals).length,'goal'],[Object.keys(state.payoffs).length,'payoff'],[bills().length,'repeating expense']].filter(q=>q[0]).map(q=>plural(...q))];
-  showGate(h('h2',{},'You have your own copy'),h('p',{class:'gmute'},'You\u2019re no longer in \u201c'+x.name+'\u201d.'+(n.length?' This new budget has '+listOf(n)+' from it.':' This is a new budget of your own.')+' Only you can see it.'),
+  showGate(h('h2',{},'You have your own copy'),h('p',{class:'gmute'},'You\u2019re no longer in \u201c'+x.name+'\u201d.'+(n.length?' This new budget has '+listOf(n)+' from it.':' This is a new budget of your own.')+' The people in that budget can\u2019t see it.'),
     L.some(e=>e.mine!==undefined)?h('p',{class:'gmute'},'For things you shared, only your part counts in your totals.'):null,
     bills().some(b=>b.off)?h('p',{class:'gmute'},'Repeating expenses you shared are switched off. You can turn on any you still pay under Fixed costs.'):null,
     gBtn('Open my budget',()=>{hideGate();setCfg({handed:null})}));

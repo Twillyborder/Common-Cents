@@ -87,7 +87,7 @@ const jrSoil=(c,stem)=>'<path d="M0 34C70 6 140 12 210 34C280 14 340 12 390 26V2
   +'<path d="M195 100C184 112 170 116 158 130M195 100C206 114 220 116 230 132M195 100V136" stroke="#d9b592" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="195" cy="98" r="15" fill="#f6c566"/>';
 
 /* ---------- the page, and the card on Plan ---------- */
-const jrWho=()=>CASH.key==='device'?'Saved on this device only.':'Only you can see your journey, even if you share a budget.';
+const jrWho=()=>CASH.key==='device'?'Saved on this device only.':'People you share a budget with can\u2019t see your journey.';
 let jrDrawn='';
 function renderJourney(){
   const card=$('journeycard'),box=$('p-journey');if(!card||!box)return;
@@ -213,7 +213,7 @@ function openJrPay(){
       ...J.map((e,i)=>h('div',{class:'jr-cmp'},h('div',{},h('b',{},e.n),h('small',{},[e.w,jrSpan(e)].filter(Boolean).join(' \u00b7 ')),V[i]&&by!=='all'&&jrSteps(e).length>1?h('small',{},(jrSteps(e).length-1)+(jrSteps(e).length===2?' raise':' raises')+(g(e)?', started at '+jrMoney(g(e),hour):'')):null),
         V[i]?h('b',{class:'jr-v'},by==='all'?jrAbout(V[i]):jrMoney(V[i],hour)):h('button',{type:'button',class:'link','aria-label':(jrHasPay(e)?'Add hours a week for ':'Add pay for ')+e.n,onclick:()=>{closeJr();openJr(e,'',jrHasPay(e)?'hours':'pay')}},!jrHasPay(e)?'Add pay':by==='all'&&jrYearly(e)?'Check dates':'Add hours'),
         V[i]?h('i',{'aria-hidden':'true'},h('i',{style:'width:'+Math.round(V[i]/top*100)+'%'})):null)),
-      h('div',{class:'hint'},'These come from the pay you typed in, before taxes'+(by==='all'?'. Totals are estimates: each pay counts for the months it lasted.':', and aren\u2019t adjusted for rising prices.')+' '+(CASH.key==='device'?'Saved on this device only.':'Only you can see this.'))].filter(Boolean));
+      h('div',{class:'hint'},'These come from the pay you typed in, before taxes'+(by==='all'?'. Totals are estimates: each pay counts for the months it lasted.':', and aren\u2019t adjusted for rising prices.')+' '+(CASH.key==='device'?'Saved on this device only.':'People you share a budget with can\u2019t see this.'))].filter(Boolean));
   };
   draw();
   jrOv=h('div',{class:'ov',style:'z-index:30',role:'dialog','aria-label':'Compare your pay',onclick:x=>{if(x.target===jrOv)closeJr()}},h('div',{class:'sheet'},

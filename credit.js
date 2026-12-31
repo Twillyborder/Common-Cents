@@ -81,12 +81,12 @@ function renderCredit(){
   const rem=h('input',{type:'checkbox',id:'cr-remind',onchange:e=>{const v=e.target.checked;changeCredit(o=>({...o,remind:v}))}});rem.checked=CS.remind;
   const shr=h('input',{type:'checkbox',id:'cr-share',onchange:e=>{shareScore(e.target.checked);toast(e.target.checked?'Your latest score now shows to '+othersIn():'Your score is private again');renderCredit()}});shr.checked=sharingScore();
   const hist=L.length?h('div',{class:'card'},h('label',{class:'pswitch',style:'border:0;padding-top:0'},rem,h('span',{},h('b',{},'Remind me each month'),h('small',{},'Shows a note on your Budget screen 30 days after your last score.'))),
-    authUser&&!solo()?h('label',{class:'pswitch'},shr,h('span',{},h('b',{},'Show my score to '+othersIn()),h('small',{},'Off: only you can see it. On: your latest score shows on your tab for everyone in this budget.'))):null,
+    authUser&&!solo()?h('label',{class:'pswitch'},shr,h('span',{},h('b',{},'Show my score to '+othersIn()),h('small',{},'Off: people in this budget can\u2019t see it. On: your latest score shows on your tab for everyone in this budget.'))):null,
     L.slice().reverse().map(e=>h('div',{class:'prow3'},h('span',{},h('b',{},String(e.s)),h('small',{},creditDay(e.d)+' \u00b7 '+e.b)),
       h('button',{type:'button',class:'ib','aria-label':'Delete score '+e.s+' from '+creditDay(e.d),onclick:async()=>{if(await changeCredit(v=>({...v,list:v.list.filter(o=>o.id!==e.id)})))toast('Score deleted',()=>changeCredit(v=>({...v,list:[...v.list,e]})))}},'\u2715')))):null;
   const rep=h('div',{class:'card'},h('b',{},'Check your reports too'),h('p',{class:'gmute',style:'margin:4px 0 8px'},'Look for accounts you don\u2019t recognize. You can get free reports from Equifax, Experian and TransUnion every week.'),
     h('a',{href:'https://www.annualcreditreport.com',target:'_blank',rel:'noopener noreferrer',class:'crlink'},'Open AnnualCreditReport.com'),
-    h('div',{class:'hint'},(sharingScore()&&!solo()?'People in this budget can see your latest score.':'Only you can see your scores, even if you share a budget.')+' Sown does not check your credit.'));
+    h('div',{class:'hint'},(sharingScore()&&!solo()?'People in this budget can see your latest score.':'People you share a budget with can\u2019t see your scores unless you choose to show your latest one.')+' Sown does not check your credit.'));
   box.replaceChildren(...[top,form,hist,rep].filter(Boolean));
 }
 const creditDay=x=>{const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
