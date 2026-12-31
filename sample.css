@@ -1,0 +1,13 @@
+/* Sample previews (sample.js). The dashed frame and the Sample label set them apart from anything real. */
+.sm{border:2px dashed var(--mute);border-radius:20px;padding:14px;margin:14px 0}
+.sm-top{display:flex;justify-content:space-between;align-items:center;margin:-8px 0 2px}.sm-top .link{min-height:44px;min-width:44px;text-align:right}
+.sm-pill{background:var(--ink);color:var(--bg);border-radius:99px;padding:3px 11px;font-size:13px;font-weight:700}
+.sm h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px}.sm>p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.sm>.addbtn{width:100%;margin-top:14px}
+.sm-pic{pointer-events:none;user-select:none;-webkit-user-select:none}.sm-pic .g{margin-bottom:8px}.sm-pic>:last-child{margin-bottom:0}
+.sm-pic .dh:first-child{margin-top:0}.sm-pic svg{max-width:100%}
+.sm-pic .jr-scene{margin:0;border-radius:14px}.sm-pic .jr-soil{height:110px}
+.sm-crop{height:400px;overflow:hidden;border-radius:14px;display:flex;flex-direction:column;justify-content:flex-end}.sm-crop .fd-scene{flex:none;margin:0;width:100%}
+body.sm-add .fab{display:none}.sm-pic .stats.two{grid-template-columns:1fr 1fr}
+/* the sample stands in for what would be all zeros */
+body.sm-budget #p-budget .tot,body.sm-budget #groups,body.sm-budget #incline,body.sm-budget #alert,body.sm-list #goals .empty,body.sm-list #payoffs .empty,body.sm-list #list .empty{display:none}

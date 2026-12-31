@@ -1247,3 +1247,43 @@ test('Share video sends a link where files cannot be shared',async({app:page})=>
   expect(text).toContain('http://localhost:8097/?new=1');
   expect(text).not.toContain('join=');
 });
+
+/* sample previews: what someone with nothing in the app sees */
+const blank=async(page,neon,docs={})=>{
+  neon.signedIn=neon.addUser('u1','Maya','maya@example.com','correct-horse');
+  neon.addHouse('h1','u1',{'cfg/main':{people:[{id:'a',name:'Maya',income:0}],links:{u1:'a'},onboarded:true,personal:true,pFixed:50,pSpend:30,pSave:10,pInvest:10},...docs});
+  await page.addInitScript(()=>localStorage.setItem('cc_neon_session','session_token=test'));
+  await page.goto('/');await expect(page.locator('#gate')).toBeHidden();await page.clock.runFor(3000);
+};
+test('an empty app shows a sample on every page, and none of it is saved',async({page,neon})=>{
+  await blank(page,neon);
+  const S=page.locator('.sm'),is=k=>expect(S).toHaveAttribute('data-k',k);
+  const before=JSON.stringify([...neon.houses.h1.docs.keys()]);
+  await is('budget');await expect(page.locator('#groups')).toBeHidden();
+  for(const [p,secs] of Object.entries({calendar:['expenses','reports'],cash:[],field:[],journey:[],forecast:[],goals:[],payoffs:[],rank:['assets','networth','trend','ranking','credit']})){
+    await page.evaluate(x=>go(x),p);await is(p);await expect(S.locator('.sm-pill')).toHaveText('Sample');
+    for(const s of secs){await page.locator('main:not([hidden]) .flowbar [data-s="'+s+'"]').click();await is(s)}
+  }
+  await page.clock.runFor(5000);
+  expect(JSON.stringify([...neon.houses.h1.docs.keys()])).toBe(before);
+});
+test('a sample goes away when something real is added, or when it is hidden',async({page,neon})=>{
+  await blank(page,neon);const S=page.locator('.sm');
+  await S.getByRole('button',{name:'Set my monthly income'}).click();
+  await page.getByRole('dialog',{name:'Edit income'}).getByRole('textbox').fill('3200');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(S).toHaveAttribute('data-k','log');await expect(page.locator('#groups')).toContainText('$1,600.00');
+  await S.getByRole('button',{name:'Add your first expense'}).click();
+  const add=page.getByRole('dialog',{name:'Quick add'});
+  await add.getByLabel('Amount').fill('4.75');await add.getByRole('button',{name:/^Spending/}).click();
+  await expect(S).toHaveCount(0);await expect(page.locator('#fab')).toBeVisible();
+  await tab(page,'Cash');await S.getByRole('button',{name:'Log my last shift'}).click();
+  await page.locator('#cash-amt').fill('85');await page.locator('.cashform [type=submit]').click();
+  await expect(page.locator('#cash-bal')).toHaveText('$85.00');await expect(S).toHaveCount(0);
+  await plan(page,'goals');await S.getByRole('button',{name:'Hide this sample'}).click();
+  await expect(S).toHaveCount(0);await expect(page.locator('#goals .empty')).toBeVisible();
+  await page.reload();await expect(page.locator('#goals .empty')).toBeVisible();await expect(S).toHaveCount(0);
+});
+test('a budget with things in it shows no samples',async({app:page})=>{
+  for(const p of ['budget','calendar','cash','forecast','goals','payoffs','rank']){await page.evaluate(x=>go(x),p);await expect(page.locator('.sm')).toHaveCount(0)}
+});

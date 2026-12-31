@@ -823,8 +823,10 @@ function showPage(p){
   if(typeof flowApply==='function')flowApply(page);
   if(typeof fabShow==='function')fabShow();
   try{renderScopeNote(ym(view))}catch(e){}
+  showSample();
   toTop();
 }
+const showSample=()=>{if(typeof renderSample==='function')try{renderSample()}catch(e){console.error(e)}};
 function go(p){if(location.hash!=='#'+p)location.hash=p;else showPage(p)}
 $('t-budget').onclick=()=>{flowSec.budget='overview';go('budget')};
 $('t-cal').onclick=()=>{flowSec.calendar=null;go('calendar')};
@@ -1640,7 +1642,7 @@ function renderAddons(){
   try{renderOther()}catch(e){console.error(e)}
   try{renderField()}catch(e){console.error(e)}
   try{renderJourney()}catch(e){console.error(e)}
-  renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderBillAsk();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);
+  renderGoalPick();renderGroupGuess();renderRepeat();renderTagPick();renderQuick();renderTags();renderData();renderIncome();renderFab();renderBillAsk();renderStreak();renderWeek();renderNudge();renderReminders();renderRepList();flowApply(page);showSample();
   clearTimeout(addTimer);addTimer=setTimeout(afterSettle,1800);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(addTimer);addTimer=setTimeout(afterSettle,800)}});
