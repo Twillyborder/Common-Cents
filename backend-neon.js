@@ -89,7 +89,7 @@ export async function createBackend(cfg){
   }
   async function api(path,opts={}){
     const t=await getJwt();
-    const {r,txt}=await timed(API+path,{...opts,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,...(opts.headers||{})}},path.startsWith('/rpc/')?60000:30000);
+    const {r,txt}=await timed(API+path,{...opts,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,...(opts.headers||{})}},path.startsWith('/rpc/')&&!path.endsWith('/budget_stamp')?60000:30000);
     if(r.status===401){jwt=null}
     let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
     if(!r.ok){const e=new Error((j&&(j.message||j.hint))||('Request failed ('+r.status+')'));e.status=r.status;throw e}
@@ -137,6 +137,15 @@ export async function createBackend(cfg){
       if(!Array.isArray(r))throw new Error('Could not read this budget. Trying again.');
       out.push(...r);if(r.length<N)return out}
   }
+  /* a short mark from the server that is different after any change (server/speed.sql). While it stays the same there is nothing to download.
+     Without that part on the server, the whole budget is read every time, as before. */
+  let noStamp=0;
+  async function stampOf(hid){
+    if(Date.now()<noStamp)return null;
+    try{return await api('/rpc/budget_stamp',{method:'POST',body:JSON.stringify({hid})})}
+    catch(e){if([400,404,405,406].includes(e.status)&&!/not ready/i.test(e.message)){noStamp=Date.now()+6e5;return null}throw e}
+  }
+  const FULL_MS=5*6e4;   // read everything this often anyway
   let focus=null;   // the budget on screen; others are checked less often
 
   /* ----- one shared poller per budget ----- */
@@ -162,7 +171,11 @@ export async function createBackend(cfg){
     p.refresh=async()=>{
       if(p.busy)return;p.busy=true;let again=false;
       try{
-        const w=p.writes,rows=await allRows(hid);
+        const w=p.writes;
+        // the mark is read before the budget, so a change in between is picked up next time, never missed
+        const stamp=p.loaded?await stampOf(hid):null;
+        if(stamp&&stamp===p.stamp&&w===p.writes&&Date.now()-p.fullAt<FULL_MS)return;
+        const rows=await allRows(hid);
         const map={};rows.forEach(r=>{map[r.kind+'/'+r.id]=r.data});
         // An existing budget always has settings. An answer without them is a server hiccup, never an empty budget.
         if(!map['cfg/main']&&!brandNew.has(hid)){
@@ -170,7 +183,7 @@ export async function createBackend(cfg){
           if((p.server&&p.server['cfg/main'])||p.blank<6){again=p.blank<6;throw new Error('Could not read this budget. Trying again.')}
         }else p.blank=0;
         if(w!==p.writes){again=true;return}   // something was saved while this was loading: ask again
-        p.loaded=true;
+        p.loaded=true;p.stamp=stamp;p.fullAt=Date.now();
         const sig=JSON.stringify(rows.map(r=>[r.kind,r.id,r.data]).sort());
         const first=!p.fresh;p.fresh=true;
         if(first||sig!==p.sig){p.server=map;p.sig=sig;p.show();p.stash();p.gotFresh();p.notify()}
