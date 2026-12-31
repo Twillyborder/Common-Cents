@@ -200,8 +200,8 @@ const sendInvite=(code,btn)=>sendText('Join my budget','Join my budget on Sown. 
 const appLink=()=>location.origin+location.pathname+'?new=1';
 const sendApp=btn=>sendText('Sown','I use Sown to budget. Create your own free account here:\n'+appLink()+'\n\nTip: on iPhone, open it in Safari, then tap Share and Add to Home Screen.',appLink(),btn);
 function shareAppBox(){
-  const b=gBtn('Send the app',()=>sendApp(b),'txtb gwide');
-  return[h('div',{class:'appbox'},h('div',{class:'lbl'},'Share the app'),h('div',{class:'hint'},'Send Sown to anyone. They make their own account and their own private budget. This link never gives access to yours.'),b)];
+  const b=gBtn('Send the app',()=>sendApp(b),'txtb gwide'),v=gBtn('Share the how-to video',()=>shareHow(v),'txtb gwide');v.style.marginTop='8px';
+  return[h('div',{class:'appbox'},h('div',{class:'lbl'},'Share the app'),h('div',{class:'hint'},'Send Sown to anyone. They make their own account and their own private budget. This link never gives access to yours.'),b,v)];
 }
 async function sendText(title,msg,plain,btn){
   const was=btn.textContent;
@@ -325,9 +325,33 @@ function askDelete(){
   },h('div',{},h('label',{class:'pswitch'},sure,h('span',{},h('b',{},'I understand this is permanent'))),pw));
 }
 
+/* Sends the video itself, so it plays right in the message. Where a file can't be shared, sends a link to it.
+   It is only downloaded when asked for. If that took so long that the phone wants a new tap, the button says so. */
+const HOWTO='how-it-works.mp4';
+let howFile=null;
+async function shareHow(btn){
+  const was=btn.dataset.was||(btn.dataset.was=btn.textContent),say=(t,off)=>{btn.textContent=t;btn.disabled=!!off};
+  const url=new URL(HOWTO,location.origin+location.pathname).href;
+  const link=()=>{say(was);return sendText('How Sown works','See how Sown works:\n'+url+'\n\nCreate your own free account here:\n'+appLink(),url,btn)};
+  const asFile=b=>new File(b,'How Sown works.mp4',{type:'video/mp4'});
+  if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[asFile(['x'])]}))return link();
+  if(!howFile){
+    say('Getting the video\u2026',true);
+    try{const r=await fetch(HOWTO);if(!r.ok)throw new Error(r.status);howFile=asFile([await r.blob()])}catch(e){return btn.isConnected?link():say(was)}
+    if(!btn.isConnected)return say(was);
+  }
+  say(was,true);
+  try{await navigator.share({files:[howFile]});say(was)}
+  catch(e){
+    if(e&&e.name==='AbortError')return say(was);
+    if(e&&e.name==='NotAllowedError')return say('Ready. Tap to share');
+    return link();
+  }
+}
 function watchHow(){
-  const v=h('video',{src:'how-it-works.mp4',controls:'',playsinline:'',preload:'metadata','aria-label':'How Sown works'}),close=()=>{v.pause();ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape')close()};
-  const ov=h('div',{class:'ov vidbox',style:'z-index:45',role:'dialog','aria-label':'How Sown works',onclick:e=>{if(e.target===ov)close()}},h('div',{},h('button',{type:'button',class:'txtb',onclick:close},'Close'),v));
+  const v=h('video',{src:HOWTO,controls:'',playsinline:'',preload:'metadata','aria-label':'How Sown works'}),close=()=>{v.pause();ov.remove();removeEventListener('keydown',key)},key=e=>{if(e.key==='Escape')close()};
+  const share=h('button',{type:'button',class:'txtb',onclick:()=>{v.pause();shareHow(share)}},'Share video');
+  const ov=h('div',{class:'ov vidbox',style:'z-index:45',role:'dialog','aria-label':'How Sown works',onclick:e=>{if(e.target===ov)close()}},h('div',{},h('div',{class:'vidtop'},share,h('button',{type:'button',class:'txtb',onclick:close},'Close')),v));
   addEventListener('keydown',key);document.body.append(ov);v.play().catch(()=>{});
 }
 

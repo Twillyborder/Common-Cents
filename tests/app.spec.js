@@ -2,6 +2,7 @@
    Any error in the page fails the check, even if everything on screen looks right. */
 import {test as base,expect} from '@playwright/test';
 import {Neon,NOW,sampleDocs} from './neon.js';
+import {statSync} from 'node:fs';
 
 const test=base.extend({
   neon:async({page},use)=>{
@@ -1187,4 +1188,39 @@ test('the coach asks before it listens, talks back, can be muted, and falls back
   await expect(c).toContainText('Tap the microphone on your keyboard');expect(await live()).toBe(0);
   await c.getByRole('button',{name:'Talk instead'}).click();expect(await live()).toBe(1);
   await c.getByRole('button',{name:'End'}).click();await expect(c).toHaveCount(0);expect(await live()).toBe(0);
+});
+
+/* sharing the how-to video: the browser's share sheet is replaced with one that writes down what it was given */
+const openHow=async(page,mode)=>{
+  await page.evaluate(mode=>{
+    window.shared=[];let first=true;
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>mode!=='nofiles'});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{
+      if(mode==='slow'&&first){first=false;throw new DOMException('tap again','NotAllowedError')}
+      window.shared.push(d.files?{name:d.files[0].name,type:d.files[0].type,size:d.files[0].size}:d);
+    }});
+    watchHow();
+  },mode);
+  return page.locator('.vidbox').getByRole('button').first();
+};
+test('Share video sends the video itself, and Close still works',async({app:page})=>{
+  const b=await openHow(page,'files');await expect(b).toHaveText('Share video');await b.click();
+  await expect.poll(()=>page.evaluate(()=>window.shared)).toEqual([{name:'How Sown works.mp4',type:'video/mp4',size:statSync(new URL('../how-it-works.mp4',import.meta.url)).size}]);
+  await expect(b).toBeEnabled();await expect(b).toHaveText('Share video');
+  await page.locator('.vidbox').getByRole('button',{name:'Close'}).click();
+  await expect(page.locator('.vidbox')).toHaveCount(0);
+});
+test('Share video asks for one more tap when the download took too long',async({app:page})=>{
+  const b=await openHow(page,'slow');await b.click();
+  await expect(b).toHaveText('Ready. Tap to share');await b.click();
+  await expect.poll(()=>page.evaluate(()=>window.shared.length)).toBe(1);
+  await expect(b).toHaveText('Share video');
+});
+test('Share video sends a link where files cannot be shared',async({app:page})=>{
+  const b=await openHow(page,'nofiles');await b.click();
+  await expect.poll(()=>page.evaluate(()=>window.shared.length)).toBe(1);
+  const text=await page.evaluate(()=>window.shared[0].text);
+  expect(text).toContain('http://localhost:8097/how-it-works.mp4');
+  expect(text).toContain('http://localhost:8097/?new=1');
+  expect(text).not.toContain('join=');
 });
