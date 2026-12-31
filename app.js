@@ -1067,7 +1067,7 @@ function gateAuth(mode,msg){
   const had=phoneWaiting();if(had)kids.splice(2,0,had);
   if(up)kids.splice(had?4:3,0,h('p',{class:'gmute',style:'font-size:12px;margin:8px 0 0'},'By creating an account you agree to the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy Policy'),'.'));
   kids.push(inv?h('div',{style:'margin-top:12px'},gBtn(up?'I already have an account':'Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')):h('div',{style:'margin-top:12px'},gBtn(up?'Already have an account? Sign in':'New here? Create an account',()=>gateAuth(up?'in':'up'),'txtb gwide')));
-  kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted and never sold. See how we protect your data'));
+  kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted. We don\u2019t sell your data. See how we protect it'));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   showGate(...kids);
 }

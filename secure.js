@@ -6,8 +6,8 @@ const SAFE_FACTS=[
   ['🔑','Your password stays secret','Only a scrambled version is stored. Nobody at Sown can read it, and we will never ask you for it.'],
   ['🏦','No bank logins','Sown doesn\u2019t ask for your bank password, card number or Social Security number.'],
   ['🗝️','Lock it if you like','You can lock your own budget, so the person who runs Sown can\u2019t read what\u2019s in it from our database. You keep the recovery code. It\u2019s in Settings, under Privacy & security.'],
-  ['🚫','Never sold','We don\u2019t sell your data.'],
-  ['📚','Your records are yours to keep','Everything you log stays for as long as you have an account. We never delete it because it\u2019s old.'],
+  ['🚫','Not sold','We don\u2019t sell your data.'],
+  ['📚','Your records are yours to keep','We keep your records while you have an account, unless you delete them.'],
   ['↩️','Undo for mistakes','If you change or delete an entry, the old version is kept for 90 days in case it was a mistake.']
 ];
 const factList=()=>h('div',{class:'safelist'},...SAFE_FACTS.map(([i,t,d])=>h('div',{class:'saferow'},h('span',{'aria-hidden':'true'},i),h('div',{},h('b',{},t),h('span',{},d)))));
