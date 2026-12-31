@@ -46,6 +46,7 @@ function shareScore(on){
 const creditDue=()=>{const l=CS.list[CS.list.length-1];return !!l&&CS.remind&&daysOld(l.d)>=30};
 
 function renderCredit(){
+  queueMicrotask(showSample);
   loadCredit();
   renderCreditNudge();
   let box=$('creditcard');

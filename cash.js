@@ -96,6 +96,7 @@ function cashRow(e){
       h('button',{type:'button',class:'ib','aria-label':'Delete '+k[2]+' '+fmt(Math.abs(e.cents)),onclick:()=>dropCash(e)},'\u2715'));
 }
 function renderCash(){
+  queueMicrotask(showSample);                                          // after this page is drawn, whichever way it ends
   loadCash();drawCashCal();renderJourney();
   const box=$('p-cash');if(!box||page!=='cash')return;
   if(!CASH.ready){box.replaceChildren(h('div',{class:'card'},h('div',{class:'hint'},'Loading your cash log\u2026')));return}

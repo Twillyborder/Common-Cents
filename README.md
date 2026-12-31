@@ -31,6 +31,10 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 - First-run setup guides new users through income, split and a first expense.
 - Password reset by email, and a Privacy Policy page (`privacy.html`).
 
+## Sample previews
+
+Until someone adds their own, each tab and section shows a framed preview marked **Sample** with made-up numbers, one line on what it does and a button for the first step (`sample.js`, `sample.css`). Before an income is set, the one on Budget takes the place of the rows of zeros. The numbers are only drawn on the page: never saved, counted, exported or shared. Each preview goes away by itself once that part has something real in it, or with **Hide**, which is remembered on that device. To change what one says, edit `SAMPLES` in `sample.js`.
+
 ## The four buckets
 
 Fixed costs, Spending, Savings and Investing. Groceries, gas, medicine and other monthly basics count as Fixed costs: older entries stored as `spend` that read as one are counted there by `grp()` in `streak.js`. Anyone can move an item with **Move to Fixed costs** or **Move to Spending**. The info button on each bucket explains what goes there.
