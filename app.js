@@ -873,7 +873,7 @@ function renderSetHub(){
   let who=$('setwho');if(!who){who=h('div',{id:'setwho',style:'background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:14px 0'});$('sethub').after(who)}
   who.hidden=!budgetsAvailable();
   if(!who.hidden)who.replaceChildren(h('div',{style:'font-size:14px;overflow-wrap:anywhere;margin-bottom:10px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
-    h('button',{type:'button',class:'txtb gwide',onclick:()=>{$('settings').hidden=true;backend.signOut()}},'Sign out or switch accounts'));
+    h('button',{type:'button',class:'txtb gwide',onclick:signOutAsk},'Sign out or switch accounts'));
 }
 function setSec(k){
   const st=$('settings'),sec=SECS.find(s=>s.k===k&&secOn(s));
@@ -1094,7 +1094,7 @@ function gateConfirm(email,opt={}){
   }},code,err,go_);
   const other=async()=>{clearInterval(t);if(authUser)await backend.undoSignUp();gateAuth('up')};
   showGate(h('h2',{},'Confirm your email'),note,form,again,opt.later?gLink('Not now',()=>{clearInterval(t);hideGate()}):gLink('Use a different email',other),
-    opt.later?h('p',{class:'gmute',style:'font-size:12px'},'Not your address? Write to '+SUPPORT+' and we will help.'):authUser?gLink('Sign out',()=>backend.signOut()):gLink('Back to sign in',()=>gateAuth('in')));
+    opt.later?h('p',{class:'gmute',style:'font-size:12px'},'Not your address? Write to '+SUPPORT+' and we will help.'):authUser?gLink('Sign out',signOutAsk):gLink('Back to sign in',()=>gateAuth('in')));
   if(justSent===email.toLowerCase())wait();else send();
   justSent='';
 }
@@ -1128,7 +1128,7 @@ function gateWelcome(){
     h('p',{class:'gmute'},'Enter the code from the person you budget with. You\u2019ll both see and edit the same budget.'),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'Their code'),code,jerr,join),
     h('div',{class:'gcard'},h('div',{class:'lbl'},'Or keep something separate'),bname,cerr,create),
-    canCancel?gLink('Cancel',hideGate):gLink('Sign out',()=>backend.signOut()));
+    canCancel?gLink('Cancel',hideGate):gLink('Sign out',signOutAsk));
 }
 
 function gateChoose(){
@@ -1139,7 +1139,7 @@ function gateChoose(){
       h('b',{},x.name),h('span',{class:'gmute'},x.count+(x.count===1?' person':' people'))))),
     gBtn('+ Create or join another',gateWelcome,'txtb gwide'),
     canCancel?gLink('Cancel',hideGate):null,
-    gLink('Sign out',()=>backend.signOut()));
+    gLink('Sign out',signOutAsk));
 }
 
 function autoAddMe(){
@@ -1247,7 +1247,7 @@ function bootstrapPersonal(){
   showGate(h('h2',{},'Setting up your budget\u2026'),h('p',{class:'gmute'},'Just a moment.'));
   createPersonal().then(id=>{askCode=madeNew;switchTo(id);bootstrapping=false})
     .catch(e=>{bootstrapping=false;
-      showGate(h('h2',{},'Could not set up'),h('p',{class:'err'},authMsg(e)),gBtn('Try again',bootstrapPersonal),gLink('Sign out',()=>backend.signOut()))});
+      showGate(h('h2',{},'Could not set up'),h('p',{class:'err'},authMsg(e)),gBtn('Try again',bootstrapPersonal),gLink('Sign out',signOutAsk))});
 }
 function enterHousehold(hid){
   teardownHouse();
@@ -1298,7 +1298,7 @@ function startHouseholds(){
         pendingHid=j;                       // the code, until the server answers with the budget it opens
         (list.length?Promise.resolve():createPersonal()).then(()=>backend.joinHousehold(authUser.uid,j))
           .then(id=>{store('cc-ask',id);if(pendingHid===j)pendingHid=id;if(homeOf())linkHome(id,0);if(houseList.some(x=>x.id===id))resolveHousehold()})
-          .catch(e=>{if(pendingHid===j)pendingHid=null;if(/no budget found/i.test(e.message))badInvite=true;else try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
+          .catch(e=>{if(pendingHid===j)pendingHid=null;if(/no budget found|locked by its owner/i.test(e.message))badInvite=true;else try{localStorage.setItem('cc-join',j)}catch(x){}resolveHousehold()});
         return;
       }
       resolveHousehold();
@@ -1321,9 +1321,9 @@ function renderAccount(){
   cbtn.style.width='100%';
   box.replaceChildren(...[phoneNote(),
     L('Share this budget'),
-    h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},code?fmtCode(code):'\u2026')),cbtn,
+    ...(backend.lockCode&&backend.lockCode(activeHid)?[h('div',{class:'hint'},'This budget is locked, so nobody else can join it. To share it, turn off the lock in Settings, Privacy & security. Or start a separate budget to share.')]:[h('div',{class:'invite'},h('span',{class:'lbl'},own?'Your code':'Code for this budget'),h('code',{},code?fmtCode(code):'\u2026')),cbtn,
     isOwner(activeHid)?gBtn('Get a new code',()=>askNewCode(activeHid),'link'):null,
-    h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Nobody can get in without it, so share it only with people you trust.'),
+    h('div',{class:'hint',style:'margin-top:8px'},'Whoever joins with this code sees and edits this same budget, live. Nobody can get in without it, so share it only with people you trust.')]),
     whoBox(activeHid)||(on.length>1?h('div',{style:'font-size:14px;margin-top:8px'},'Using this budget: ',h('b',{},listOf(on))):null),
     h('div',{style:'font-size:14px;margin-top:12px'},'Signed in as ',h('b',{},authUser.email||authUser.name)),
     unconfirmed(authUser)?h('div',{class:'notice',style:'margin-top:10px'},'This email isn\u2019t confirmed yet. Confirm it so you can always get back in. ',h('button',{type:'button',class:'link',onclick:()=>{$('settings').hidden=true;gateConfirm(authUser.email,{later:true})}},'Confirm my email')):null,
@@ -1331,7 +1331,7 @@ function renderAccount(){
       gBtn('Enter someone\u2019s code',gateWelcome,'txtb'),
       isShared()?gBtn('Bring in my own expenses',async e=>{const b=e.currentTarget;b.disabled=true;try{const n=await bringMine();toast(n?'Added from your own budget':'Everything is already here')}catch(x){fail()}b.disabled=false},'txtb'):null,
       own?null:gBtn('Leave budget',()=>{const x=houseList.find(x=>x.id===activeHid);if(x)leaveSheet(x)},'link'),
-      gBtn('Sign out',()=>{$('settings').hidden=true;backend.signOut()},'link')),...shareAppBox()].filter(Boolean));
+      gBtn('Sign out',signOutAsk,'link')),...shareAppBox()].filter(Boolean));
 }
 
 function render(){try{watchMine()}catch(e){console.error(e)}renderMain();try{renderGame()}catch(e){console.error(e)}try{renderAddons()}catch(e){console.error(e)}}
@@ -2070,6 +2070,7 @@ async function init(){
     showGate(h('h2',{},'Can\u2019t connect'),h('p',{class:'gmute'},'Check your internet and try again. Nothing you saved is lost.'),gBtn('Try again',()=>location.reload()));return;
   }
   if(backend.onSync)backend.onSync(setStatus);
+  if(backend.onLock)backend.onLock(gateLocked);
   backend.onAuth(u=>{
     const was=authUser;authUser=u;setTimeout(()=>{if(authUser===u&&typeof premiumAuth==='function'&&typeof instantAuth==='function')premiumAuth(u)},u?600:0);   // the budget loads first; instant.js catches up if it wasn't ready
     if(!u){held=false;

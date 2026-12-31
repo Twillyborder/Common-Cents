@@ -22,7 +22,7 @@ export function sampleDocs(){
 }
 
 export class Neon{
-  constructor(){this.users={};this.houses={};this.signedIn=null;this.inbox=[];this.settings=null;this.unknown=[];this.stamps=true;this.reads=0}
+  constructor(){this.users={};this.houses={};this.signedIn=null;this.inbox=[];this.settings=null;this.unknown=[];this.stamps=true;this.reads=0;this.sent=[]}
   addUser(id,name,email,password,ok=true){return this.users[email]={id,name,email,password,emailVerified:ok,createdAt:'2027-04-20T15:00:00Z'}}
   addHouse(id,owner,docs={}){return this.houses[id]={id,name:'My budget',owner,personal:true,code:'TESTCODE'+id,docs:new Map(Object.entries(docs).map(([k,data])=>[k,{data,updated_at:'t0'}]))}}
   saved(kind,test){return Object.values(this.houses).flatMap(h=>[...h.docs]).some(([k,r])=>k.startsWith(kind+'/')&&test(r.data))}
@@ -47,12 +47,19 @@ export class Neon{
       case'POST /email-otp/send-verification-otp':return{body:{success:true}};
       case'POST /email-otp/verify-email':if(data.otp!=='123456')return{status:400,body:{message:'Invalid code'}};this.users[data.email].emailVerified=true;return inn(this.users[data.email]);
       case'POST /sign-out':this.signedIn=null;return{body:{success:true}};
-      case'GET /households':return{body:Object.values(this.houses).filter(h=>h.owner===this.signedIn.id).map(({docs,...h})=>h)};
+      case'GET /households':return{body:Object.values(this.houses).filter(h=>h.owner===this.signedIn.id).map(({docs,locked,...h})=>h)};
       case'GET /members':return{body:Object.values(this.houses).map(h=>({household_id:h.id,user_id:h.owner}))};
       case'POST /rpc/ensure_personal_household':{
         const have=Object.values(this.houses).find(h=>h.owner===this.signedIn.id),h=have||this.addHouse('h'+this.signedIn.id,this.signedIn.id);
         return{body:[{pid:h.id,is_new:!have}]}}
       case'POST /rpc/budget_stamp':{if(!this.stamps)return{status:404,body:{message:'Could not find the function'}};const h=this.houses[data.hid];return{body:h?JSON.stringify([...h.docs]):null}}
+      case'POST /rpc/set_lock':{
+        const h=this.houses[data.hid],bad=m=>({status:400,body:{message:m}});this.sent.push(JSON.stringify(data.rows));
+        if(data.stamp!==JSON.stringify([...h.docs]))return bad('Something was saved at the same moment. Nothing was changed. Try again.');
+        if(data.rows.length!==h.docs.size||data.rows.some(r=>!!r.data.enc!==data.turn_on))return bad('Nothing was changed: part of the budget was missing');
+        data.rows.forEach(r=>h.docs.set(r.kind+'/'+r.id,{data:r.data,updated_at:'lock'}));h.locked=data.turn_on;return{body:true}}
+      case'POST /rpc/delete_household':delete this.houses[data.code];return{body:null};
+      case'POST /request-password-reset':return{body:{status:true}};
       case'GET /spend_keys':case'GET /bank_connections':case'GET /subscriptions':return{body:[]};
       case'GET /bank_inbox':return{body:this.inbox.filter(x=>x.status==='new')};
       case'PATCH /bank_inbox':this.inbox.forEach(x=>{if(q.get('id').includes('"'+x.id+'"'))x.status=data.status});return{status:204,body:null};
@@ -60,6 +67,11 @@ export class Neon{
       case'POST /bank_settings':this.settings={household_id:null,auto_log:false,rules:{},...this.settings,...data};return{status:201,body:null};
     }
     if(url.pathname.endsWith('/docs')){
+      if(data){
+        this.sent.push(JSON.stringify(data));
+        const h=this.houses[data.household_id||data[0]?.household_id||is('household_id')];   // the same rule as docs_lock() in server/lock.sql
+        if([data].flat().some(r=>!!r.data.enc!==!!h.locked))return{status:400,body:{message:'blocked: this budget is '+(h.locked?'':'not ')+'locked'}};
+      }
       if(method==='POST'){
         for(const r of [data].flat())this.houses[r.household_id].docs.set(r.kind+'/'+r.id,{data:r.data,updated_at:r.updated_at});
         return{status:201,body:null}}

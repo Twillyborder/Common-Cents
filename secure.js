@@ -5,6 +5,7 @@ const SAFE_FACTS=[
   ['🙋','Private to your account','The database checks every request, so an account can only reach budgets it belongs to. Other people need your invite code.'],
   ['🔑','Your password stays secret','Only a scrambled version is stored. Nobody at Sown can read it, and we will never ask you for it.'],
   ['🏦','No bank logins','Sown doesn\u2019t ask for your bank password, card number or Social Security number.'],
+  ['🗝️','Lock it if you like','You can lock your own budget, so that nobody at Sown can read it. You keep the only recovery code. It\u2019s in Settings, under Privacy & security.'],
   ['🚫','Never sold','We don\u2019t sell your data.'],
   ['📚','Your records are yours to keep','Everything you log stays for as long as you have an account. We never delete it because it\u2019s old.'],
   ['↩️','Undo for mistakes','If you change or delete an entry, the old version is kept for 90 days in case it was a mistake.']
@@ -12,11 +13,12 @@ const SAFE_FACTS=[
 const factList=()=>h('div',{class:'safelist'},...SAFE_FACTS.map(([i,t,d])=>h('div',{class:'saferow'},h('span',{'aria-hidden':'true'},i),h('div',{},h('b',{},t),h('span',{},d)))));
 function renderSafe(){
   let box=$('safecard');if(!box){box=h('div',{class:'card',id:'safecard'});$('datacard').after(box)}
-  const on=!!(authUser&&backend&&!localOnly()),key=on?authUser.uid:'-';
+  const on=!!(authUser&&backend&&!localOnly()),key=on?authUser.uid+lockMark():'-';
   if(box.firstChild&&box.dataset.u===key)return;box.dataset.u=key;
   const btn=(t,f)=>h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:f},t);
   box.replaceChildren(...[h('div',{class:'lbl'},'How your data is protected'),
     on?factList():h('div',{class:'hint',style:'margin:8px 0 12px'},'You\u2019re using Sown without an account, so your budget is saved only on this device. It isn\u2019t backed up, and anyone who can unlock this device can see it.'),
+    on?lockBox():null,
     on?h('div',{class:'lbl',style:'margin:18px 0 8px'},'Your controls'):null,
     on?btn('Change my password',askPassword):null,
     on?btn('Sign out my other devices',askOthers):null,
@@ -24,7 +26,7 @@ function renderSafe(){
     on?btn('Delete my account',askDelete):null,
     h('a',{class:'txtb gwide helplink',href:'privacy.html'},'Privacy Policy'),h('div',{style:'height:8px'}),
     h('a',{class:'txtb gwide helplink',href:'mailto:'+SUPPORT+'?subject='+encodeURIComponent('Security concern')},'Report a security problem'),
-    h('div',{class:'hint',style:'margin-top:12px'},'No app can promise perfect security. The person who runs Sown can reach the database to keep it working. Use a strong password you don\u2019t use anywhere else, and only share invite codes with people you trust.')].filter(Boolean));
+    h('div',{class:'hint',style:'margin-top:12px'},'No app can promise perfect security. '+(on&&lockMark()==='|on'?'The person who runs Sown can reach the database, but can\u2019t read a locked budget there. ':'The person who runs Sown can reach the database to keep it working. ')+'Use a strong password you don\u2019t use anywhere else, and only share invite codes with people you trust.')].filter(Boolean));
 }
 function askPassword(){
   const f=(p,a)=>h('input',{type:'password',placeholder:p,autocomplete:a,'aria-label':p,style:'margin-bottom:8px'}),was=f('Current password','current-password'),now=f('New password (8+ characters)','new-password'),again=f('New password again','new-password');
