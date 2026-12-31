@@ -30,7 +30,7 @@ function openCoach(){
   if(!coGet(CO_TALK)&&CO_SR)co.mode='ask';
   co.body=h('div',{class:'co-body'});co.foot=h('div',{class:'co-foot'});
   co.el=h('div',{class:'ov co',role:'dialog','aria-modal':'true','aria-label':'Money coach'},
-    h('div',{class:'co-box'},h('div',{class:'co-top'},h('button',{type:'button',class:'ib','aria-label':'Close the coach',onclick:closeCoach},'\u2039'),h('div',{},h('h2',{},'Money coach'),h('small',{},'Test version. Only you can see this.'))),co.body,co.foot));
+    h('div',{class:'co-box'},h('div',{class:'co-top'},h('button',{type:'button',class:'ib','aria-label':'Close the coach',onclick:closeCoach},'\u2039'),h('div',{},h('h2',{},'Money coach'),h('small',{},'Test version. People you share a budget with can\u2019t see this chat.'))),co.body,co.foot));
   document.body.append(co.el);addEventListener('keydown',coKey);document.addEventListener('visibilitychange',coAway);
   if(window.visualViewport)visualViewport.addEventListener('resize',coFit);coFit();coDraw();
   if(co.mode==='voice')coListen();

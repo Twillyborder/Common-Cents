@@ -54,7 +54,7 @@ function renderAssets(){
     }),
     h('button',{type:'button',class:'addbtn',style:'width:100%;margin-top:12px',onclick:pickType},'Add an asset'),
     (goalsSaved>0&&!list.some(a=>a.id==='goals'))?h('button',{type:'button',class:'txtb gwide',style:'margin-top:8px',onclick:()=>saveAssets([...copyAssets(),{id:'goals',type:'cash',name:'Saved toward goals',amt:cents2(goalsSaved),at:ymd(new Date())}])},'Add my goal savings ('+money0(goalsSaved)+')'):null,
-    h('div',{class:'hint',style:'margin-top:10px'},'What you owe is tracked in Plan \u203a Payoffs and subtracted for you. '+(!nwPrivate()?'':sharingNW()&&!solo()?othersIn()+' can see your totals. You can turn that off under Net worth.':'Only you can see your assets and net worth.')+(priced?' Prices can be delayed and are not investment advice.':''))
+    h('div',{class:'hint',style:'margin-top:10px'},'What you owe is tracked in Plan \u203a Payoffs and subtracted for you. '+(!nwPrivate()?'':sharingNW()&&!solo()?othersIn()+' can see your totals. You can turn that off under Net worth.':'People you share a budget with can\u2019t see your assets and net worth unless you choose to show them.')+(priced?' Prices can be delayed and are not investment advice.':''))
   ].filter(Boolean));
 }
 /* breakdown under the net worth total */

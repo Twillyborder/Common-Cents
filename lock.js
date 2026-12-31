@@ -9,9 +9,9 @@ function lockBox(){
   const x=lockHome();if(!x)return null;
   const btn=(t,f)=>h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:f},t),hint=t=>h('div',{class:'hint',style:'margin-bottom:10px'},t);
   const head=h('div',{class:'lbl',style:'margin:18px 0 8px'},'Lock my budget');
-  if(backend.lockCode(x.id))return h('div',{id:'lockbox'},head,hint('Locked. Your own budget is scrambled on your phone, so nobody at Sown can read it. A new phone needs your recovery code.'),btn('Show my recovery code',lockShow),btn('Turn off the lock',askUnlock));
+  if(backend.lockCode(x.id))return h('div',{id:'lockbox'},head,hint('Locked. Your own budget is scrambled on your phone, so the person who runs Sown can\u2019t read what\u2019s in it from our database. A new phone needs your recovery code.'),btn('Show my recovery code',lockShow),btn('Turn off the lock',askUnlock));
   if(x.count>1)return h('div',{id:'lockbox'},head,hint('The lock works for a budget with only you in it. Yours has other people in it.'));
-  return h('div',{id:'lockbox'},head,hint('Scramble your own budget so that only you can read it, not even the person who runs Sown.'),btn('Lock my budget',askLock));
+  return h('div',{id:'lockbox'},head,hint('Scramble your own budget so the person who runs Sown can\u2019t read what\u2019s in it from our database.'),btn('Lock my budget',askLock));
 }
 function lockCodeBox(c){
   const b=h('button',{type:'button',class:'txtb gwide',onclick:async()=>{try{await navigator.clipboard.writeText(lockFmt(c));b.textContent='Copied'}catch(e){getSelection().selectAllChildren(code);b.textContent='Press and hold the code to copy'}}},'Copy');
@@ -24,7 +24,7 @@ function lockShow(){
 }
 function askLock(){
   const x=lockHome();if(!x)return;
-  askSheet('Lock your budget?',['Your own budget will be scrambled on this phone before it\u2019s saved. Nobody at Sown will be able to read it.','You\u2019ll get a recovery code. You need it on a new phone, or after signing out. We can still help you reset your password, but we can\u2019t replace this code. If you lose it and no phone is still signed in, your budget is gone for good.',
+  askSheet('Lock your budget?',['Your own budget will be scrambled on this phone before it\u2019s saved. The person who runs Sown won\u2019t be able to read what\u2019s in it from our database.','You\u2019ll get a recovery code. You need it on a new phone, or after signing out. We can still help you reset your password, but we can\u2019t replace this code. If you lose it and no phone is still signed in, your budget is gone for good.',
     'Not covered: your name and email, budgets you share, purchases sent by Instant alerts, and when things were saved. Copies made before today can stay in backups for up to 30 days.','You can\u2019t share this budget while it\u2019s locked. Close Sown on your other devices first.'],'Get my recovery code',async()=>{setTimeout(()=>lockConfirm(x.id,backend.makeLockCode()),0)});
 }
 function lockConfirm(hid,c){
@@ -62,12 +62,12 @@ function gateLocked(hid,why){
       try{await backend.enterLockCode(hid,code.value);hideGate();renderSafe()}catch(e){err.textContent=authMsg(e)}
       go_.disabled=false;go_.textContent='Open my budget';
     }},code,err,go_),
-    h('p',{class:'gmute',style:'font-size:13px;margin-top:14px'},'Can\u2019t find it? On a phone where your budget still opens, go to Settings, Privacy & security, Show my recovery code. Nobody at Sown has a copy.'),
+    h('p',{class:'gmute',style:'font-size:13px;margin-top:14px'},'Can\u2019t find it? On a phone where your budget still opens, go to Settings, Privacy & security, Show my recovery code. We don\u2019t get a copy.'),
     later,gLink('I lost my code',()=>lockLost(hid)),gLink('Sign out',signOutAsk));
 }
 function lockLost(hid){
   const f=h('input',{type:'text',autocomplete:'off',autocapitalize:'characters',maxlength:'6',placeholder:'Type DELETE','aria-label':'Type DELETE',class:'lockin'});
-  const ov=askSheet('Start over with an empty budget?',['Without the code, nobody can open your locked budget. That includes us.','Starting over deletes it for good, with its expenses, goals, cash log, net worth and journey. If you might still find the code, cancel and come back later. The budget will wait.'],'Delete and start over',async()=>{
+  const ov=askSheet('Start over with an empty budget?',['Without the code, we can\u2019t open your locked budget for you.','Starting over deletes it for good, with its expenses, goals, cash log, net worth and journey. If you might still find the code, cancel and come back later. The budget will wait.'],'Delete and start over',async()=>{
     if(f.value.trim().toUpperCase()!=='DELETE')throw new Error('Type DELETE to go on.');
     await backend.deleteHousehold(hid);hideGate();if(activeHid===hid)teardownHouse();switchTo(await createPersonal());
   },f);
