@@ -126,7 +126,7 @@ function renderCash(){
     h('button',{type:'button',class:'link',style:'margin-top:12px',onclick:exportCash},'Download cash log (CSV)'));
   box.replaceChildren(...[move,top,earn,log,h('div',{class:'hint',style:'text-align:center'},cashWho())].filter(Boolean));
 }
-const cashWho=()=>CASH.key==='device'?'Your cash log is saved on this device only.':'Only you can see your cash log, even if you share a budget.';
+const cashWho=()=>CASH.key==='device'?'Your cash log is saved on this device only.':'People you share a budget with can\u2019t see your cash log.';
 function moveCash(dev){
   // each entry keeps its id, so doing this twice can't add anything twice; the phone's copy is kept under another name
   dev.forEach(e=>{if(!CASH.list[e.id])Promise.resolve(backend.db(CASH.key).doc('cash/'+e.id).set(e)).catch(cashFail)});

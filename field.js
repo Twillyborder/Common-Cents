@@ -443,7 +443,7 @@ function eachCard(d){
 function shareRow(){
   const o=fOthers();if(!o.length)return[h('div',{class:'hint'},'When someone joins this budget with their own account, you can choose to share your field with them.')];
   const on=sharingField(),who=listOf(o.map(p=>p.name)),i=h('input',{type:'checkbox',role:'switch',class:'sw',id:'fd-share',onchange:e=>{const v=e.target.checked;putShare(v?fSnap(fieldData()):null);toast(v?who+' can now see your steps':'Your field is private again')}});i.checked=on;
-  return[h('div',{class:'card',style:'margin-top:12px'},h('label',{class:'swrow'},h('span',{},h('b',{},'Share my field with '+who),h('small',{},on?'They see your steps, not your dollar amounts.':'Only you can see it now.')),i))];
+  return[h('div',{class:'card',style:'margin-top:12px'},h('label',{class:'swrow'},h('span',{},h('b',{},'Share my field with '+who),h('small',{},on?'They see your steps, not your dollar amounts.':'They can\u2019t see your field right now.')),i))];
 }
 /* someone else's tab when they haven't shared */
 function fieldShut(box,d,season){

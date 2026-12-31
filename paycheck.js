@@ -58,8 +58,8 @@ function kpRow(back,shut){
 function kpSection(){
   if(!fReady()||!(scope==='all'||scope===myPerson().id))return[];
   const k=kpNow(),back=()=>openBucket('invest');
-  return[h('div',{class:'dh'},h('span',{},solo()?'401(k) from your paycheck':'Your own 401(k), only you see this'),k.sum?h('b',{},fmt(k.sum)+' in '+k.y):null),kpRow(()=>{closeBucket();back()}),
-    h('div',{class:'hint'},'This comes out before you\u2019re paid, so it isn\u2019t part of your income or the total above.')];
+  return[h('div',{class:'dh'},h('span',{},solo()?'401(k) from your paycheck':'Your own 401(k)'),k.sum?h('b',{},fmt(k.sum)+' in '+k.y):null),kpRow(()=>{closeBucket();back()}),
+    h('div',{class:'hint'},'This comes out before you\u2019re paid, so it isn\u2019t part of your income or the total above.'+(solo()?'':' People you share a budget with can\u2019t see it.'))];
 }
 function openKp(back,shut){
   if(!fReady()||!nwPerson()){loadingNote();return}
@@ -144,6 +144,6 @@ function openKp(back,shut){
   stepSheet({n:'401(k) from my paycheck',t:'For money that goes into your 401(k) before you\u2019re paid. Sown adds it up on each payday.'},
     [h('form',{class:'kp-f',onsubmit:save,oninput:()=>{er.textContent='';tell()}},how,top,sum,...f('kp-often','How often you\u2019re paid',of),...f('kp-date','Your last payday',da),...f('kp-tot','In so far for '+y+' (optional)',tot),all,say,er,h('button',{type:'submit',class:'addbtn'},'Save')),
       p?h('button',{type:'button',class:'txtb gwide',style:'width:100%;margin-top:12px',onclick:stop},'Stop adding it'):null,
-      h('div',{class:'hint'},'Your part counts toward your 401(k) limit. What your company adds doesn\u2019t. Neither changes your income, spending or budget, and only you can see it.')].filter(Boolean));
+      h('div',{class:'hint'},'Your part counts toward your 401(k) limit. What your company adds doesn\u2019t. Neither changes your income, spending or budget, and people you share a budget with can\u2019t see what you enter here.')].filter(Boolean));
   tell();
 }

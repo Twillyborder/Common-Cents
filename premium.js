@@ -245,7 +245,7 @@ function renderPremCard(){
     PM.conns.length<3?btn(PM.conns.length?'Link another bank':'Link your bank','Linking\u2026',()=>premDo('Linking\u2026',async()=>{await PM.api.connect();closeSettings();flowSec.budget='overview';go('budget')}),PM.conns.length?'txtb gwide':'addbtn'):null,
     DEMO&&PM.conns.length?btn('Pretend I just bought gas','Checking\u2026',()=>premDo('Checking\u2026',async()=>{await PM.api.later();closeSettings();flowSec.budget='overview';go('budget')}),'txtb gwide'):null,
     fresh().length?gBtn('Review '+fresh().length+' new',()=>{closeSettings();openReview()},'txtb gwide'):null,
-    h('div',{class:'hint'},'Bank transactions are visible only to you until they are added to a budget. We never see your bank password.'),
+    h('div',{class:'hint'},'People you share a budget with can\u2019t see your bank transactions until they are added to that budget. We never see your bank password.'),
     h('div',{style:'margin-top:14px'},btn(DEMO?'Cancel Premium':'Manage or cancel subscription','Opening\u2026',()=>premDo('Opening\u2026',()=>PM.api.portal()),'link')));
 }
 let revOv=null;

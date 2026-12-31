@@ -29,3 +29,9 @@ test('every file the app loads or saves for offline use exists, and offline has 
 test('sw.js knows what every file of this version should be',()=>{
   expect(stamped()===read('sw.js'),'A file changed. Bump CACHE in sw.js, then run: node tests/stamp.js').toBe(true);
 });
+
+/* The person who runs Sown can reach the database, and privacy.html says so. Say who can't see something instead. */
+test('nothing in the app says that only you can see it',()=>{
+  const bad=/\bonly you (can )?see\b|\b(nobody|no one) else can see\b|visible only to you/i;
+  expect([...scripts,'index.html','privacy.html','README.md'].flatMap(f=>read(f).split('\n').map((l,i)=>bad.test(l)?f+' line '+(i+1):'').filter(Boolean))).toEqual([]);
+});
