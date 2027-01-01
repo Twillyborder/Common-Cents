@@ -1639,7 +1639,7 @@ function openWizard(){
   const P=myPerson(),chosen={split:[50,30,10,10]};let step=0;
   const finish=()=>{if(wizOv){wizOv.remove();wizOv=null}setCfg({onboarded:true});go('budget')};
   const skip=h('button',{type:'button',class:'txtb',style:'margin-top:8px;width:100%',onclick:finish},'Skip for now');
-  const shell=(...kids)=>{wizOv.querySelector('.wiz').replaceChildren(h('div',{class:'dots'},...[0,1,2].map(i=>h('i',{class:i<=step?'on':''}))),...kids)};
+  const shell=(...kids)=>{wizOv.querySelector('.wiz').replaceChildren(h('div',{class:'dots'},...[0,1,2].map(i=>h('i',{class:i<=step?'on':''}))),...kids.filter(Boolean))};
   const s0=()=>{step=0;const inc=h('input',{inputmode:'decimal',placeholder:'e.g. 4200','aria-label':'Monthly take-home income'});const er=h('div',{class:'err'});
     shell(h('h2',{},'Welcome to Sown'),h('p',{},'Let\u2019s set up your budget in under a minute. What is your monthly take-home pay (after taxes)?'),inc,er,
       h('button',{type:'button',class:'addbtn',style:'width:100%',onclick:()=>{const c=parseMoney(inc.value);if(isNaN(c)||c<=0){er.textContent=unclear(inc.value)?'Type just your total for the month, like 3200.':'Enter an amount greater than 0.';return}

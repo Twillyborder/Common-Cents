@@ -1361,3 +1361,7 @@ test('hiding a sample on one account leaves it there for another account on the 
   await swap('sam@example.com');await expect(S).toHaveAttribute('data-k','cash');
   await swap('maya@example.com');await expect(S).toHaveCount(0);
 });
+test('the first setup screen does not print the word null when it has no code link to show',async({app:page})=>{
+  await page.evaluate(()=>{authUser=null;openWizard()});const w=page.locator('.wiz');
+  await expect(w).toContainText('Welcome to Sown');await expect(w).not.toContainText('code');await expect(w).not.toContainText('null');
+});
