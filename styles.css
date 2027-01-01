@@ -376,11 +376,6 @@ body.game .nav #t-cal::before{content:none}
 .gatebox.hero .gbrand img{width:76px;height:76px}
 .gatebox.hero .gbrand b{font-size:32px;line-height:1.1;letter-spacing:-.03em;color:var(--acc)}
 .gatebox.hero .gbrand span{display:block;color:var(--mute);font-size:16px}
-.gatebox.hero:has(.intro) .gbrand{margin-bottom:16px;gap:4px}.gatebox.hero:has(.intro) .gbrand img{width:56px;height:56px}
-.gatebox .intro{font-size:24px;line-height:1.2;text-align:center;text-wrap:balance}.gatebox .intro+p{text-align:center;text-wrap:pretty}
-@media(max-height:700px){.gate:has(.intro){padding-top:14px}.gatebox.hero:has(.intro) .gbrand{flex-direction:row;justify-content:center;margin-bottom:10px}.gatebox.hero:has(.intro) .gbrand img{width:36px;height:36px}.gatebox.hero:has(.intro) .gbrand b{font-size:24px}.gatebox.hero:has(.intro) .gbrand span{display:none}}
-.gsplit{margin-bottom:14px}.gs-top,.gs-row{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px}.gs-top{font-size:13px;color:var(--mute)}.gs-top b{font-size:20px;color:var(--ink)}
-.gs-row{margin-top:8px;font-size:14px}.gs-row .bar{grid-column:1/-1;margin-top:3px;height:6px}
 @media(max-width:430px){.mname{font-size:16px;gap:5px}.top{gap:5px}.mnav{gap:4px}.tools{gap:5px}.tools .txtb{padding:0 9px}.mname .dollar,.mname .minus{width:22px;height:22px;font-size:13px}}
 .streak{display:flex;gap:12px;align-items:flex-start}.st-ic{font-size:26px;line-height:1.1}.st-t{flex:1;min-width:0;overflow-wrap:anywhere}.streak .hint{margin:2px 0 0}
 .st-need{display:flex;align-items:center;gap:8px;font-size:14px}.st-need input{width:20px;height:20px;flex:none;margin:0}

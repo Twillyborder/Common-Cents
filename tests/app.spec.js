@@ -330,30 +330,6 @@ test('the year story plays, and its last screen has no dollar amounts',async({pa
   await expect(story).toHaveCount(0);
 });
 
-test('someone new sees what Sown does first, and signing out goes back to the sign-in screen',async({page,neon})=>{
-  neon.addUser('u1','Maya','maya@example.com','correct-horse');
-  neon.addHouse('h1','u1',sampleDocs());
-  await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-03'));
-  await page.goto('/');
-  const box=page.locator('#gatebox');
-  await expect(box).toContainText('Type in your pay');
-  await expect(box).toContainText('Example');
-  await expect(box).not.toContainText('Welcome back');
-  await page.getByRole('button',{name:'I already have an account'}).click();
-  await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
-  await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
-  await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await expect(page.locator('#gate')).toBeHidden();
-  await page.evaluate(()=>backend.signOut());
-  await expect(box).toContainText('Welcome back');
-});
-
-test('an invite link goes straight to the invitation, not the introduction',async({page,neon})=>{
-  await page.addInitScript(()=>localStorage.setItem('cc-join','abcdef123'));
-  await page.goto('/');
-  await expect(page.locator('#gatebox')).toContainText('invited to share a budget');
-});
-
 test('someone new can create an account, confirm it and reach their budget',async({page,neon})=>{
   await page.goto('/');
   await page.getByRole('button',{name:/Create an account/}).click();
@@ -383,7 +359,6 @@ test('outside the US nobody can create an account, but people who have one can s
   await expect(page.getByPlaceholder('Your name')).toBeVisible();
   expect(await page.evaluate(()=>backend.inUS())).toBe(true);
   loc='CA';await page.reload();
-  await page.getByRole('button',{name:'I already have an account'}).click();
   await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
   await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -395,7 +370,7 @@ test('someone with an account can sign in and see their budget',async({page,neon
   neon.addHouse('h1','u1',sampleDocs());
   await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-03'));
   await page.goto('/');
-  await page.getByRole('button',{name:'I already have an account'}).click();
+  await expect(page.locator('#gatebox')).toContainText('Welcome to Sown');
   const submit=page.getByRole('button',{name:'Sign in',exact:true});
   await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
   await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
