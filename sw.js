@@ -12,8 +12,8 @@ const SHELL=[
 /* written by tests/stamp.js */
 const SUMS={
   './':'126de1101464ae9a',
-  'styles.css':'806a9f8f607369b5',
-  'app.js':'04db3c78a4004de4',
+  'styles.css':'d578564338a205e3',
+  'app.js':'88fd327b347982db',
   'premium.js':'aa890dfc9cadf824',
   'instant.js':'b0b6de2548733df4',
   'assets.js':'dfd52da1fc648cc6',
@@ -27,7 +27,7 @@ const SUMS={
   'progress.js':'28d27452dd4bda6e',
   'streak.js':'72c3026166fc00eb',
   'week.js':'1d61ca8852fadd8f',
-  'quick.js':'1575a1c0f4218a77',
+  'quick.js':'922ee80b316d8586',
   'bills.js':'aef98157c51a491f',
   'tags.js':'5f68ecefdb837bda',
   'guide.js':'6f1b622c83bc4916',

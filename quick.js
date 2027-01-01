@@ -56,4 +56,4 @@ function openFull(a,n,date){
 }
 function fabShow(){const f=$('fab');if(f)f.hidden=!(page==='budget'&&flowSec.budget!=='add'||page==='calendar'||page==='goals'||page==='payoffs'||page==='journey');
   if(f){const t=page==='goals'?'Add a goal':page==='payoffs'?'Add a payoff':page==='journey'?'Add to your journey':'Add an expense';f.setAttribute('aria-label',t);f.title=t}}
-function renderFab(){if($('fab'))return;$('addback').onclick=()=>flowOpen('budget','overview');document.body.append(h('button',{type:'button',id:'fab',class:'fab','aria-label':'Add an expense',title:'Add an expense',onclick:()=>page==='journey'?openJr():page==='goals'||page==='payoffs'?openAdd(page):openQuick()},'+'));swipePages($('fab'));fabShow()}
+function renderFab(){if($('fab'))return;$('addback').onclick=()=>flowOpen('budget','overview');document.body.append(h('button',{type:'button',id:'fab',class:'fab','aria-label':'Add an expense',title:'Add an expense',onclick:()=>page==='journey'?openJr():page==='goals'||page==='payoffs'?openAdd(page):openQuick()},'+'));fabShow()}
