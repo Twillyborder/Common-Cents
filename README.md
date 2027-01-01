@@ -145,4 +145,5 @@ To run them: `cd tests`, `npm ci`, `npx playwright install chromium`, `npm test`
 
 - Live sync checks every ~4 seconds (not instant push).
 - Google sign-in is not turned on.
-- Anyone can create an account on your sign-in page; they only see budgets whose code they know.
+- Anyone in the US or its territories can create an account on your sign-in page; they only see budgets whose code they know.
+- The US check is in the app (`inUS` in `backend-neon.js`) and goes by the country Cloudflare sees for the connection. Signing in is not limited. A VPN set to the US gets past it, and so would someone technical who calls the sign-in server directly.

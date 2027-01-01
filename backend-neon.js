@@ -359,6 +359,14 @@ export async function createBackend(cfg){
 
   shown=user;
 
+  /* New accounts are only for people in the US and its territories. Cloudflare, which serves the app, answers this address itself
+     with the country of the connection. Nothing is saved. Signing in never asks, so an account keeps working on a trip. */
+  const US=['US','PR','GU','VI','AS','MP','UM'];
+  let here=null;
+  const inUS=()=>here||(here=timed('/cdn-cgi/trace',{cache:'no-store'},15000).then(({r,txt})=>{
+    const m=/^loc=(\w\w)$/m.exec(txt);if(!r.ok||!m)throw new Error('no country');return US.includes(m[1]);
+  }).then(ok=>{if(!ok)here=null;return ok},()=>{here=null;throw new Error('We could not check your location. Check your internet and try again.')}));
+
   return{
     name:'neon',
     google:false,
@@ -370,7 +378,9 @@ export async function createBackend(cfg){
       if(!user)throw new Error('Your password is right, but this phone could not stay signed in. Try again.');
       shown=user;emit();
     },
+    inUS,
     async signUp(name,email,pw){
+      if(!await inUS()){const e=new Error('New accounts can only be made in the United States right now.');e.code='NOT_IN_US';throw e}
       if(RELAY)bearer=null;
       await authFetch('/sign-up/email',{method:'POST',body:JSON.stringify({name,email,password:pw})});
       await loadSession();
