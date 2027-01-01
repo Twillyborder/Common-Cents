@@ -91,8 +91,13 @@ test('the FAQ opens from Settings, finds answers by search, and its buttons lead
   await faq.getByRole('button',{name:/Open Export/}).click();
   await expect(page.locator('#datacard')).toBeVisible();
   await expect(faq).toBeHidden();
+  await page.locator('#setback').click();
+  await page.locator('#sethub').getByRole('button',{name:'FAQ'}).click();
+  await find.fill('idea');
+  await faq.getByText('I have an idea for Sown').click();
+  await expect(faq.getByRole('link',{name:/Email your idea/})).toHaveAttribute('href','mailto:support@sownbudget.com?subject=An%20idea%20for%20Sown');
   // every button leads to a section that exists
-  expect(await page.evaluate(()=>FAQ.flatMap(([,l])=>l).filter(f=>f.go&&typeof f.go[1]==='string'&&!SECS.some(s=>s.k===f.go[1]&&secOn(s))).map(f=>f.q))).toEqual([]);
+  expect(await page.evaluate(()=>FAQ.flatMap(([,l])=>l).filter(f=>f.go&&typeof f.go[1]==='string'&&!f.go[1].startsWith('mailto:')&&!SECS.some(s=>s.k===f.go[1]&&secOn(s))).map(f=>f.q))).toEqual([]);
 });
 
 test('an expense can be added, is saved, and is there after reopening',async({app:page,neon})=>{

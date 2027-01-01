@@ -1,6 +1,7 @@
 /* Settings > FAQ: short answers to the questions people would otherwise email about.
    Every answer must be true of the live app and agree with privacy.html and SAFE_FACTS in secure.js. Say how it is today, and don't promise what may change.
-   q: the question. a: one or more paragraphs. more: other words people might search for. go: [button label, Settings section in SECS, or a function]. */
+   q: the question. a: one or more paragraphs. more: other words people might search for. go: [button label, then a Settings section in SECS, an email link or a function]. */
+const faqMail=s=>'mailto:support@sownbudget.com?subject='+encodeURIComponent(s);
 const FAQ=[
   ['Getting started',[
     {q:'Is Sown free?',more:'cost price pay subscription premium',a:['Yes. Everything in Sown today is free to use. If we add paid extras later, you\u2019ll see the price before you decide.']},
@@ -35,8 +36,9 @@ const FAQ=[
     {q:'Is my information safe?',more:'security secure encrypted hack private who can see',a:['Your budget is encrypted on its way to our database and while it is stored there. An account can only reach budgets it belongs to.','The person who runs Sown can reach the database, and does so only to run, fix and protect the app. No app can promise perfect security, so use a strong password you don\u2019t use anywhere else.'],go:['Open Privacy & security','safe']},
     {q:'Do you sell my data?',more:'privacy share advertisers third party',a:['We don\u2019t sell your data. The Privacy Policy explains what we store, why, and which companies help run Sown.'],go:['Privacy Policy',()=>{location.href='privacy.html'}]},
     {q:'Is this financial advice?',more:'invest advisor professional recommend',a:['No. Sown gives general information to help you plan, and the guides are a starting point. For decisions about taxes, debt or investing, talk to a qualified professional.']},
-    {q:'Can I use Sown outside the US?',more:'country currency canada international dollars',a:['Sown is made for people in the United States. Amounts are in US dollars, and the net worth rankings and retirement limits are for the US.']},
-    {q:'Something looks wrong. What should I do?',more:'bug broken problem error stuck loading update crash',a:['Close Sown completely, then open it again while you\u2019re online. That also picks up the newest version.','If it still looks wrong, email us what happened and what phone you use. A screenshot helps, but cover anything you\u2019d like to keep private. Never send your password.']}
+    {q:'Can I use Sown outside the US?',more:'country currency travel trip abroad canada international dollars',a:['Sown is made for people in the United States. Amounts are in US dollars, and the net worth rankings and retirement limits are for the US.','If you already have an account, you can still sign in while you travel.']},
+    {q:'Something looks wrong. What should I do?',more:'bug broken problem error stuck loading update crash',a:['Close Sown completely, then open it again while you\u2019re online. That also picks up the newest version.','If it still looks wrong, email support@sownbudget.com with what happened and what phone you use. Attach a screenshot if you can, but cover anything you\u2019d like to keep private. Never send your password.'],go:['Email support',faqMail('Something looks wrong in Sown')]},
+    {q:'I have an idea for Sown. Where do I send it?',more:'suggestion feature request feedback submit contact',a:['Email it to support@sownbudget.com. Tell us what you\u2019d like to do and what gets in the way today. We can\u2019t promise to add every idea, but hearing what people need helps.'],go:['Email your idea',faqMail('An idea for Sown')]}
   ]]
 ];
 /* every word typed has to start a word in the question, its answer or its extra words */
@@ -47,7 +49,7 @@ function renderFaq(){
   box=h('div',{class:'card',id:'faqcard'});$('datacard').after(box);
   const find=h('input',{type:'search',class:'faq-find',placeholder:'Search questions','aria-label':'Search questions',autocomplete:'off'});
   const list=FAQ.map(([name,l])=>({head:h('div',{class:'lbl faq-h'},name),rows:l.map(f=>({f,el:h('details',{class:'faq'},h('summary',{},f.q),
-    h('div',{class:'faq-a'},...f.a.map(t=>h('p',{},t)),...(f.go?[h('button',{type:'button',class:'link',onclick:()=>typeof f.go[1]==='function'?f.go[1]():setSec(f.go[1])},f.go[0]+' \u203a')]:[])))}))}));
+    h('div',{class:'faq-a'},...f.a.map(t=>h('p',{},t)),...(f.go?[String(f.go[1]).startsWith('mailto:')?h('a',{class:'link',href:f.go[1]},f.go[0]+' \u203a'):h('button',{type:'button',class:'link',onclick:()=>typeof f.go[1]==='function'?f.go[1]():setSec(f.go[1])},f.go[0]+' \u203a')]:[])))}))}));
   const none=h('p',{class:'hint',role:'status'});
   find.addEventListener('input',()=>{
     const ask=faqWords(find.value);let n=0;
