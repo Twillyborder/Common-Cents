@@ -300,6 +300,28 @@ test('someone new can create an account, confirm it and reach their budget',asyn
   await expect(page.locator('#gatebox')).toContainText('Hi, Sam');
 });
 
+test('outside the US nobody can create an account, but people who have one can sign in',async({page,neon})=>{
+  neon.addUser('u1','Maya','maya@example.com','correct-horse');
+  neon.addHouse('h1','u1',sampleDocs());
+  let loc='CA';await page.route('**/cdn-cgi/trace',r=>r.fulfill({contentType:'text/plain',body:'fl=1\nloc='+loc+'\ntls=TLSv1.3\n'}));
+  await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-03'));
+  await page.goto('/');
+  const box=page.locator('#gatebox');
+  await page.getByRole('button',{name:/Create an account/}).click();
+  await expect(box).toContainText('Sown is only in the US for now');
+  // the sign-up itself refuses too, and nothing reaches the server
+  expect(await page.evaluate(()=>backend.signUp('Sam','sam@example.com','a-long-password').then(()=>'made',e=>e.code))).toBe('NOT_IN_US');
+  expect(Object.keys(neon.users)).toEqual(['maya@example.com']);
+  loc='PR';await page.getByRole('button',{name:'Try again'}).click();
+  await expect(page.getByPlaceholder('Your name')).toBeVisible();
+  expect(await page.evaluate(()=>backend.inUS())).toBe(true);
+  loc='CA';await page.reload();
+  await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
+  await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.locator('#totline')).toContainText('$1,872.80');
+});
+
 test('someone with an account can sign in and see their budget',async({page,neon})=>{
   neon.addUser('u1','Maya','maya@example.com','correct-horse');
   neon.addHouse('h1','u1',sampleDocs());
