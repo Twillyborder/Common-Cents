@@ -1081,8 +1081,8 @@ function gateAuth(mode,msg){
       if(e.code==='EMAIL_NOT_VERIFIED'){gateConfirm(email.value.trim(),{pw:pw.value});return}
       justSent='';err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
-  const kids=[h('h2',{class:'hello'},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
-    h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
+  const kids=[h('h2',{class:'hello'},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome to Sown'),
+    h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in, or create an account to start your budget.'),
     form];
   if(backend.google)kids.push(h('div',{class:'gor'},'or'),
     gBtn('Continue with Google',async()=>{try{await backend.signInGoogle()}catch(e){err.textContent=authMsg(e)}},'txtb gwide'));

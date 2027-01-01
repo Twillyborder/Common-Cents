@@ -370,6 +370,7 @@ test('someone with an account can sign in and see their budget',async({page,neon
   neon.addHouse('h1','u1',sampleDocs());
   await page.addInitScript(()=>localStorage.setItem('cc-repseen:h1','2027-03'));
   await page.goto('/');
+  await expect(page.locator('#gatebox')).toContainText('Welcome to Sown');
   const submit=page.getByRole('button',{name:'Sign in',exact:true});
   await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
   await page.getByPlaceholder('Password',{exact:true}).fill('correct-horse');
