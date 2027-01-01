@@ -61,6 +61,30 @@ let editingExp=null,editingGoal=null,editingPay=null;
 const typingIn=el=>{const a=document.activeElement;return !!a&&el.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)};
 /* phones scroll #pages, computers scroll the window (see styles.css) */
 const toTop=()=>{window.scrollTo(0,0);const p=$('pages');if(p)p.scrollTop=0};
+/* On phones only #pages scrolls, so a swipe that starts outside it has nothing of its own to move: on the menu bar, on +, or beside
+   the page, where an iPhone Duo keeps its clock and camera (and other iPhones leave a margin when turned sideways).
+   This passes the swipe on, with the same glide after letting go. A tap still works as a tap. */
+const swipeBox=()=>{   // what is on top right now: the sign-in screen, a pop-up, or the page
+  const top=[...document.querySelectorAll('.gate:not([hidden]),.ov:not([hidden]),.story,.rp-cele,.co')];
+  const o=top.find(x=>x.classList.contains('gate'))||top.pop();return !o?$('pages'):o.classList.contains('co')?o.querySelector('.co-body'):o.classList.contains('ov')?o.firstElementChild:o};
+let swipeHalt=()=>{};
+function swipePages(el,mine){
+  let p=null,y=null,at=0,on=false,pos=0,v=0,raf=0;
+  const halt=()=>{cancelAnimationFrame(raf);raf=0},put=n=>{pos=Math.max(0,Math.min(p.scrollHeight-p.clientHeight,n));p.scrollTop=pos;return pos===n};
+  const glide=was=>{raf=requestAnimationFrame(now=>{const d=Math.min(40,Math.max(0,now-was));v*=Math.pow(.998,d);if(put(pos+v*d)&&Math.abs(v)>.03)glide(now);else raf=0})};
+  el.addEventListener('touchstart',e=>{
+    swipeHalt();y=null;on=false;if(mine&&!mine(e)||e.touches.length!==1)return;
+    p=swipeBox();if(!p)return;swipeHalt=halt;v=0;y=e.touches[0].clientY;at=e.timeStamp;pos=p.scrollTop},{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(y===null)return;const ny=e.touches[0].clientY,d=y-ny;
+    if(!on){if(Math.abs(d)<8)return;on=true;y=ny;at=e.timeStamp;return}
+    const dt=Math.max(1,e.timeStamp-at);v=v*.3+d/dt*.7;y=ny;at=e.timeStamp;put(pos+d);
+  },{passive:true});
+  el.addEventListener('touchend',e=>{if(on&&e.timeStamp-at<80&&Math.abs(v)>.1)glide(performance.now());y=null;on=false});
+  el.addEventListener('touchcancel',()=>{y=null;on=false});
+}
+/* one listener for all of them. Any other touch only stops a glide */
+swipePages(document,e=>{const t=e.target;return t===document.documentElement||t===document.body||!!t.closest&&!!t.closest('.nav,.fab')});
 const blurNow=()=>{try{document.activeElement&&document.activeElement.blur()}catch(e){}};
 function askConfirm(title,detail,onContinue){
   blurNow();

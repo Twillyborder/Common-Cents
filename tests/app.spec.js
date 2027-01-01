@@ -44,6 +44,25 @@ test('Budget and Calendar show the month',async({app:page})=>{
   await expect(page.locator('#mlabel')).toContainText('March');
 });
 
+test('a swipe that starts on the menu bar or + scrolls the page, and a tap there is still a tap',async({app:page})=>{
+  const cdp=await page.context().newCDPSession(page),top=()=>page.evaluate(()=>document.getElementById('pages').scrollTop);
+  const send=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y===undefined?[]:[{x,y}]});
+  const swipe=async on=>{
+    await page.evaluate(()=>{document.getElementById('pages').scrollTop=0});
+    const b=await on.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;
+    await send('touchStart',x,y);for(let i=1;i<=10;i++){await send('touchMove',x,y-25*i);await page.waitForTimeout(16)}await send('touchEnd');   // the speed of a real finger
+  };
+  await swipe(page.locator('#t-cash'));
+  await expect.poll(top).toBeGreaterThan(150);
+  await expect(page.locator('#p-budget')).toBeVisible();   // it scrolled, and didn't open Cash
+  await swipe(page.locator('#fab'));
+  await expect.poll(top).toBeGreaterThan(150);
+  await expect(page.getByRole('dialog',{name:'Quick add'})).toBeHidden();
+  await page.waitForTimeout(800);   // while a page glides, a tap only stops it, as on any phone page
+  await page.locator('#t-cash').tap();
+  await expect(page.locator('#p-cash')).toBeVisible();
+});
+
 test('Cash and the tips calendar show what was earned',async({app:page})=>{
   await tab(page,'Cash');
   await expect(page.locator('#cash-bal')).toHaveText('$205.00');
