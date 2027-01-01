@@ -13,6 +13,7 @@ for(const l of (await readFile(path.join(ROOT,'_headers'),'utf8')).split('\n')){
 
 http.createServer(async(req,res)=>{
   let p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(p.endsWith('/'))p+='index.html';
+  if(p==='/cdn-cgi/trace'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('fl=1\nloc=US\ntls=TLSv1.3\n')}   // Cloudflare answers this one itself
   const file=path.join(ROOT,p),type=TYPES[path.extname(file)];
   try{
     if(!file.startsWith(ROOT+path.sep)||!type)throw 0;
