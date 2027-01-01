@@ -855,6 +855,7 @@ const SECS=[
   {k:'remind',g:'Reminders and look',ic:'⏰',n:'Reminders',el:()=>$('remcard')},
   {k:'instant',g:'Reminders and look',ic:'🔔',n:'Instant alerts',el:()=>$('instcard'),ok:()=>typeof instantOn==='function'&&instantOn()},
   {k:'look',g:'Reminders and look',ic:'🎨',n:'Layout',el:()=>$('layoutcard')},
+  {k:'faq',g:'Help and data',ic:'❓',n:'FAQ',el:()=>$('faqcard')},
   {k:'help',g:'Help and data',ic:'🛟',n:'Help',el:()=>$('helpcard')},
   {k:'safe',g:'Help and data',ic:'🔐',n:'Privacy & security',el:()=>$('safecard')},
   {k:'data',g:'Help and data',ic:SI.data,n:'Export',el:()=>$('datacard')},
@@ -1308,7 +1309,7 @@ function startHouseholds(){
 
 /* ----- settings: account & sharing card ----- */
 function renderAccount(){
-  renderBudgets();renderHelp();renderSafe();renderFair();
+  renderBudgets();renderFaq();renderHelp();renderSafe();renderFair();
   const box=$('acct'),L=t=>h('div',{class:'lbl',style:'margin-bottom:8px'},t);
   if(!backend){
     box.replaceChildren(L('Sync'),h('div',{class:'hint'},

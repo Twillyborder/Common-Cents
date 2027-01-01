@@ -312,7 +312,7 @@ function renderHelp(){
   box.dataset.u=authUser?authUser.uid:'';
   const link=(t,href)=>h('a',{class:'txtb gwide helplink',href},t);
   box.replaceChildren(...[h('div',{class:'lbl'},'Need help?'),h('div',{class:'hint',style:'margin:6px 0 10px'},'Questions, problems or ideas: write to '+SUPPORT+'. Never send your password.'),
-    h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:watchHow},'\u25b6 Watch how it works'),link('Email support','mailto:'+SUPPORT+'?subject='+encodeURIComponent('Help with Sown')),h('div',{style:'height:8px'}),link('Privacy Policy','privacy.html'),
+    h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:watchHow},'\u25b6 Watch how it works'),h('button',{type:'button',class:'txtb gwide',style:'margin-bottom:8px',onclick:()=>setSec('faq')},'Read common questions'),link('Email support','mailto:'+SUPPORT+'?subject='+encodeURIComponent('Help with Sown')),h('div',{style:'height:8px'}),link('Privacy Policy','privacy.html'),
     authUser&&backend&&!localOnly()?h('div',{class:'appbox'},h('div',{class:'lbl'},'Delete my account'),h('div',{class:'hint'},'Permanently erases your account and your own budget. You can download a copy first in Export.'),h('button',{type:'button',class:'link',style:'color:var(--bad)',onclick:askDelete},'Delete my account')):null].filter(Boolean));
 }
 function askDelete(){

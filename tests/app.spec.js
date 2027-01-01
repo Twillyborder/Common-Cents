@@ -76,6 +76,25 @@ test('Rank shows net worth, and Settings opens',async({app:page})=>{
   await expect(page.locator('#settings')).toBeHidden();
 });
 
+test('the FAQ opens from Settings, finds answers by search, and its buttons lead to the right place',async({app:page})=>{
+  await page.locator('#gear').click();
+  await page.locator('#sethub').getByRole('button',{name:'FAQ'}).click();
+  const faq=page.locator('#faqcard'),find=faq.getByLabel('Search questions');
+  await faq.getByText('Is Sown free?').click();
+  await expect(faq).toContainText('Everything in Sown today is free to use');
+  await find.fill('zebra');
+  await expect(faq.locator('details:visible')).toHaveCount(0);
+  await expect(faq.getByRole('status')).toContainText('No match');
+  await find.fill('spreadsheet');
+  await expect(faq.locator('details:visible')).toHaveCount(1);
+  await faq.getByText('Can I download my data?').click();
+  await faq.getByRole('button',{name:/Open Export/}).click();
+  await expect(page.locator('#datacard')).toBeVisible();
+  await expect(faq).toBeHidden();
+  // every button leads to a section that exists
+  expect(await page.evaluate(()=>FAQ.flatMap(([,l])=>l).filter(f=>f.go&&typeof f.go[1]==='string'&&!SECS.some(s=>s.k===f.go[1]&&secOn(s))).map(f=>f.q))).toEqual([]);
+});
+
 test('an expense can be added, is saved, and is there after reopening',async({app:page,neon})=>{
   await page.locator('#fab').click();
   const add=page.getByRole('dialog',{name:'Quick add'});
