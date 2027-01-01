@@ -33,7 +33,8 @@
 - (void)testIt {
   XCUIApplication *app = [XCUIApplication new];
   NSString *ins = NSProcessInfo.processInfo.environment[@"INS"];
-  for (NSString *v in @[@"live", @"fix"]) for (NSString *s in @[@"seed", @"open, middle", @"open, side column", @"settled, side column", @"settled, menu bar then middle", @"settled, pull down then middle", @"sideways row"]) {
+  for (NSString *v in @[@"old", @"live", @"fix"]) for (NSString *s in @[@"seed", @"open, middle 1", @"open, middle 2", @"open, middle 3", @"open, pulls then up", @"settled, pulls then up", @"settled, mixed", @"settled, side column", @"settled, menu bar then middle", @"sideways row"]) {
+    if ([v isEqual:@"old"] && ([s containsString:@"middle 2"] || [s containsString:@"middle 3"] || [s hasPrefix:@"sideways"])) continue;
     NSMutableDictionary *env = [@{@"U": [NSString stringWithFormat:@"http://localhost:8123/v/%@/60/%@", v, [s hasPrefix:@"sideways"] ? @"#hz" : @""]} mutableCopy]; if (ins.length) env[@"INS"] = ins;
     app.launchEnvironment = env; [app launch]; sleep(1);
     CGSize z = app.frame.size; double W = z.width, H = z.height;
@@ -43,11 +44,12 @@
     if ([s isEqual:@"seed"]) { [self play:l]; sleep(5); continue; }
     if ([s hasPrefix:@"open"]) t = 0.6; else { [self play:l]; [l removeAllObjects]; sleep(4); }
     double mid = W * 0.4, side = W - 30, a = H * 0.65, b = H * 0.45;
-    #define ADD(x, f, g, n) for (int i = 0; i < n; i++) { [l addObject:@[@(t), @(x), @(f), @(g), @0.12]]; t += 0.45; }
-    if ([s hasSuffix:@"open, middle"]) { ADD(mid, a, b, 10) }
-    if ([s hasSuffix:@"side column"]) { ADD(side, a, b, 8) ADD(side, b, a, 2) ADD(mid, a, b, 2) }
-    if ([s containsString:@"menu bar"]) { ADD(mid, H - 45, H * 0.7, 4) ADD(mid, a, b, 4) }
-    if ([s containsString:@"pull down"]) { ADD(mid, b, a, 4) ADD(mid, a, b, 4) }
+    #define ADD(x, f, g, n, gap) for (int i = 0; i < n; i++) { [l addObject:@[@(t), @(x), @(f), @(g), @0.1]]; t += gap; }
+    if ([s containsString:@"open, middle"]) { for (int k = 0; k < 6; k++) { ADD(mid, a, b, 2, 0.3) ADD(mid, b, a, 2, 0.3) } }
+    if ([s hasSuffix:@"pulls then up"]) { ADD(mid, b, a, 5, 0.22) ADD(mid, a, b, 2, 0.3) ADD(mid, b, a, 5, 0.22) ADD(mid, a, b, 2, 0.3) }
+    if ([s hasSuffix:@"mixed"]) { for (int k = 0; k < 5; k++) { ADD(mid, a, b, 4, 0.2) ADD(mid, b, a, 4, 0.2) } }
+    if ([s hasSuffix:@"side column"]) { ADD(side, a, b, 3, 0.45) ADD(side, b, a, 3, 0.45) ADD(mid, a, b, 2, 0.45) }
+    if ([s containsString:@"menu bar"]) { ADD(mid, H - 45, H * 0.7, 4, 0.25) ADD(mid, b, a, 4, 0.25) ADD(mid, a, b, 2, 0.3) }
     if ([s hasPrefix:@"sideways"]) { [l addObject:@[@0.0, @(mid), @420, @420, @0.12]]; [self play:l]; XCUICoordinate *o = [app coordinateWithNormalizedOffset:CGVectorMake(0, 0)]; [[o coordinateWithOffset:CGVectorMake(W * 0.6, 420)] pressForDuration:0.02 thenDragToCoordinate:[o coordinateWithOffset:CGVectorMake(W * 0.2, 420)]]; sleep(2); continue; }
     [self play:l]; sleep(2);
   }

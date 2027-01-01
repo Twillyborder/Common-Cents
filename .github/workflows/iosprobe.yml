@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v7
         with: {fetch-depth: 0, persist-credentials: false}
       - run: |
-          for v in live:6e510eb fix:HEAD; do mkdir -p /tmp/www/${v%%:*}; git archive ${v##*:} | tar x -C /tmp/www/${v%%:*}; done
+          for v in old:441e5a5~1 live:6e510eb fix:HEAD; do mkdir -p /tmp/www/${v%%:*}; git archive ${v##*:} | tar x -C /tmp/www/${v%%:*}; done
           brew install xcodegen
           touch /tmp/probe.log; nohup node iosprobe/server.mjs > /tmp/server.log 2>&1 &
           ls -d /Applications/Xcode*; xcodebuild -version; sw_vers -productVersion

@@ -12,8 +12,8 @@ const SHELL=[
 /* written by tests/stamp.js */
 const SUMS={
   './':'126de1101464ae9a',
-  'styles.css':'d578564338a205e3',
-  'app.js':'88fd327b347982db',
+  'styles.css':'f626675225e87385',
+  'app.js':'489afe7327a18ebe',
   'premium.js':'aa890dfc9cadf824',
   'instant.js':'b0b6de2548733df4',
   'assets.js':'dfd52da1fc648cc6',

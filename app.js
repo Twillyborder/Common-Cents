@@ -66,7 +66,7 @@ const toTop=()=>{window.scrollTo(0,0);const p=$('pages');if(p)p.scrollTop=0};
    This passes the swipe on, with the same glide after letting go. A tap still works as a tap. */
 const swipeBox=()=>{   // what is on top right now: the sign-in screen, a pop-up, or the page
   const top=[...document.querySelectorAll('.gate:not([hidden]),.ov:not([hidden]),.story,.rp-cele,.co')];
-  const o=top.find(x=>x.classList.contains('gate'))||top.pop();return !o?$('pages'):o.classList.contains('ov')?o.firstElementChild:o};
+  const o=top.find(x=>x.classList.contains('gate'))||top.pop();return !o?$('pages'):o.classList.contains('co')?o.querySelector('.co-body'):o.classList.contains('ov')?o.firstElementChild:o};
 let swipeHalt=()=>{};
 function swipePages(el,mine){
   let p=null,y=null,at=0,on=false,pos=0,v=0,raf=0;
