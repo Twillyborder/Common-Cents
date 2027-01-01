@@ -1054,7 +1054,7 @@ function authMsg(e){
 let resetFirst=false;   // a password reset link was opened while signed in: no other screen may cover or close it
 function showGate(...kids){
   if(resetFirst&&kids[0]!==resetFirst)return;
-  $('gatebox').classList.toggle('hero',!!kids[0]&&kids[0].className==='hello');
+  $('gatebox').classList.toggle('hero',!!kids[0]&&kids[0].classList.contains('hello'));
   $('gatebox').replaceChildren(
     h('div',{class:'gbrand'},h('img',{src:'icons/icon.svg',width:'44',height:'44',alt:''}),h('b',{},'Sown'),h('span',{},'Small habits grow.')),
     ...kids.filter(Boolean));
@@ -1082,7 +1082,7 @@ function gateAuth(mode,msg){
       justSent='';err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
   const kids=[h('h2',{class:'hello'},inv?'You\u2019re invited to share a budget':up?'Create your account':'Welcome back'),
-    h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your shared budget on this device.'),
+    h('p',{class:'gmute'},inv?(up?'Create your account and you\u2019ll go straight into it.':'Sign in and you\u2019ll go straight into it. New here? Create an account below.'):up?'One account per person. You can share a budget with others after you sign up.':'Sign in to see your budget on this device.'),
     form];
   if(backend.google)kids.push(h('div',{class:'gor'},'or'),
     gBtn('Continue with Google',async()=>{try{await backend.signInGoogle()}catch(e){err.textContent=authMsg(e)}},'txtb gwide'));
@@ -1097,6 +1097,18 @@ function gateAuth(mode,msg){
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   showGate(...kids);
   if(up&&backend.inUS)backend.inUS().then(ok=>{if(!ok&&form.isConnected)gateNotUS()}).catch(()=>{});   // say so before they fill it in
+}
+/* the first thing someone new sees: what Sown does, with a made-up month, before it asks for anything */
+function gateIntro(){
+  const pay=420000,split=[50,30,10,10];
+  showGate(h('h2',{class:'hello intro'},'Type in your pay.',h('br'),' See where it could go.'),
+    h('p',{class:'gmute'},'Sown splits your month into four simple parts, then you log what you spend as you go. No bank connection needed.'),
+    h('div',{class:'gcard gsplit'},h('div',{class:'gs-top'},h('span',{},'Example: monthly take-home pay'),h('b',{},fmt(pay).replace('.00',''))),
+      ...GROUPS.map((g,i)=>h('div',{class:'gs-row'},h('span',{},g.n),h('b',{},fmt(pay*split[i]/100).replace('.00','')),h('div',{class:'bar'},h('i',{style:'width:'+split[i]+'%;background:'+g.c}))))),
+    gBtn('Create an account',()=>gateAuth('up'),'addbtn gwide'),
+    h('div',{style:'margin-top:10px'},gBtn('I already have an account',()=>gateAuth('in'),'txtb gwide')),
+    h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted. We don\u2019t sell your data. See how we protect it'),
+    h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
 }
 /* new accounts are only for the US. Signing in works as usual */
 function gateNotUS(){
@@ -2109,7 +2121,8 @@ async function init(){
     if(!u){held=false;
       if(unsubHouses){try{unsubHouses()}catch(e){}unsubHouses=null}
       teardownHouse();houseList=[];render();syncFields();setStatus();
-      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{gateAuth(startNew||phoneWaiting()?'up':'in');startNew=false}
+      if(resetToken){const t=resetToken;resetToken=null;gateReset(t)}else{let inv=false;try{inv=!!localStorage.getItem('cc-join')}catch(e){}
+        if(startNew||phoneWaiting())gateAuth('up');else if(was||inv)gateAuth('in');else gateIntro();startNew=false}   // just signed out, or invited: straight to signing in
     }else{if(resetToken){const t=resetToken;resetToken=null;gateReset(t,true)}
       if(mustConfirm(u)){if(!held){held=true;gateConfirm(u.email)}}
       else if(held||!was||was.uid!==u.uid){held=false;startHouseholds()}}
