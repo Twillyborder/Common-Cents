@@ -1053,6 +1053,7 @@ function gateAuth(mode,msg){
       if(up){justSent=email.value.trim().toLowerCase();await backend.signUp(name.value.trim()||email.value.split('@')[0],email.value.trim(),pw.value)}
       else await backend.signIn(email.value.trim(),pw.value);
     }catch(e){
+      if(e.code==='NOT_IN_US'){justSent='';gateNotUS();return}
       if(e.code==='EMAIL_NOT_VERIFIED'){gateConfirm(email.value.trim(),{pw:pw.value});return}
       justSent='';err.textContent=authMsg(e);submit.disabled=false;submit.textContent=up?'Create account':'Sign in'}
   }},up?name:null,email,pw,err,submit);
@@ -1071,6 +1072,14 @@ function gateAuth(mode,msg){
   kids.push(h('button',{type:'button',class:'link safelink',onclick:showSafe},'\u{1F512} Encrypted. We don\u2019t sell your data. See how we protect it'));
   kids.push(h('div',{style:'text-align:center;margin-top:10px;font-size:12px'},h('a',{href:'privacy.html',target:'_blank',rel:'noopener',style:'color:var(--mute)'},'Privacy Policy')));
   showGate(...kids);
+  if(up&&backend.inUS)backend.inUS().then(ok=>{if(!ok&&form.isConnected)gateNotUS()}).catch(()=>{});   // say so before they fill it in
+}
+/* new accounts are only for the US. Signing in works as usual */
+function gateNotUS(){
+  showGate(h('h2',{},'Sown is only in the US for now'),
+    h('p',{class:'gmute'},'It looks like you\u2019re outside the United States, so you can\u2019t create an account here. If you already have one, you can still sign in.'),
+    h('p',{class:'gmute'},'In the US? Turn off your VPN if you use one, then try again. Still stuck? Write to '+SUPPORT+'.'),
+    gBtn('Sign in',()=>gateAuth('in')),gLink('Try again',()=>gateAuth('up')));
 }
 
 /* ---------- confirming your email with a code ---------- */
