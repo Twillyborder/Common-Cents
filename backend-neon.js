@@ -130,8 +130,73 @@ export async function createBackend(cfg){
   const applyPatch=(cur,it)=>{let o={...(cur||{})};it.steps.forEach(s=>{const n={...o};Object.keys(s.patch).forEach(k=>{n[k]=merge3(s.base[k],s.patch[k],n[k])});o=n});return o};
   const brandNew=new Set();   // budgets created just now on this device: the only ones allowed to start empty
 
+  /* ----- locked budgets (server/lock.sql) -----
+     A locked budget is scrambled here, on the phone, before it is sent. The key comes from the recovery code, which is kept
+     only on this device and never sent anywhere, so nobody with the database can read the budget. Each record is tied to its own
+     place, so one can't be swapped for another. Still readable: which budget, the kind and id of a record, and when it was saved. */
+  const LKEY='cc-lock:',lockAt=hid=>LKEY+(user?user.uid:'')+'|'+hid;
+  const lockGet=hid=>{try{return JSON.parse(localStorage.getItem(lockAt(hid)))}catch(e){return null}};
+  const lockPut=(hid,v)=>{if(v)localStorage.setItem(lockAt(hid),JSON.stringify(v));else localStorage.removeItem(lockAt(hid))};
+  const LOCK_TRY=12e4;   // {c:code, t:when} = a change to the lock that the server has not confirmed yet
+  const isEnc=d=>!!d&&d.enc===1&&typeof d.ct==='string';
+  const lockErr=why=>Object.assign(new Error(why==='off'?'The lock on this budget was turned off.':'This budget is locked. Enter your recovery code.'),{locked:why});
+  const cleanCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const b64=u=>{let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)},unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),utf=t=>new TextEncoder().encode(t);
+  const lockKeys=new Map();
+  function lockKey(hid,code){
+    const k=hid+'|'+code;
+    if(!lockKeys.has(k))lockKeys.set(k,crypto.subtle.importKey('raw',utf(code),'HKDF',false,['deriveKey']).then(m=>crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:utf('sown:'+hid),info:utf('budget')},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])));
+    return lockKeys.get(k);
+  }
+  const place=(hid,kind,id)=>utf(JSON.stringify([hid,kind,id]));
+  async function seal(hid,code,kind,id,data){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    return{enc:1,iv:b64(iv),ct:b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:place(hid,kind,id)},await lockKey(hid,code),utf(JSON.stringify(data)))))};
+  }
+  async function unseal(hid,code,kind,id,d){
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(d.iv),additionalData:place(hid,kind,id)},await lockKey(hid,code),unb64(d.ct))));
+  }
+  const lockCbs=new Set(),plainNow=new Set();   // plainNow: budgets the server has shown to be unlocked
+  /* what one record says. Throws when it is locked and this device has no code for it. */
+  async function readDoc(hid,kind,id,d){
+    if(!isEnc(d))return d;
+    const L=lockGet(hid);if(!L)throw lockErr('need');
+    try{return await unseal(hid,L.c,kind,id,d)}catch(e){throw lockErr('need')}
+  }
+  async function openRows(hid,rows){
+    const main=rows.find(r=>r.kind==='cfg'&&r.id==='main'),L=lockGet(hid);
+    if(main&&!isEnc(main.data)){
+      if(L&&!L.t)throw lockErr('off');   // never go back to sending readable data without asking
+      if(L&&Date.now()-L.t>LOCK_TRY)lockPut(hid,null);
+      plainNow.add(hid);
+    }else if(main){
+      plainNow.delete(hid);await readDoc(hid,'cfg','main',main.data);   // wrong or missing code: stop here
+      if(L.t)lockPut(hid,{c:L.c});
+    }
+    const out=await Promise.all(rows.map(async r=>{
+      if(!isEnc(r.data))return r;
+      try{return{...r,data:await readDoc(hid,r.kind,r.id,r.data)}}
+      catch(e){if(!main||!L)throw e;console.error('A record could not be opened',r.kind,r.id);return null}
+    }));
+    return out.filter(Boolean);
+  }
+  /* what to send for one record. Asks the server first when this device doesn't know yet if the budget is locked. */
+  async function writeDoc(hid,kind,id,data){
+    const p=pollers[hid],L=lockGet(hid);
+    if(p&&p.lockWait)throw lockErr(p.lockWait);
+    if(L)return seal(hid,L.c,kind,id,data);
+    if(!plainNow.has(hid)&&!brandNew.has(hid)){
+      const r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.cfg&id=eq.main&select=data');
+      if(r&&r[0]&&isEnc(r[0].data)){if(p&&p.subs.size)p.refresh();throw lockErr('need')}
+      if(r&&r[0])plainNow.add(hid);
+    }
+    return data;
+  }
+  const lockClash=e=>/budget is (not )?locked/i.test(e.message);
+
   /* every row of a budget, however many there are */
-  async function allRows(hid){
+  const allRows=async hid=>openRows(hid,await rawRows(hid));
+  async function rawRows(hid){
     const out=[],N=5000;
     for(;;){const r=await api('/docs?household_id=eq.'+q(hid)+'&select=kind,id,data&order=kind,id&limit='+N+(out.length?'&offset='+out.length:''));
       if(!Array.isArray(r))throw new Error('Could not read this budget. Trying again.');
@@ -169,7 +234,7 @@ export async function createBackend(cfg){
     p.byKind=byKind;
     p.notify=()=>p.subs.forEach(s=>{try{s(byKind)}catch(e){console.error(e)}});
     p.refresh=async()=>{
-      if(p.busy)return;p.busy=true;let again=false;
+      if(p.busy||p.lockWait||p.hold)return;p.busy=true;let again=false;
       try{
         const w=p.writes;
         // the mark is read before the budget, so a change in between is picked up next time, never missed
@@ -187,7 +252,7 @@ export async function createBackend(cfg){
         const sig=JSON.stringify(rows.map(r=>[r.kind,r.id,r.data]).sort());
         const first=!p.fresh;p.fresh=true;
         if(first||sig!==p.sig){p.server=map;p.sig=sig;p.show();p.stash();p.gotFresh();p.notify()}
-      }catch(e){if(!p.loaded)again=true;p.errs.forEach(f=>f(e))}
+      }catch(e){if(e.locked){p.lockWait=e.locked;lockCbs.forEach(f=>f(hid,e.locked))}else{if(!p.loaded)again=true;p.errs.forEach(f=>f(e))}}
       finally{p.busy=false;if(!again)p.tries=0;else if(p.subs.size)setTimeout(p.refresh,Math.min(8000,600*1.5**(p.tries=(p.tries||0)+1)))}
       if(p.q.size)p.flush();
     };
@@ -225,20 +290,20 @@ export async function createBackend(cfg){
             if(!brandNew.has(hid)&&p.blank<6)throw new Error('settings missing');
             data=applyPatch(null,it);break;
           }
-          data=applyPatch(now.data,it);
+          data=applyPatch(await readDoc(hid,kind,id,now.data),it);
           if(was===now.updated_at)break;   // nobody else changed it, so the check itself is not working here: save the plain way
           was=now.updated_at;
-          const done=await api(one+'&updated_at=eq.'+q(now.updated_at)+'&select=id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data,updated_at:new Date().toISOString()})}).catch(e=>{if([400,404,405,406].includes(e.status)&&!/blocked:|not ready/i.test(e.message))return[];throw e});
+          const done=await api(one+'&updated_at=eq.'+q(now.updated_at)+'&select=id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:await writeDoc(hid,kind,id,data),updated_at:new Date().toISOString()})}).catch(e=>{if([400,404,405,406].includes(e.status)&&!/blocked:|not ready/i.test(e.message))return[];throw e});
           if(done&&done.length){p.server={...(p.server||{}),[key]:data};return}
           if(i>=6)throw new Error('busy, trying again');
           await new Promise(r=>setTimeout(r,60+Math.random()*200*(i+1)));
         }
       }
       await api('/docs?on_conflict=household_id,kind,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
-        body:JSON.stringify({household_id:hid,kind,id,data,updated_at:new Date().toISOString()})});
+        body:JSON.stringify({household_id:hid,kind,id,data:await writeDoc(hid,kind,id,data),updated_at:new Date().toISOString()})});
       p.server={...(p.server||{}),[key]:data};if(key==='cfg/main')brandNew.delete(hid);
     };
-    p.flush=()=>p.sending||(p.sending=(async()=>{
+    p.flush=()=>p.hold?Promise.resolve():p.sending||(p.sending=(async()=>{
       const failed=new Set();
       for(;;){
         const nx=[...p.q].find(([k])=>!failed.has(k));if(!nx)break;
@@ -253,9 +318,10 @@ export async function createBackend(cfg){
           if(JSON.stringify(p.rows[key])!==seen)p.notify();   // another phone's change was combined in: show it before any new edit
         }catch(e){
           // only a clear refusal ends the attempts; anything else stays queued and is tried again
-          const refused=/blocked:|cannot be deleted/i.test(e.message)||e.status===413||(e.status===403&&(it.no=(it.no||0)+1)>10);
+          if(lockClash(e))plainNow.delete(hid);   // locked or unlocked on another phone just now: read it again, then send
+          const refused=!lockClash(e)&&/blocked:|cannot be deleted/i.test(e.message)||e.status===413||(e.status===403&&(it.no=(it.no||0)+1)>10);
           if(refused){it.err=e;if(p.q.get(key)===it){p.q.delete(key);p.keep(key)}p.show();p.notify();tellSync(e)}
-          else{failed.add(key);if(!e.status||e.status>=500||e.status===401||e.status===429)break}
+          else{failed.add(key);if(e.locked||!e.status||e.status>=500||e.status===401||e.status===429)break}
         }
       }
     })().finally(()=>{p.sending=null;tellSync()}));
@@ -271,7 +337,8 @@ export async function createBackend(cfg){
   setInterval(retryAll,3000);window.addEventListener('online',retryAll);
   function subscribe(hid,fn,err){
     const p=poller(hid);p.subs.add(fn);if(err)p.errs.add(err);p.start();
-    if(!p.fresh)p.refresh();
+    if(p.lockWait)setTimeout(()=>p.lockWait&&lockCbs.forEach(f=>f(hid,p.lockWait)),0);
+    else if(!p.fresh)p.refresh();
     if(p.rows)setTimeout(()=>p.subs.has(fn)&&fn(p.byKind),0);
     return()=>{p.subs.delete(fn);if(err)p.errs.delete(err);if(!p.subs.size){clearInterval(p.timer);p.timer=null}};
   }
@@ -340,7 +407,7 @@ export async function createBackend(cfg){
       catch(e){if(e.status===404)await authFetch('/forget-password',{method:'POST',body});else throw e}
     },
     async completeReset(token,newPassword){await authFetch('/reset-password',{method:'POST',body:JSON.stringify({token,newPassword})})},
-    async signOut(){try{await Promise.race([Promise.all(Object.values(pollers).map(p=>p.q.size?p.flush():0)),new Promise(r=>setTimeout(r,4000))])}catch(e){}try{await authFetch('/sign-out',{method:'POST',body:'{}'})}catch(e){}user=null;jwt=null;bearer=null;dropCache();try{localStorage.removeItem(KEY)}catch(e){}Object.values(pollers).forEach(p=>clearInterval(p.timer));Object.keys(pollers).forEach(k=>delete pollers[k]);emit()},
+    async signOut(){const was=user;try{await Promise.race([Promise.all(Object.values(pollers).map(p=>p.q.size?p.flush():0)),new Promise(r=>setTimeout(r,4000))])}catch(e){}try{await authFetch('/sign-out',{method:'POST',body:'{}'})}catch(e){}user=null;jwt=null;bearer=null;dropCache();try{localStorage.removeItem(KEY);if(was)Object.keys(localStorage).filter(k=>k.startsWith(LKEY+was.uid+'|')).forEach(k=>localStorage.removeItem(k))}catch(e){}lockKeys.clear();plainNow.clear();Object.values(pollers).forEach(p=>clearInterval(p.timer));Object.keys(pollers).forEach(k=>delete pollers[k]);emit()},
 
     myHouseholds(uid,cb,onError){
       let stop=false;
@@ -394,6 +461,42 @@ export async function createBackend(cfg){
       try{Object.keys(localStorage).filter(k=>/^(cc-|cc_|b5030-|budget-5030)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
       emit();
     },
+    /* ----- the lock ----- */
+    onLock(cb){lockCbs.add(cb);Object.entries(pollers).forEach(([hid,p])=>p.lockWait&&cb(hid,p.lockWait));return()=>lockCbs.delete(cb)},
+    lockCode(hid){const L=lockGet(hid);return L?L.c:''},
+    anyLock(){try{return !!user&&Object.keys(localStorage).some(k=>k.startsWith(LKEY+user.uid+'|'))}catch(e){return false}},
+    makeLockCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return[...crypto.getRandomValues(new Uint8Array(24))].map(b=>a[b%32]).join('')},   // 120 random bits
+    /* opens a locked budget on this device */
+    async enterLockCode(hid,typed){
+      const c=cleanCode(typed),r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.cfg&id=eq.main&select=data'),d=r&&r[0]&&r[0].data;
+      if(!d)throw new Error('Could not read this budget. Try again.');
+      if(isEnc(d)){try{await unseal(hid,c,'cfg','main',d)}catch(e){throw new Error('That code doesn\u2019t open this budget. Check each letter and number.')}lockPut(hid,{c})}
+      const p=poller(hid);p.lockWait='';await p.refresh();
+    },
+    /* the lock was turned off on another device, and the person says that was them */
+    async acceptUnlocked(hid){lockPut(hid,null);const p=poller(hid);p.lockWait='';await p.refresh()},
+    /* locks or unlocks a whole budget in one step on the server: all of it changes, or none of it */
+    async setLock(hid,on,code){
+      const p=poller(hid),one='/docs?household_id=eq.'+q(hid)+'&kind=eq.cfg&id=eq.main&select=data';
+      await p.flush();if(p.q.size)throw new Error('Some changes are still being saved. Try again in a moment.');
+      p.hold=true;
+      try{
+        const stamp=await stampOf(hid);if(!stamp)throw new Error('The lock isn\u2019t available right now. Try again later.');
+        const raw=await rawRows(hid),rows=await openRows(hid,raw);
+        if(rows.length!==raw.length)throw new Error('Part of this budget could not be read, so nothing was changed.');
+        const c=on?cleanCode(code):lockGet(hid).c;
+        const docs=await Promise.all(rows.map(async r=>({kind:r.kind,id:r.id,data:on?await seal(hid,c,r.kind,r.id,r.data):r.data})));
+        lockPut(hid,{c,t:Date.now()});   // kept before sending, so a lost answer can't leave this phone without the code
+        if(!lockGet(hid))throw new Error('This browser can\u2019t keep the code. Nothing was changed.');
+        try{await api('/rpc/set_lock',{method:'POST',body:JSON.stringify({hid,turn_on:on,stamp,rows:docs})})}
+        catch(e){
+          const now=await api(one).catch(()=>null);   // did it go through anyway?
+          if(!now||!now[0])throw e;
+          if(isEnc(now[0].data)!==on){lockPut(hid,on?null:{c});throw e}
+        }
+        lockPut(hid,on?{c}:null);plainNow.delete(hid);
+      }finally{p.hold=false;p.writes++;p.sig='';p.refresh()}
+    },
     /* a complete, confirmed copy of a budget, with anything still waiting to be saved on top */
     async readAll(hid,mayBeNew){
       const p=poller(hid),m={};(await allRows(hid)).forEach(r=>{m[r.kind+'/'+r.id]=r.data});
@@ -404,7 +507,7 @@ export async function createBackend(cfg){
     /* add many records at once. Each request saves all of its records or none. */
     async addAll(hid,docs){
       const at=new Date().toISOString(),H={Prefer:'resolution=merge-duplicates,return=minimal'},path='/docs?on_conflict=household_id,kind,id';
-      const rows=docs.map(d=>({household_id:hid,kind:d.kind,id:d.id,data:d.data,updated_at:at}));
+      const rows=await Promise.all(docs.map(async d=>({household_id:hid,kind:d.kind,id:d.id,data:await writeDoc(hid,d.kind,d.id,d.data),updated_at:at})));
       for(let i=0;i<rows.length;i+=400){
         const part=rows.slice(i,i+400);
         try{await api(path,{method:'POST',headers:H,body:JSON.stringify(part)})}
@@ -436,7 +539,7 @@ export async function createBackend(cfg){
             set:d=>poller(hid).add(kind,id,{op:'set',data:JSON.parse(JSON.stringify(d))}),
             update:d=>poller(hid).add(kind,id,{op:'patch',patch:JSON.parse(JSON.stringify(d))}),
             delete:()=>poller(hid).add(kind,id,{op:'del'}),
-            async get(){const r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id)+'&select=data');const p=poller(hid),key=kind+'/'+id;let d=r[0]&&r[0].data;if(p.q.has(key)){const it=p.q.get(key);d=it.op==='set'?it.data:it.op==='del'?undefined:applyPatch(d,it)}return{exists:d!==undefined,data:()=>d}},
+            async get(){const r=await api('/docs?household_id=eq.'+q(hid)+'&kind=eq.'+kind+'&id=eq.'+q(id)+'&select=data');const p=poller(hid),key=kind+'/'+id;let d=r[0]&&await readDoc(hid,kind,id,r[0].data);if(p.q.has(key)){const it=p.q.get(key);d=it.op==='set'?it.data:it.op==='del'?undefined:applyPatch(d,it)}return{exists:d!==undefined,data:()=>d}},
             onSnapshot(cb,err){
               return subscribe(hid,by=>{const r=by(kind).find(x=>x.id===id);cb({exists:!!r,data:()=>r&&r.d,fromCache:!poller(hid).fresh})},err);
             }

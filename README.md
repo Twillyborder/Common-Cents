@@ -35,6 +35,17 @@ A shared budget app you can install on a phone. Accounts and live sync run on Ne
 
 Until someone adds their own, each tab and section shows a framed preview marked **Sample** with made-up numbers, one line on what it does and a button for the first step (`sample.js`, `sample.css`). Before an income is set, the one on Budget takes the place of the rows of zeros. The numbers are only drawn on the page: never saved, counted, exported or shared. Each preview goes away by itself once that part has something real in it, or with **Hide**, which is remembered on that device for that account. To change what one says, edit `SAMPLES` in `sample.js`.
 
+## Locking a budget
+
+Settings > Privacy & security > **Lock my budget** scrambles your own budget on the phone before it is saved, so nobody with access to the database can read it (`lock.js`, the lock part of `backend-neon.js`, `server/lock.sql`). It is off unless someone turns it on, and works for a personal budget with one person in it.
+
+- The key comes from a 24-character recovery code made on the phone. The code is kept on each device where the budget is open and never sent to the server. A new phone, or one that signed out, needs it.
+- Password resets work as before and don't touch the lock. Someone who loses the code and has no phone that still opens the budget can only start over. We can't recover it.
+- The database refuses readable records in a locked budget, so an older version of the app can't undo the lock by mistake. Locking also erases the earlier versions kept for undo.
+- Still readable: the account's name and email, the budget's name, the type and id of each record (the ids of hours contain the date), and when it was saved. Not covered: shared budgets and Instant alerts.
+- Fixes to stored data can't be made in the database for a locked budget. They have to run in the app.
+- Before the app version with the lock goes out, run `server/lock.sql` in the Neon SQL editor. `server/lock.test.sql` checks it in a throwaway database.
+
 ## The four buckets
 
 Fixed costs, Spending, Savings and Investing. Groceries, gas, medicine and other monthly basics count as Fixed costs: older entries stored as `spend` that read as one are counted there by `grp()` in `streak.js`. Anyone can move an item with **Move to Fixed costs** or **Move to Spending**. The info button on each bucket explains what goes there.

@@ -138,7 +138,7 @@ async function autoLog(){
   if(autoBusy||!autoHere()||!fresh().some(mayAuto))return;
   autoBusy=true;let n=0;const hid=budgetId();
   try{
-    const have=dbm?(await backend.rest('/docs?household_id=eq.'+encodeURIComponent(hid)+'&kind=eq.expense&select=data&limit=5000')).map(r=>r.data):Object.values(state.expenses);
+    const have=dbm?Object.entries(await backend.readAll(hid)).filter(([k])=>k.startsWith('expense/')).map(([,d])=>d):Object.values(state.expenses);
     for(const x of fresh()){
       if(hid!==budgetId())break;        // budget switched mid-way
       if(!mayAuto(x)||later.has(x.id))continue;   // put back with Undo: wait to be asked

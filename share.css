@@ -41,6 +41,8 @@ body:not(.rkother) #rk-other{display:none}
 .pg-bars{height:auto;border:0}.pg-bars>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;color:var(--mute);height:98px}
 .pg-bars i{display:block;width:100%;max-width:34px;border-radius:5px 5px 0 0;opacity:.45;margin:2px 0 4px}.pg-bars .now i{opacity:1}.pg-bars .now{color:var(--ink);font-weight:700}.pg-bars .v{white-space:nowrap}
 .pg-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.pg-t th,.pg-t td{padding:8px 0 8px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.pg-t th:first-child{text-align:left;padding-left:0;font-weight:500}.pg-t thead th{color:var(--mute);font-size:12px;font-weight:600}.pg-same{color:var(--mute)}
+.lockcode{display:block;margin:4px 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700;letter-spacing:.06em;line-height:1.6;text-align:center;overflow-wrap:anywhere;user-select:all}
+.lockin{width:100%;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;text-transform:uppercase}.lockin::placeholder{text-transform:none}
 /* Settings > FAQ */
 .faq-find{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit}
 .faq-h{margin:20px 0 2px}.faq-h[hidden],.faq[hidden]{display:none}

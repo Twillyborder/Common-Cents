@@ -1362,3 +1362,90 @@ test('hiding a sample on one account leaves it there for another account on the 
   await swap('sam@example.com');await expect(S).toHaveAttribute('data-k','cash');
   await swap('maya@example.com');await expect(S).toHaveCount(0);
 });
+
+/* ---------- the lock ---------- */
+const openSafe=async page=>{await page.evaluate(()=>{$('settings').hidden=false;setSec('safe')});await page.locator('#lockbox').scrollIntoViewIfNeeded()};
+const lockIt=async page=>{
+  await openSafe(page);await page.locator('#lockbox').getByRole('button',{name:'Lock my budget'}).click();
+  await page.getByRole('button',{name:'Get my recovery code'}).click();
+  const code=await page.locator('.lockcode').textContent(),box=page.getByRole('alertdialog',{name:'Save your recovery code'});
+  await box.getByLabel('Last 4 characters of the code').fill('0000');await box.getByRole('button',{name:'Lock my budget'}).click();
+  await expect(box).toContainText('aren\u2019t the last 4');
+  await box.getByLabel('Last 4 characters of the code').fill(code.slice(-4));await box.getByRole('button',{name:'Lock my budget'}).click();
+  await expect(page.locator('#lockbox')).toContainText('Locked.');
+  return code;
+};
+const readable=/Rent|Dinner|Maya|138000|Lisbon|Car loan|8200/;
+const stored=neon=>JSON.stringify([...neon.houses.h1.docs]);
+test('a locked budget is unreadable on the server, and still works on the phone',async({app:page,neon})=>{
+  expect(stored(neon)).toMatch(readable);
+  const code=await lockIt(page),raw=code.replaceAll('-','');
+  expect(raw).toMatch(/^[A-Z2-9]{24}$/);
+  expect(stored(neon)).not.toMatch(readable);
+  neon.sent=[];
+  await page.evaluate(()=>{$('settings').hidden=true;
+    dbm.doc('expenses/e9').set({id:'e9',name:'Secret gift',cents:10000,group:'spend',who:'a',date:'2027-04-19',created:1});
+    setCfg({pFixed:45,pSpend:35})});
+  await expect.poll(()=>neon.houses.h1.docs.has('expense/e9')).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>backend.pending())).toBe(0);
+  await expect(page.locator('#totline')).toContainText('$1,972.80');
+  expect(neon.sent.join()+stored(neon)).not.toMatch(/Secret gift|Maya|pFixed/);
+  expect(neon.sent.join()+stored(neon),'the code never leaves the phone').not.toContain(raw);
+  await page.reload();
+  await expect(page.locator('#totline')).toContainText('$1,972.80');
+  expect(await page.evaluate(()=>state.cfg.pFixed)).toBe(45);
+});
+test('a new phone needs the code, a wrong one opens nothing, and a password reset does not replace it',async({app:page,neon})=>{
+  const code=await lockIt(page);
+  await page.evaluate(()=>backend.signOut());
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('cc-lock:')).length)).toBe(0);
+  neon.users['maya@example.com'].password='a-new-password';   // as a reset email does
+  const before=stored(neon);
+  await page.getByPlaceholder('Email',{exact:true}).fill('maya@example.com');
+  await page.getByPlaceholder('Password',{exact:true}).fill('a-new-password');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.locator('#gatebox')).toContainText('Your budget is locked');
+  await page.getByLabel('Recovery code').fill('ABCD-EFGH-JKLM-NPQR-STUV-WXYZ');
+  await page.getByRole('button',{name:'Open my budget'}).click();
+  await expect(page.locator('#gatebox')).toContainText('doesn\u2019t open this budget');
+  await page.clock.runFor(20000);
+  expect(stored(neon),'nothing is written while it is locked').toBe(before);
+  await page.getByLabel('Recovery code').fill(code.toLowerCase().replaceAll('-',' '));
+  await page.getByRole('button',{name:'Open my budget'}).click();
+  await expect(page.locator('#totline')).toContainText('$1,872.80');
+});
+test('turning the lock off brings everything back, and another phone asks before it goes along',async({app:page,neon})=>{
+  const plain=()=>JSON.stringify([...neon.houses.h1.docs].map(([k,r])=>[k,r.data]).sort());
+  const was=plain();await lockIt(page);
+  const mine=await page.evaluate(()=>Object.entries(localStorage).find(([k])=>k.startsWith('cc-lock:')));
+  await page.locator('#lockbox').getByRole('button',{name:'Turn off the lock'}).click();
+  await page.getByRole('button',{name:'Turn it off'}).click();
+  await expect(page.locator('#lockbox').getByRole('button',{name:'Lock my budget'})).toBeVisible();
+  expect(plain()).toBe(was);
+  await page.evaluate(([k,v])=>localStorage.setItem(k,v),mine);   // a phone that still believes it is locked
+  await page.reload();
+  await expect(page.locator('#gatebox')).toContainText('The lock was turned off');
+  await page.getByRole('button',{name:'I turned it off, continue'}).click();
+  await expect(page.locator('#gate')).toBeHidden();
+  await expect(page.locator('#totline')).toContainText('$1,872.80');
+});
+test('a lost code: starting over needs DELETE typed, and gives an empty budget',async({app:page,neon})=>{
+  await lockIt(page);
+  await page.evaluate(()=>Object.keys(localStorage).filter(k=>/^cc-(lock:|cache)/.test(k)).forEach(k=>localStorage.removeItem(k)));
+  await page.reload();
+  await page.getByRole('button',{name:'I lost my code'}).click();
+  await page.getByRole('button',{name:'Delete and start over'}).click();
+  expect(neon.houses.h1,'nothing is deleted without typing DELETE').toBeTruthy();
+  await page.getByLabel('Type DELETE').fill('delete');
+  await page.getByRole('button',{name:'Delete and start over'}).click();
+  await expect.poll(()=>!!neon.houses.h1).toBe(false);
+  await expect.poll(()=>neon.saved('cfg',c=>c.people?.[0].name==='Maya')).toBe(true);
+});
+test('signing out of a locked budget shows the code first',async({app:page})=>{
+  const code=await lockIt(page);
+  await page.evaluate(()=>signOutAsk());
+  const box=page.getByRole('alertdialog',{name:'Do you have your recovery code?'});
+  await expect(box).toContainText(code);
+  await box.getByRole('button',{name:'Sign out'}).click();
+  await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
+});
