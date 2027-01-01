@@ -2,28 +2,29 @@
    Bump CACHE whenever you change any file below, then run `node tests/stamp.js`, so installed copies update.
    A new version takes a little while to reach every Cloudflare server. SUMS says what each file should be, so a phone that asks
    in the middle of that waits for the rest instead of keeping some old files and some new ones. */
-const CACHE='sown-v106';
+const CACHE='sown-v107';
 const SHELL=[
-  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','lock.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','sample.js','sample.css','coach-brain.js','coach.js','coach.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
+  './','styles.css','app.js','premium.js','instant.js','assets.js','assets.css','credit.js','credit.css','share.js','fair.js','secure.js','lock.js','faq.js','progress.js','streak.js','week.js','quick.js','bills.js','tags.js','guide.js','story.js','goals.js','paycheck.js','limits.js','field.js','field.css','year.js','journey.js','journey.css','boot.js','share.css','cash.js','cash.css','sample.js','sample.css','coach-brain.js','coach.js','coach.css','premium.css','demo.js','config.js','move.js','backend-loader.js','backend-neon.js','manifest.json',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png',
   'icons/icon-maskable-512.png','icons/apple-touch-icon.png'
 ];
 
 /* written by tests/stamp.js */
 const SUMS={
-  './':'59b25365a27f5245',
+  './':'9f2eb9badde56c3d',
   'styles.css':'46fdd343020a5ce7',
-  'app.js':'dc98c0e58033474c',
+  'app.js':'02c7e3b62facbfff',
   'premium.js':'67653451b6b8684b',
   'instant.js':'b0b6de2548733df4',
   'assets.js':'dfd52da1fc648cc6',
   'assets.css':'7803bd8ee93ac831',
   'credit.js':'42250d16eae4a84b',
   'credit.css':'b01a10d93370dbc0',
-  'share.js':'e89192fef93b33dc',
+  'share.js':'04b9c1f553d2164d',
   'fair.js':'2b5a58506e2bb7f1',
   'secure.js':'c3bab5f57bb267c5',
   'lock.js':'0d1663d4df952246',
+  'faq.js':'a4f6a77367b45049',
   'progress.js':'28d27452dd4bda6e',
   'streak.js':'72c3026166fc00eb',
   'week.js':'1d61ca8852fadd8f',
@@ -41,7 +42,7 @@ const SUMS={
   'journey.js':'26c80afaa6fefb3a',
   'journey.css':'cc4562b7439bb7e7',
   'boot.js':'1f6ebe805df06c38',
-  'share.css':'72f7b6c668310084',
+  'share.css':'5d4cd940aaf5dd18',
   'cash.js':'5bece8c45512779f',
   'cash.css':'c6921a0934bf0cfc',
   'sample.js':'500b195fc8ba7e0d',

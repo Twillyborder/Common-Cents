@@ -43,3 +43,10 @@ body:not(.rkother) #rk-other{display:none}
 .pg-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.pg-t th,.pg-t td{padding:8px 0 8px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.pg-t th:first-child{text-align:left;padding-left:0;font-weight:500}.pg-t thead th{color:var(--mute);font-size:12px;font-weight:600}.pg-same{color:var(--mute)}
 .lockcode{display:block;margin:4px 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700;letter-spacing:.06em;line-height:1.6;text-align:center;overflow-wrap:anywhere;user-select:all}
 .lockin{width:100%;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;text-transform:uppercase}.lockin::placeholder{text-transform:none}
+/* Settings > FAQ */
+.faq-find{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit}
+.faq-h{margin:20px 0 2px}.faq-h[hidden],.faq[hidden]{display:none}
+.sheet .faq{margin:0;border-bottom:1px solid var(--line)}
+.sheet .faq summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;color:var(--ink);font-weight:600;list-style:none}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:'\25be';color:var(--mute);flex:none}.faq[open] summary::after{content:'\25b4'}
+.faq-a{padding-bottom:12px;font-size:15px;line-height:1.5}.faq-a p{margin:0 0 8px}.faq-a .link{display:inline-flex;align-items:center;min-height:44px;padding:0}
