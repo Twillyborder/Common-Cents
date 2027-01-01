@@ -1,0 +1,25 @@
+# Temporary: tries real swipes in Apple's iPhone simulator. Not part of the change.
+name: iPhone swipe probe
+on:
+  push:
+    branches: [claude/project-thread-a6vr6n]
+permissions:
+  contents: read
+jobs:
+  swipe:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: |
+          for v in live:6e510eb fix:b4359ed contain:b4359ed; do mkdir -p /tmp/www/${v%%:*}; git archive ${v##*:} | tar x -C /tmp/www/${v%%:*}; done
+          echo '@media(hover:none) and (pointer:coarse){#pages{overscroll-behavior:contain}}' >> /tmp/www/contain/styles.css
+          brew install xcodegen
+          touch /tmp/probe.log; nohup node iosprobe/server.mjs > /tmp/server.log 2>&1 &
+          sleep 1
+          cd iosprobe && xcodegen
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone .*Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$ID" > /tmp/log 2>&1 || true
+          grep -E "PROBE|error:|failed|passed" /tmp/log | head -40
+          cat /tmp/server.log | head; echo ===; cat /tmp/probe.log
